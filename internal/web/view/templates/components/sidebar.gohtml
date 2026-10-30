@@ -1,0 +1,65 @@
+{{ define "sidebar" }}
+    <aside id="app-sidebar" data-sidebar data-collapsed="false"
+           class="sidebar hidden h-dvh shrink-0 flex-col border-r border-slate-200 md:sticky md:top-0 md:flex
+           dark:bg-slate-900">
+        <div class="sidebar-top">
+            <a data-sidebar-brand class="sidebar-brand" href="{{.Landing}}">
+                <span class="sidebar-brand-mark" aria-hidden="true">
+                    {{ template "icon" "layers" }}
+                </span>
+                <span class="sidebar-brand-copy" data-sidebar-label>
+                    <strong class="sidebar-brand-title">{{ .Settings.Name }}</strong>
+                    <span class="sidebar-brand-subtitle">{{ $.T "Business workspace" }}</span>
+                </span>
+            </a>
+            <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true"
+                    data-expand-label="{{.T "Expand sidebar"}}" data-collapse-label="{{.T "Collapse sidebar"}}"
+                    aria-label="{{.T "Collapse sidebar"}}">
+                <span data-sidebar-collapse-icon aria-hidden="true">
+                    {{template "icon" "chevron-left"}}
+                </span>
+                <span data-sidebar-expand-icon aria-hidden="true">
+                    {{template "icon" "chevron-right"}}
+                </span>
+            </button>
+        </div>
+        <nav aria-label='{{ $.T "Main navigation" }}' class="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
+            {{ $group := "" }}
+            {{ range .Nav }}
+                {{ if ne .Group $group }}
+                    <p class="section-label" data-sidebar-label>
+                        {{ $.T .Group }}
+                    </p>
+                    {{ $group = .Group }}
+                {{ end }}
+                <a class="nav-link" href="{{ .URL }}" aria-label="{{ $.T .Label }}" data-sidebar-tooltip="{{ $.T .Label }}"
+                    {{ if .Active }}aria-current="page"{{ end }}>
+                    {{ template "icon" .Icon }}
+                    <span data-sidebar-label>{{ $.T .Label }}</span>
+                </a>
+            {{ end }}
+        </nav>
+        <div class="sidebar-account border-t p-4 dark:border-slate-800">
+            <a class="flex items-center gap-3 rounded-lg p-2 hover:bg-slate-50 hover:no-underline
+            dark:hover:bg-slate-800" href="{{if .Can "identity.profile:read"}}/profile{{else}}{{.Landing}}{{end}}"
+               aria-label="{{.T "My profile"}}" data-sidebar-tooltip="{{.User.Name}}">
+                <span class="avatar">{{ initials .User.Name }}</span>
+                <span class="min-w-0 flex-1" data-sidebar-label>
+                    <strong class="block truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        {{ .User.Name }}
+                    </strong>
+                    <small class="text-[11px] capitalize">{{ $.T .User.RoleName }}</small>
+                </span>
+                <span data-sidebar-label>{{ template "icon" "settings" }}</span>
+            </a>
+            <form action="/logout" class="mt-2" method="post">
+                <input name="csrf" type="hidden" value="{{ .CSRF }}">
+                <button class="flex w-full items-center justify-start gap-3 border-0 bg-transparent px-3 py-2 text-xs
+                font-medium text-slate-500 shadow-none hover:bg-slate-50 dark:hover:bg-slate-800"
+                        aria-label="{{.T "Sign out"}}" data-sidebar-tooltip="{{.T "Sign out"}}">
+                    {{ template "icon" "logout" }}<span data-sidebar-label>{{ $.T "Sign out" }}</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+{{ end }}

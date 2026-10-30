@@ -1,0 +1,123 @@
+{{define "inventory"}}
+    <div class="grid items-start gap-5 {{if (.Can "inventory.stock:adjust")}}xl:grid-cols-[20rem_minmax(0,1fr)]{{end}}">
+        {{if (.Can "inventory.stock:adjust")}}
+            <section class="card">
+                <div class="card-heading">
+                    <h2 class="card-title">{{$.T "Adjust stock"}}</h2>
+                </div>
+                <form action="/inventory" class="p-5" method="post" data-inventory-adjust>
+                    {{template "validation-summary" .}}
+                    <input name="csrf" type="hidden" value="{{.CSRF}}">
+                    <input name="key" type="hidden" value='{{index .Values "key"}}'>
+                    <p class="mb-5 text-xs leading-6 text-slate-500">
+                        {{$.T "Receive new stock or record a reduction. Repeat submissions are protected against duplicate movements."}}
+                    </p>
+                    {{range .Fields}}
+                        {{template "resource-field" .}}
+                    {{end}}
+                    <button class="btn w-full">{{$.T "Record adjustment"}}</button>
+                </form>
+            </section>
+        {{end}}
+        <section class="card min-w-0">
+            <div class="card-heading">
+                <div>
+                    <h2 class="card-title">{{$.T "Current stock"}}</h2>
+                    <p class="mt-1 mb-0 text-xs text-slate-400">
+                        {{$.T "Up to 200 balances, sorted by warehouse and SKU."}}
+                    </p>
+                </div>
+                <span class="pill bg-slate-100 text-slate-500">{{$.T "Available inventory"}}</span>
+            </div>
+            <form id="inventory-filter" action="/inventory" method="get"
+                  class="border-b border-slate-200 p-5 dark:border-slate-800" data-inventory-filter>
+                <div class="grid items-end gap-3 sm:grid-cols-2">
+                    <div class="field mb-0">
+                        <label for="inventory-filter-warehouse">{{.T "Warehouse"}}</label>
+                        <div class="control-wrap">
+                            <select id="inventory-filter-warehouse" name="warehouse_id">
+                            <option value="">{{.T "All warehouses"}}</option>
+                                {{range index .Options "warehouses"}}
+                                    <option value="{{.Value}}"
+                                            {{if eq .Value (index $.Values "warehouse_id")}}selected{{end}}>
+                                        {{.Label}}
+                                    </option>
+                                {{end}}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field mb-0">
+                        <label for="inventory-filter-product">{{.T "Product"}}</label>
+                        <div class="control-wrap">
+                            <select id="inventory-filter-product" name="product_id">
+                            <option value="">{{.T "All products"}}</option>
+                                {{range index .Options "products"}}
+                                    <option value="{{.Value}}"
+                                            {{if eq .Value (index $.Values "product_id")}}selected{{end}}>
+                                        {{.Label}}
+                                    </option>
+                                {{end}}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-center gap-3">
+                    <button class="btn btn-secondary btn-small" type="submit">{{.T "Apply filters"}}</button>
+                    <a class="text-xs" href="/inventory" data-inventory-clear>{{.T "Clear filters"}}</a>
+                </div>
+                <p class="mt-3 mb-0 text-xs text-slate-500">
+                    {{.T "Filters stay in sync with Adjust stock. Your quantity change is kept while filtering."}}
+                </p>
+                <p class="field-error mt-2" role="alert" data-inventory-filter-error hidden>
+                    {{.T "Could not update stock. Apply filters to try again."}}
+                </p>
+            </form>
+            <p class="px-5 py-3 text-xs text-slate-500" role="status" data-inventory-filter-loading hidden>
+                {{.T "Loading stock…"}}
+            </p>
+            <div data-inventory-results aria-live="polite">
+                <p class="px-5 pt-3 text-xs text-slate-500">
+                    {{if or (index .Values "warehouse_id") (index .Values "product_id")}}
+                        {{.T "Stock for the selected warehouse and product filters."}}
+                    {{else}}
+                        {{.T "Stock across all warehouses and products."}}
+                    {{end}}
+                </p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>{{$.T "Warehouse"}}</th>
+                            <th>{{$.T "SKU"}}</th>
+                            <th>{{$.T "Product"}}</th>
+                            <th class="text-right">{{$.T "Available"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {{range .Rows}}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                            <td class="text-xs font-medium">{{index .Cells 0}}</td>
+                            <td class="text-xs text-slate-400">{{index .Cells 1}}</td>
+                            <td>
+                                {{if $.Can "catalog.products:read"}}
+                                    <a class="font-medium text-slate-700 dark:text-slate-300" href="/products/{{.ID}}">
+                                        {{index .Cells 2}}
+                                    </a>
+                                {{else}}
+                                    {{index .Cells 2}}
+                                {{end}}
+                            </td>
+                            <td class="text-right font-semibold tabular-nums">{{money (index .Cells 3)}}</td>
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td class="empty-state" colspan="4">{{$.T "No inventory balances match these filters."}}</td>
+                        </tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+            </div>
+        </section>
+    </div>
+{{end}}

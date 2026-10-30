@@ -1,0 +1,143 @@
+{{define "alerts"}}
+    {{if .Message}}
+        <div class="notice notice-success" role="status">
+            {{template "icon" "check"}}
+            <span>{{.Message}}</span>
+        </div>
+    {{end}}
+    {{if and .Error (not .Errors)}}
+        <div class="notice notice-error" role="alert">
+            {{template "icon" "lock"}}
+            <span>{{.Error}}</span>
+        </div>
+    {{end}}
+{{end}}
+
+{{define "status"}}
+    <span class='pill
+        {{if or (eq .Value "active") (eq .Value "confirmed") (eq .Value "admin")}}
+            bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300
+        {{else if or (eq .Value "draft") (eq .Value "manager")}}
+            bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300
+        {{else}}
+            bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400
+        {{end}}'>
+            <span class="size-1.5 rounded-full bg-current"></span>
+        {{.T .Value}}
+    </span>
+{{end}}
+
+{{define "pagination"}}
+    <div class="table-pagination">
+        <span class="text-xs text-slate-500">
+            {{if .PageNumber}}{{$.T "Page"}}
+            <strong class="font-medium text-slate-800 dark:text-slate-200">{{money .PageNumber}}</strong>
+            {{else}}
+                {{$.T "Browse records"}}
+            {{end}}
+            {{if .Total}}
+                <span class="mx-1 dark:text-slate-600">/</span> {{money .Total}} {{$.T "records"}}
+            {{end}}
+        </span>
+        <div class="flex flex-wrap items-center gap-3">
+            <form class="flex items-center gap-2" method="get" data-page-size-form>
+                {{if .Query}}<input type="hidden" name="q" value="{{.Query}}">{{end}}
+                <label class="mb-0! text-xs font-normal! text-slate-500" for="page_size">
+                    {{.T "Rows per page"}}
+                </label>
+                <div class="field mb-0! w-22"><div class="control-wrap">
+                    <select id="page_size" name="page_size" data-page-size>
+                        {{$size:=.PageSize}}
+                        {{range .PageSizes}}
+                            <option value="{{.}}" {{if eq . $size}}selected{{end}}>{{.}}</option>
+                        {{end}}
+                    </select>
+                </div></div>
+                <button class="btn btn-secondary btn-small" data-page-size-apply>{{.T "Apply"}}</button>
+            </form>
+            {{if .Previous}}
+                <a class="btn btn-secondary btn-small" href="?page={{.Previous}}&amp;page_size={{.PageSize}}&amp;q={{.Query}}">
+                    {{$.T "← Previous"}}
+                </a>
+            {{else}}
+                <span class="rounded-lg border px-2.5 py-1.5 text-xs text-slate-300
+                dark:border-slate-800" aria-disabled="true">
+                    {{$.T "← Previous"}}
+                </span>
+            {{end}}
+            {{if .Next}}
+                <a class="btn btn-secondary btn-small"  href="?page={{.Next}}&amp;page_size={{.PageSize}}&amp;q={{.Query}}">
+                    {{$.T "Next →"}}
+                </a>
+            {{else}}
+                <span class="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-300"
+                    aria-disabled="true">{{$.T "Next →"}}
+                </span>
+            {{end}}
+        </div>
+    </div>
+{{end}}
+
+{{define "resource-field"}}
+    <div class="field">
+        <label for="{{.Name}}">
+            {{.Label}}
+            {{if .Required}}
+                <span class="text-red-500" aria-hidden="true">*</span>
+            {{end}}
+        </label>
+        <div class="control-wrap">
+            {{if eq .Kind "select"}}
+                {{$field := .}}
+                <select id="{{.Name}}" name="{{.Name}}"
+                    {{if .Required}}required{{end}}
+                    {{if .Error}}
+                        aria-invalid="true" aria-describedby="error-{{.Name}}"
+                    {{end}}>
+                    <option value="">
+                        {{.T "Select"}} {{.Label}}
+                    </option>
+                    {{range .Options}}
+                        <option value="{{.Value}}" data-status="{{.Status}}"
+                            {{if eq .Value $field.Value}}selected{{end}}>
+                            {{.Label}}
+                            {{if and .Status (not $.HideOptionStatus)}}· {{$.T .Status}}{{end}}
+                        </option>
+                    {{end}}
+                </select>
+            {{else}}
+                <input id="{{.Name}}" name="{{.Name}}" type="{{.Kind}}" value="{{.Value}}"
+                    {{if eq .Ref "register"}}autocomplete="username"{{end}}
+                    {{if eq .Name "full_name"}}autocomplete="name"{{end}}
+                   {{if .Required}}required{{end}}
+                    {{if eq .Kind "number"}}
+                        min="{{.Min}}" step="1"
+                        {{if .Max}}max="{{.Max}}"{{end}}
+                    {{else}}
+                        {{if .Max}}maxlength="{{.Max}}"{{end}}
+                    {{end}}
+                    {{if eq .Kind "password"}}
+                        autocomplete='
+                            {{if or (eq .Name "current_password") (eq .Ref "login")}}
+                                current-password
+                            {{else}}
+                                new-password
+                            {{end}}'
+                        {{if and (ne .Name "current_password") (ne .Ref "login")}}
+                            minlength="12"
+                        {{end}}
+                    {{end}}
+                    {{if .Error}}
+                        aria-invalid="true" aria-describedby="error-{{.Name}}"
+                    {{end}}>
+            {{end}}
+            <span class="field-state-icon" aria-hidden="true">{{template "icon" "alert"}}</span>
+        </div>
+        <small class="field-error" id="error-{{.Name}}" aria-live="polite" {{if not .Error}}hidden{{end}}>
+            {{.Error}}
+        </small>
+        {{if .Help}}
+            <small class="field-help" id="help-{{.Name}}">{{.Help}}</small>
+        {{end}}
+    </div>
+{{end}}

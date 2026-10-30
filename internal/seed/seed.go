@@ -1,0 +1,114 @@
+// Package seed creates repeatable local UI fixtures, with an explicit reset option.
+package seed
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"fmt"
+	"os"
+
+	"catalog-desk/internal/security"
+)
+
+//go:embed catalog.sql
+var catalogSQL string
+
+// Run creates a varied catalog and 84 orders in one transaction. Existing demo
+// values are preserved; missing demo associations are filled on subsequent runs.
+func Run(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
+	if err = runTx(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func runTx(ctx context.Context, tx *sql.Tx) error {
+	var err error
+
+	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(723951104)"); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, catalogSQL); err != nil {
+		return fmt.Errorf("seed catalog: %w", err)
+	}
+	password := os.Getenv("DEMO_PASSWORD")
+	if password == "" {
+		password = "P@ssWord@!@#$"
+	}
+	if len(password) < 12 {
+		return fmt.Errorf("DEMO_PASSWORD must contain at least 12 characters")
+	}
+	for _, u := range []struct{ name, email, role, title string }{{"Alex Morgan", "admin@catalogdesk.demo", "admin", "Workspace administrator"}, {"Jamie Nguyen", "manager@catalogdesk.demo", "manager", "Operations manager"}, {"Taylor Tran", "viewer@catalogdesk.demo", "viewer", "Business analyst"}} {
+		hash, e := security.HashPassword(password)
+		if e != nil {
+			return e
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO users(full_name,email,password_hash,role,job_title) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, u.name, u.email, hash, u.role, u.title); err != nil {
+			return err
+		}
+	}
+	for n := 1; n <= 84; n++ {
+		key := fmt.Sprintf("demo-order-%03d", n)
+		var exists bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM demo_seed_orders WHERE seed_key=$1)", key).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		var id, warehouse int64
+		err = tx.QueryRowContext(ctx, `INSERT INTO orders(customer_id,warehouse_id,status,total_vnd,recipient_name,phone,address_line,city,created_at)
+		SELECT c.id,w.id,'draft',0,a.recipient_name,a.phone,a.address_line,a.city,
+		to_char((now()-make_interval(days=>$3)) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+		FROM customers c JOIN customer_addresses a ON a.customer_id=c.id CROSS JOIN warehouses w
+		WHERE c.email=$1 AND w.code=$2 ORDER BY a.id LIMIT 1 RETURNING id,warehouse_id`,
+			fmt.Sprintf("customer.%04d@example.test", n), fmt.Sprintf("DEMO-%03d", 1+(n-1)%24), n%30).Scan(&id, &warehouse)
+		if err != nil {
+			return fmt.Errorf("seed %s: %w", key, err)
+		}
+		for line := range 3 {
+			var product, quantity int64
+			quantity = int64(1 + (n+line)%5)
+			err = tx.QueryRowContext(ctx, `INSERT INTO order_items(order_id,product_id,sku_snapshot,name_snapshot,unit_price_vnd,quantity)
+			SELECT $1,id,sku,name,price_vnd,$3 FROM products WHERE sku=$2 RETURNING product_id`, id, fmt.Sprintf("DEMO-%04d", 1+((n-1)*3+line)%180), quantity).Scan(&product)
+			if err != nil {
+				return err
+			}
+			// Confirmed and canceled fixtures both retain their full movement history.
+			if n%3 != 0 {
+				if _, err = tx.ExecContext(ctx, `UPDATE inventory_balances SET quantity=quantity-$3 WHERE warehouse_id=$1 AND product_id=$2`, warehouse, product, quantity); err != nil {
+					return err
+				}
+				if _, err = tx.ExecContext(ctx, `INSERT INTO inventory_movements(warehouse_id,product_id,order_id,kind,delta) VALUES($1,$2,$3,'order_confirm',$4)`, warehouse, product, id, -quantity); err != nil {
+					return err
+				}
+				if n%3 == 2 {
+					if _, err = tx.ExecContext(ctx, `UPDATE inventory_balances SET quantity=quantity+$3 WHERE warehouse_id=$1 AND product_id=$2`, warehouse, product, quantity); err != nil {
+						return err
+					}
+					if _, err = tx.ExecContext(ctx, `INSERT INTO inventory_movements(warehouse_id,product_id,order_id,kind,delta) VALUES($1,$2,$3,'order_cancel',$4)`, warehouse, product, id, quantity); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		status := []string{"draft", "confirmed", "cancelled"}[n%3]
+		if _, err = tx.ExecContext(ctx, `UPDATE orders SET status=$2,total_vnd=(SELECT sum(unit_price_vnd::numeric*quantity) FROM order_items WHERE order_id=$1) WHERE id=$1`, id, status); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO demo_seed_orders(seed_key,order_id) VALUES($1,$2)`, key, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}

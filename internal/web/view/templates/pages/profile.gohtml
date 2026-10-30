@@ -1,0 +1,52 @@
+{{define "profile"}}
+    <div class="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <aside class="card p-6 text-center">
+            <span class="avatar mx-auto mb-4 size-20 text-2xl">{{initials .User.Name}}</span>
+            <h2 class="mb-1 text-base">{{.User.Name}}</h2>
+            <p class="text-xs text-slate-400">{{.User.JobTitle}}</p>
+            {{template "status" ($.Status .User.Role)}}
+            <p class="mt-5 mb-0 border-t border-slate-100 pt-4 text-xs leading-6 text-slate-500">
+                {{$.T "Your role and workspace access are managed by your administrator."}}
+            </p>
+        </aside>
+        <form action="/profile" data-current-email="{{.User.Email}}" class="max-w-4xl" method="post">
+            {{template "validation-summary" .}}
+            <input name="csrf" type="hidden" value="{{.CSRF}}">
+            <section class="card mb-5">
+                <div class="card-heading">
+                    <div>
+                        <h2 class="card-title">{{$.T "Personal information"}}</h2>
+                        <p class="mt-1 mb-0 text-xs text-slate-400">{{$.T "How you appear to your team."}}</p>
+                    </div>
+                </div>
+                <div class="grid gap-x-5 p-5 sm:grid-cols-2">
+                    {{range slice .Fields 0 3}}
+                        {{template "resource-field".}}
+                    {{end}}
+                </div>
+            </section>
+            <section class="card mb-5">
+                <div class="card-heading">
+                    <div>
+                        <h2 class="card-title">{{$.T "Password &amp; security"}}</h2>
+                        <p class="mt-1 mb-0 text-xs text-slate-400">
+                            {{$.T "Enter your current password when changing your email or password."}}
+                        </p>
+                    </div>
+                    {{template "icon" "lock"}}
+                </div>
+                <div class="grid gap-x-5 p-5 sm:grid-cols-2">
+                    {{range slice .Fields 3}}
+                        {{template "resource-field" .}}
+                    {{end}}
+                    <p class="col-span-full mb-0 text-xs leading-6 text-slate-400">
+                        {{$.T "Changing your sign-in details signs you out on all devices."}}
+                    </p>
+                </div>
+            </section>
+            <div class="flex justify-end">
+                <button class="btn">{{$.T "Save profile"}}</button>
+            </div>
+        </form>
+    </div>
+{{end}}

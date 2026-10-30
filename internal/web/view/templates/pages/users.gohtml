@@ -1,0 +1,81 @@
+{{define "users"}}
+    <div class="mb-5 flex gap-5 border-b border-slate-200 text-xs font-medium">
+        {{if .Can "workspace.settings:read"}}<a class="pb-3 text-slate-500" href="/settings">
+            {{$.T "General"}}
+        </a>{{end}}
+        <span class="border-b-2 border-emerald-700 pb-3 text-emerald-800">
+            {{$.T "Team &amp; access"}}
+        </span>
+    </div>
+    <section class="card mb-6">
+        <div class="card-heading">
+            <h2 class="card-title">
+                {{$.T "Team members"}}
+                <span class="ml-2 font-normal text-slate-400">
+                    {{len .Users}}
+                </span>
+            </h2>
+            <form class="flex gap-2" method="get">
+                <label class="sr-only" for="q">
+                    {{$.T "Search team members"}}
+                </label>
+                <input  id="q" name="q" placeholder='{{$.T "Search name, email or role"}}' value="{{.Query}}">
+                <button class="btn btn-secondary">{{$.T "Search"}}</button>
+            </form>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{$.T "Name"}}</th>
+                    <th>{{$.T "Roles"}}</th>
+                    <th>{{$.T "Status"}}</th>
+                    <th>{{$.T "Last sign-in"}}</th>
+                    <th class="text-right">{{$.T "Action"}}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .Users}}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                        <td>
+                            <div class="flex items-center gap-3">
+                                <span class="avatar size-8 text-[10px]">{{initials .Name}}</span>
+                                <div>
+                                    <strong class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                        {{.Name}}
+                                        {{if eq .ID $.User.ID}}
+                                            <span class="font-normal text-slate-400">{{$.T "(you)"}}</span>
+                                        {{end}}
+                                    </strong>
+                                    <small class="text-[11px]">{{.Email}}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{template "status" ($.Status .RoleName)}}</td>
+                        <td>
+                            {{if .Active}}
+                                {{template "status" ($.Status "active")}}
+                            {{else}}
+                                {{template "status" ($.Status "inactive")}}
+                            {{end}}
+                        </td>
+                        <td class="text-xs text-slate-400">{{$.T .LastLogin}}</td>
+                        <td class="text-right">
+                            {{if $.AdminCan "identity.users:update"}}
+                                <a class="text-xs font-semibold" href="/users/{{.ID}}">{{$.T "Manage"}}</a>
+                            {{end}}
+                        </td>
+                    </tr>
+                {{else}}
+                    <tr>
+                        <td class="empty-state" colspan="5">
+                            {{$.T "No team members match your search."}}
+                        </td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {{if .Can "identity.roles:read"}}{{template "role-list" .}}{{end}}
+{{end}}

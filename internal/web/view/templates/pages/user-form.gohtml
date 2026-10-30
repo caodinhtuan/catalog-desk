@@ -1,0 +1,61 @@
+{{define "user-form"}}
+    <a class="mb-4 inline-block text-xs font-medium text-slate-500" href='{{.ReadURL "identity.users:read" "/users"}}'>
+        {{$.T "← Back to team"}}
+    </a>
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <form action="{{.Action}}" class="card max-w-4xl" method="post">
+            {{template "validation-summary" .}}
+            <input name="csrf" type="hidden" value="{{.CSRF}}">
+            <div class="card-heading">
+                <h2 class="card-title">{{$.T "Account information"}}</h2>
+            </div>
+            <div class="grid gap-x-5 p-5 sm:grid-cols-2">
+                {{range .Fields}}{{template "resource-field" .}}{{end}}
+            </div>
+            <fieldset class="mx-5 mb-5 min-w-0" aria-describedby="user-role-help">
+                <legend class="mb-2 text-xs font-semibold">{{.T "Roles"}}</legend>
+                <p class="mb-3 text-xs text-slate-500" id="user-role-help">
+                    {{.T "Select one or more roles. Permissions are combined from the selected roles."}}
+                </p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    {{range index .Options "roles"}}
+                        <label class="flex cursor-pointer items-start gap-2 rounded-lg border
+                        border-slate-200 p-3 text-xs dark:border-slate-700">
+                            <input type="checkbox" name="roles" value="{{.Value}}"
+                                   {{if index $.SelectedRoles .Value}}checked{{end}}
+                                    {{if not ($.Can "identity.users:manage_roles")}}disabled{{end}}>
+                            {{if and (not ($.Can "identity.users:manage_roles")) (index $.SelectedRoles .Value)}}
+                                <input type="hidden" name="roles" value="{{.Value}}">
+                            {{end}}
+                            <span class="min-w-0">
+                                <strong class="block font-medium">{{$.T .Label}}</strong>
+                                <code class="text-[10px] text-slate-500">{{.Value}}</code>
+                            </span>
+                        </label>
+                    {{end}}
+                </div>
+                {{with index .Errors "role"}}
+                    <p class="field-error" role="alert">{{$.T .}}</p>
+                {{end}}
+            </fieldset>
+            <div class="flex justify-end gap-2 border-t px-5 py-4 dark:border-slate-800">
+                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>{{$.T "Cancel"}}</a>
+                {{if .AdminFormCan "identity.users"}}
+                    <button class="btn">{{.T "Save team member"}}</button>
+                {{end}}
+            </div>
+        </form>
+        <aside class="card p-5">
+            <span class="mb-3 inline-flex text-emerald-700">
+                {{template "icon" "lock"}}
+            </span>
+            <h2 class="text-sm">{{$.T "Give the right access"}}</h2>
+            <p class="text-xs leading-6 dark:text-slate-400">
+                {{$.T "Administrators manage the workspace. Managers run daily operations. Viewers can browse information."}}
+            </p>
+            <p class="mb-0 text-xs leading-6 text-slate-500">
+                {{$.T "Saving an existing account signs it out on all devices so its updated access takes effect immediately."}}
+            </p>
+        </aside>
+    </div>
+{{end}}

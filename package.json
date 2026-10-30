@@ -1,0 +1,23 @@
+{
+  "name": "go-project-simple",
+  "private": true,
+  "scripts": {
+    "build": "npm run typecheck && npm run build:css && npm run build:scripts",
+    "build:css": "tailwindcss -i ./frontend/styles/app.css -o ./internal/web/view/static/app.css --minify",
+    "watch:css": "tailwindcss -i ./frontend/styles/app.css -o ./internal/web/view/static/app.css --watch",
+    "typecheck": "tsc --noEmit",
+    "build:scripts": "node frontend/build.ts",
+    "test:frontend": "npm run typecheck && node --test test/frontend/*.test.ts"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module"
+}

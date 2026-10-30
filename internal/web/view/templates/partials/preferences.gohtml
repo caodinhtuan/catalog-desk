@@ -1,0 +1,72 @@
+{{define "preferences"}}
+    <div class="flex items-center gap-1">
+        <details class="relative" data-language-menu>
+            <summary class="btn btn-secondary btn-small cursor-pointer list-none border-0 bg-transparent shadow-none
+             [&::-webkit-details-marker]:hidden"
+                    aria-label='{{.T "Language"}}'>
+                {{template "icon" "language"}}
+                <span class="uppercase">{{.Locale}}</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     aria-hidden="true"><path d="m6 9 6 6 6-6"/>
+                </svg>
+            </summary>
+            <form method="post" action="/preferences" class="card absolute top-full right-0 z-30 mt-2 min-w-52 p-1.5">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <input type="hidden" name="theme" value="{{.Theme}}">
+                <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+                {{range .Locales}}
+                    <button class="locale-option"
+                        name="locale" value="{{.Code}}" lang="{{.Code}}"
+                        {{if eq .Code $.Locale}}
+                            aria-current="true"
+                        {{end}}
+                        >
+                        {{template "icon" "language"}}
+                        <span class="min-w-0 flex-1" dir="{{.Direction}}">{{.Name}}</span>
+                        <span class="text-[10px] uppercase opacity-70">{{.Code}}</span>
+                        <span class="flex size-4 items-center justify-center" aria-hidden="true">
+                            {{if eq .Code $.Locale}}{{template "icon" "check"}}{{end}}
+                        </span>
+                    </button>
+                {{end}}
+            </form>
+        </details>
+        <form method="post" action="/preferences" data-theme-toggle>
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <input type="hidden" name="locale" value="{{.Locale}}">
+            <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+            <button class="btn btn-secondary btn-small border-0 bg-transparent shadow-none" name="theme"
+                value="{{if eq .Theme "light"}}dark{{else}}light{{end}}"
+                data-dark-label='{{.T "Switch to dark mode"}}'
+                data-light-label='{{.T "Switch to light mode"}}'
+                aria-label='
+                {{if eq .Theme "light"}}
+                    {{.T "Switch to dark mode"}}
+                {{else}}
+                    {{.T "Switch to light mode"}}
+                {{end}}'>
+                {{if eq .Theme "light"}}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true" data-theme-icon="dark">
+                        <path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/>
+                    </svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true" data-theme-icon="light" hidden>
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+                    </svg>
+                {{else}}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true" data-theme-icon="dark" hidden>
+                        <path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/>
+                    </svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true" data-theme-icon="light">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+                    </svg>
+                {{end}}
+            </button>
+        </form>
+    </div>
+{{end}}

@@ -1,0 +1,53 @@
+{{define "resource-detail"}}
+    <div class="mb-4 flex items-center justify-between gap-3">
+        <a class="text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
+            {{$.T "← Back to"}}{{$.T .Resource.Title}}
+        </a>
+        {{if .CatalogCan "update"}}
+            <a class="btn btn-secondary" href="/{{.Resource.Name}}/{{.ID}}/edit">
+                {{$.T "Edit"}}{{$.T .Resource.Singular}}
+            </a>
+        {{end}}
+    </div>
+    <section class="card">
+        <div class="card-heading">
+            <h2 class="card-title">{{$.T "Record information"}}</h2>
+            <span class="font-mono text-xs dark:text-slate-500">#{{.ID}}</span>
+        </div>
+        <dl class="grid gap-x-8 px-5 sm:grid-cols-2">
+            {{range .Fields}}
+                <div class="border-b py-5 dark:border-slate-800">
+                    <dt class="mb-2 text-xs text-slate-500">{{.Label}}</dt>
+                    <dd class="font-medium text-slate-900 dark:text-slate-100">
+                        {{if eq .Ref "status"}}
+                            {{template "status" ($.Status .Value)}}
+                        {{else if eq .Kind "number"}}
+                            {{money .Value}}
+                            <span class="text-xs font-normal text-slate-400">{{$.T "VND"}} </span>
+                        {{else}}
+                            {{if.Value}}
+                                {{.Value}}
+                            {{else}}
+                                <span class="font-normal text-slate-400">{{$.T "Not provided"}}</span>
+                            {{end}}
+                        {{end}}
+                    </dd>
+                </div>
+            {{end}}
+        </dl>
+        {{if eq .Resource.Name "products"}}
+            <div class="p-5">
+                <h3 class="mb-3 text-xs text-slate-500">
+                    {{$.T "Product tags"}}
+                </h3>
+                <div class="flex flex-wrap gap-2">
+                    {{range .Tags}}
+                        <span class="pill bg-slate-100 text-slate-600">{{.Label}}</span>
+                    {{else}}
+                        <span class="text-xs text-slate-400">{{$.T "No tags assigned"}}</span>
+                    {{end}}
+                </div>
+            </div>
+        {{end}}
+    </section>
+{{end}}

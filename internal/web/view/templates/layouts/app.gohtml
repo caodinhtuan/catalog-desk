@@ -1,0 +1,36 @@
+{{ define "layout" }}
+<!doctype html>
+<html lang="{{ .Locale }}" dir="{{ .Language.Direction }}" data-theme="{{ .Theme }}">
+    <head>
+        <meta charset="utf-8">
+        <link rel="icon" href="/static/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+        <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+        <meta content="width=device-width,initial-scale=1" name="viewport">
+        <title>{{$.T .Title}} · {{.Settings.Name}}</title>
+        <link href="/static/app.css" rel="stylesheet">
+        <script src="/static/app.js" defer></script>
+    </head>
+    <body class="{{if not (or (eq .Kind "login") (eq .Kind "register"))}}app-body{{end}}"
+          data-validation-messages="{{ .ValidationMessages }}">
+        {{ if or (eq .Kind "login") (eq .Kind "register") }}
+            {{ template "auth" . }}
+        {{ else }}
+        <div class="app-shell">
+            {{ template "sidebar" . }}
+            <div class="app-workspace">
+                {{ template "header" . }}
+                {{ template "mobile-navigation" . }}
+                <main class="app-main {{if or (eq .Kind "list") (eq .Kind "orders")}}app-main--table{{end}}">
+                    {{ template "page-header" . }}
+                    {{ template "alerts" . }}
+                    <div class="page-content {{if or (eq .Kind "list") (eq .Kind "orders")}}page-content--table{{end}}">
+                        {{ template "page-content" . }}
+                    </div>
+                    {{ template "footer" . }}
+                </main>
+            </div>
+        </div>
+    {{ end }}
+    </body>
+</html>
+{{ end }}

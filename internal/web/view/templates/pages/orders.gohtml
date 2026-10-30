@@ -1,0 +1,48 @@
+{{define "orders"}}
+    <section class="card data-table-card">
+        <div class="card-heading"><h2 class="card-title">{{$.T "All orders"}}</h2>
+            <div class="flex gap-2">
+                {{template "status" ($.Status "draft")}}
+                {{template "status" ($.Status "confirmed")}}
+                {{template "status" ($.Status "cancelled")}}
+            </div>
+        </div>
+        <div class="table-container" tabindex="0" role="region" aria-label="{{.T "All orders"}}">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{$.T "Order"}}</th>
+                    <th>{{$.T "Customer"}}</th>
+                    <th>{{$.T "Warehouse"}}</th>
+                    <th>{{$.T "Status"}}</th>
+                    <th>{{$.T "Total"}}</th>
+                    <th>{{$.T "Created"}}</th>
+                    <th class="text-right">{{$.T "Action"}}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .Rows}}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                        <td><a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a></td>
+                        <td class="font-medium text-slate-800 dark:text-slate-200">{{index .Cells 0}}</td>
+                        <td class="text-xs">{{index .Cells 1}}</td>
+                        <td>{{template "status" ($.Status (index .Cells 2))}}</td>
+                        <td class="font-medium tabular-nums">{{money (index .Cells 3)}}
+                            <small class="text-[10px]">{{$.T "VND"}}</small>
+                        </td>
+                        <td class="text-xs text-slate-400">{{index .Cells 4}}</td>
+                        <td class="text-right">
+                            <a class="text-xs font-semibold" href="/orders/{{.ID}}">{{$.T "View order →"}}</a>
+                        </td>
+                    </tr>
+                {{else}}
+                    <tr>
+                        <td class="empty-state" colspan="7">{{$.T "No orders yet. New orders will appear here."}}</td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{template "pagination" .}}
+    </section>
+{{end}}

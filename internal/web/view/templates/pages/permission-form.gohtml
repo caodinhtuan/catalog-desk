@@ -1,0 +1,53 @@
+{{define "permission-form"}}
+    <a class="mb-4 inline-block text-xs font-medium" href='{{.ReadURL "identity.permissions:read" "/permissions"}}'>{{.T "Back to permissions"}}</a>
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <form class="card max-w-4xl" action="{{.Action}}" method="post">
+            {{template "validation-summary" .}}
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <div class="card-heading">
+                <h2 class="card-title">{{.T "Permission information"}}</h2>
+                {{if .ID}}
+                    <span class="font-mono text-xs">{{.ID}}</span>
+                {{end}}
+            </div>
+            <div class="p-5">
+                {{range .Fields}}
+                    {{template "resource-field" .}}
+                {{end}}
+            </div>
+            <div class="flex justify-end gap-2 border-t px-5 py-4">
+                <a class="btn btn-secondary" href='{{.ReadURL "identity.permissions:read" "/permissions"}}'>
+                    {{.T "Cancel"}}
+                </a>
+                {{if .AdminFormCan "identity.permissions"}}
+                    <button class="btn">{{.T "Save permission"}}</button>
+                {{end}}
+            </div>
+        </form>
+        <aside class="card p-5">
+            <h2 class="text-sm">{{.T "Role-based access"}}</h2>
+            <p class="text-xs text-slate-500">
+                {{.T "Assign this permission to a role to grant access to the related feature."}}
+            </p>
+            {{if .ID}}
+                {{if .Permission.System}}
+                    <p class="mb-0 text-xs text-slate-500">
+                        {{.T "System permissions cannot be deleted."}}
+                    </p>
+                {{else if .AdminCan "identity.permissions:delete"}}
+                    <h3 class="text-xs font-semibold text-red-600">{{.T "Delete permission"}}</h3>
+                    <form action="/permissions/{{.ID}}/delete" method="post" data-confirmation-form>
+                        <input type="hidden" name="csrf" value="{{.CSRF}}">
+                        <label class="mb-4 flex items-start gap-2 text-xs">
+                            <input type="checkbox" required data-confirmation>
+                            {{.T "I understand this action cannot be undone."}}
+                        </label>
+                        <button class="btn btn-danger btn-small" data-confirm-submit disabled>
+                            {{.T "Delete permission"}}
+                        </button>
+                    </form>
+                {{end}}
+            {{end}}
+        </aside>
+    </div>
+{{end}}

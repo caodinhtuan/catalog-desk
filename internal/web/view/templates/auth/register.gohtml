@@ -1,0 +1,23 @@
+{{define "register-form"}}
+    {{template "alerts" .}}
+    <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900
+    dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+        {{$.T "New accounts start with Viewer access. An administrator can change your role later."}}
+    </div>
+    <form action="/register" method="post">
+        {{template "validation-summary" .}}
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        {{range .Fields}}
+            {{template "resource-field" .}}
+        {{end}}
+        <button type="submit" class="btn mt-2 w-full py-3">
+            {{$.T "Create account"}}{{template "icon" "arrow"}}
+        </button>
+    </form>
+    <p class="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        {{$.T "Already have an account?"}}
+        <a href="/login" class="font-semibold text-emerald-700 dark:text-emerald-400">
+            {{$.T "Sign in"}}
+        </a>
+    </p>
+{{end}}

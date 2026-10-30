@@ -1,0 +1,28 @@
+{{ define "page-header" }}
+    <div class="page-heading flex flex-wrap items-start justify-between">
+        <div>
+            <h1>{{ $.T .Title }}</h1>
+            <p class="mb-0 mt-1 text-sm text-slate-500">{{ $.T .Subtitle }}</p>
+        </div>
+        {{ if and (eq .Kind "list") (.CatalogCan "create") }}
+            <a class="btn" href="/{{ .Resource.Name }}/new">
+                {{ template "icon" "plus" }}{{ $.T "New" }} {{ $.T .Resource.Singular }}
+            </a>
+        {{ end }}
+        {{ if and (eq .Kind "orders") (.Can "sales.orders:create") }}
+            <a class="btn" href="/orders/new">
+                {{ template "icon" "plus" }}{{ $.T "Create order" }}
+            </a>
+        {{ end }}
+        {{ if and (eq .Kind "users") (.AdminCan "identity.users:create") }}
+            <a class="btn" href="/users/new">
+                {{ template "icon" "plus" }}{{ $.T "Add team member" }}
+            </a>
+        {{ end }}
+        {{ if and (eq .Kind "permissions") (.AdminCan "identity.permissions:create") }}
+            <a class="btn" href="/permissions/new">
+                {{ template "icon" "plus" }}{{ .T "Add permission" }}
+            </a>
+        {{ end }}
+    </div>
+{{ end }}

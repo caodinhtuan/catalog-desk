@@ -1,0 +1,28 @@
+{{ define "header" }}
+    <header class="flex min-h-17 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-7
+        dark:bg-slate-900">
+        <div class="flex min-w-0 items-center gap-2 text-xs dark:text-slate-500">
+            <span class="font-medium text-slate-500">
+                {{ $.T "Workspace" }}
+            </span>
+            <span>/</span>
+            <span class="truncate text-slate-800 dark:text-slate-200">
+                {{ $.T .Title }}
+            </span>
+        </div>
+        <div class="flex shrink-0 items-center gap-4">
+            {{ template "preferences" . }}
+            <span class="hidden rounded-md px-2 py-1 text-[10px] font-semibold tracking-wide text-slate-500 uppercase
+                sm:block dark:bg-slate-800">
+                {{ $.T .User.RoleName }}
+            </span>
+            {{if .Can "identity.profile:read"}}
+                <a aria-label='{{ $.T "My profile" }}' class="avatar hover:no-underline" href="/profile">
+                    {{ initials .User.Name }}
+                </a>
+            {{else}}
+                <span class="avatar">{{initials .User.Name}}</span>
+            {{end}}
+        </div>
+    </header>
+{{ end }}

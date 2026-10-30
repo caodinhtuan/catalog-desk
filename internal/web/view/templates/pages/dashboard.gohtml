@@ -1,0 +1,155 @@
+{{define "dashboard"}}
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {{range .Metrics}}
+            <section class="card p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">{{$.T .Label}}</span>
+                    <span class="rounded-lg bg-emerald-50 p-2 text-emerald-700">{{template "icon" .Icon}}</span>
+                </div>
+                <strong class="mt-3 block text-3xl font-semibold tracking-tight text-slate-950">{{.Value}}</strong>
+                <p class="mt-2 mb-0 text-[11px] text-slate-400">
+                    {{$.T .Description}}
+                </p>
+            </section>
+        {{end}}
+    </div>
+    <div class="mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {{if .Can "sales.orders:read"}}
+        <section class="card min-w-0">
+            <div class="card-heading">
+                <div>
+                    <h2 class="card-title">{{$.T "Recent orders"}}</h2>
+                    <p class="mt-0.5 mb-0 text-xs text-slate-400">
+                        {{$.T "The latest activity in your workspace"}}
+                    </p>
+                </div>
+                <a class="text-xs font-semibold" href="/orders">{{$.T "View all orders →"}}</a>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>{{$.T "Order"}}</th>
+                        <th>{{$.T "Customer"}}</th>
+                        <th>{{$.T "Status"}}</th>
+                        <th class="text-right">{{$.T "Total"}}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {{range .Recent}}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                            <td>
+                                <a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a>
+                            </td>
+                            <td class="font-medium text-slate-700 dark:text-slate-300">{{index .Cells 0}}</td>
+                            <td>{{template "status" ($.Status (index .Cells 1))}}</td>
+                            <td class="text-right font-medium tabular-nums">{{money (index .Cells 2)}}
+                                <small class="text-[10px]">{{$.T "VND"}}</small>
+                            </td>
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td class="empty-state" colspan="4">{{$.T "New orders will appear here."}}</td>
+                        </tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+ {{end}}
+        <section class="rounded-xl bg-emerald-950 p-6 text-white">
+            <span class="mb-5 inline-flex rounded-lg bg-white/10 p-2.5 text-emerald-200">
+                {{template "icon" "inventory"}}
+            </span>
+            <h2 class="text-xl leading-7 text-white">
+                {{$.T "Your next move,"}}<br>{{$.T "all in one place."}}
+            </h2>
+            <p class="mb-6 text-xs leading-6 text-emerald-100/65">
+                {{$.T "Keep your catalog current, stay on top of stock and help every order move forward."}}
+            </p>
+            <div class="grid gap-2">
+                {{if .Can "sales.orders:create"}}
+                    <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
+                        dark:hover:bg-emerald-900 dark:hover:text-emerald-100" href="/orders/new">
+                        {{$.T "Create an order"}} {{template "icon" "arrow"}}
+                    </a>
+                {{end}}
+                {{if .Can "catalog.products:create"}}
+                    <a class="flex items-center justify-between px-1 py-2 text-xs font-medium text-emerald-100"
+                       href="/products/new">
+                        {{$.T "Add a product"}}{{template "icon" "plus"}}
+                    </a>
+                {{end}}
+                {{if .Can "catalog.products:read"}}
+                    <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
+                    dark:hover:bg-emerald-900 dark:hover:text-emerald-100" href="/products">
+                        {{$.T "Explore catalog"}}{{template "icon" "arrow"}}
+                    </a>
+                {{end}}
+            </div>
+        </section>
+    </div>
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {{if .Can "inventory.stock:read"}}
+        <section class="card min-w-0">
+            <div class="card-heading">
+                <h2 class="card-title">{{$.T "Stock watch"}}</h2>
+                <a class="text-xs font-semibold" href="/inventory">
+                    {{$.T "View inventory →"}}
+                </a>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>{{$.T "Product"}}</th>
+                        <th>{{$.T "SKU"}}</th>
+                        <th>{{$.T "Warehouse"}}</th>
+                        <th class="text-right">{{$.T "Available"}}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {{range .Rows}}
+                        <tr>
+                            <td>
+                                {{if $.Can "catalog.products:read"}}
+                                    <a class="font-medium text-slate-700 dark:text-slate-300" href="/products/{{.ID}}">
+                                    {{index .Cells 0}}
+                                </a>
+                                {{else}}
+                                    {{index .Cells 0}}
+                                {{end}}
+                            </td>
+                            <td class="text-xs text-slate-400">{{index .Cells 1}}</td>
+                            <td class="text-xs">{{index .Cells 2}}</td>
+                            <td class="text-right font-semibold tabular-nums">{{money (index .Cells 3)}}</td>
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td class="empty-state" colspan="4">{{$.T "No stock balances yet."}}</td>
+                        </tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+ {{end}}
+        <section class="card p-5">
+            <h2 class="card-title mb-4">{{$.T "Your workspace access"}}</h2>
+            <div class="mb-4 flex items-center gap-3">
+                <span class="avatar size-11">{{initials .User.Name}}</span>
+                <div>
+                    <strong class="text-sm font-medium text-slate-900 dark:text-slate-100">{{.User.Name}}</strong>
+                    <p class="mb-0 text-xs text-slate-400">{{.User.JobTitle}}</p>
+                </div>
+            </div>
+            {{template "status" ($.Status .User.Role)}}
+            <p class="mt-4 text-xs leading-6 text-slate-500">
+                {{$.T "Available actions follow your current permissions."}}
+            </p>
+            {{if .Can "identity.profile:read"}}
+                <a class="btn btn-secondary btn-small" href="/profile">{{$.T "Manage profile"}}</a>
+            {{end}}
+        </section>
+    </div>
+{{end}}

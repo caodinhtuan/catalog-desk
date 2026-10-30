@@ -1,0 +1,46 @@
+{{define "login-form"}}
+    {{ template "alerts" . }}
+    <form method="post" action="/login">
+        {{ template "validation-summary" . }}
+        <input type="hidden" name="csrf" value="{{ .CSRF }}">
+        <div class="field">
+            <label for="email">{{ $.T "Email address" }}</label>
+            <input id="email" name="email"
+               type="email"
+               autocomplete="username"
+               placeholder='{{ $.T "you@company.com" }}'
+               value='{{ index .Values "email" }}'
+               required maxlength="254"
+               {{ if index .Errors "email" }}aria-invalid="true" aria-describedby="email-error"{{ end }}>
+            {{ if index .Errors "email" }}
+                <small id="email-error" class="field-error">{{ index .Errors "email" }}</small>
+            {{ end }}
+        </div>
+        <div class="field">
+            <label for="password">{{ $.T "Password" }}</label>
+            <input id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder='{{ $.T "Enter your password" }}'
+                required maxlength="1024"
+                {{ if index .Errors "password" }}aria-invalid="true" aria-describedby="password-error"{{ end }}>
+                {{ if index .Errors "password" }}
+                    <small id="password-error" class="field-error">
+                        {{ index .Errors "password" }}
+                    </small>
+                {{ end }}
+        </div>
+        <button class="btn mt-2 w-full py-3">
+            {{ $.T "Sign in to workspace" }}
+            {{ template "icon" "arrow" }}
+        </button>
+    </form>
+    <p class="mt-6 text-center text-xs leading-6 text-slate-400">
+        {{$.T "New to Catalog Desk?"}}
+        <a href="/register" class="font-semibold text-emerald-700 dark:text-emerald-400">
+            {{$.T "Create an account"}}
+        </a><br>
+        {{ $.T "Contact your workspace administrator." }}
+    </p>
+{{end}}

@@ -1,0 +1,27 @@
+{{ define "mobile-navigation" }}
+    <details class="mobile-navigation border-b border-slate-200 bg-white md:hidden dark:border-slate-800
+     dark:bg-slate-900">
+        <summary class="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-800
+        dark:text-slate-200">
+            {{ template "icon" "menu" }}{{ .Settings.Name }}
+            <span class="ml-auto text-xs font-normal dark:text-slate-400">
+                {{ $.T "Navigation" }}
+            </span>
+        </summary>
+        <nav aria-label='{{ $.T "Mobile navigation" }}' class="grid grid-cols-2 gap-1 px-3 pb-4">
+            {{ range .Nav }}
+                <a class="nav-link" href="{{ .URL }}"
+                    {{ if .Active }}aria-current="page"{{ end }}>
+                    {{ template "icon" .Icon }}{{ $.T .Label }}
+                </a>
+            {{ end }}
+            {{if .Can "identity.profile:read"}}<a class="nav-link" href="/profile">
+                {{ template "icon" "profile" }}{{ $.T "My profile" }}
+            </a>{{end}}
+        </nav>
+        <form action="/logout" class="px-4 pb-4" method="post">
+            <input name="csrf" type="hidden" value="{{ .CSRF }}">
+            <button class="btn btn-secondary btn-small">{{ $.T "Sign out" }}</button>
+        </form>
+    </details>
+{{ end }}

@@ -1,0 +1,57 @@
+{{define "error-page"}}
+    <!doctype html>
+    <html lang="{{.Locale}}" dir="{{.Direction}}" data-theme="{{.Theme}}">
+    <head>
+        <meta charset="utf-8">
+        <link rel="icon" href="/static/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+        <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>{{.Status}} · {{.T .Title}} · Catalog Desk</title>
+        <link href="/static/app.css" rel="stylesheet">
+    </head>
+    <body class="bg-slate-50 dark:bg-slate-950 dark:text-slate-300">
+    <div class="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-6 sm:px-8">
+        <header>
+            <a class="inline-flex items-center gap-3 font-semibold text-slate-900 hover:no-underline dark:text-white"
+               href="/">
+                    <span class="flex size-9 items-center justify-center rounded-xl bg-emerald-800 text-white">
+                        {{template "icon" "layers"}}
+                    </span>Catalog Desk
+            </a>
+        </header>
+        <main class="flex flex-1 items-center justify-center py-12">
+            <section class="w-full max-w-xl text-center" aria-labelledby="error-title">
+                    <span class="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white
+                        px-3 py-1 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-900
+                        dark:text-slate-400">
+                        {{template "icon" "alert"}}{{.T "Request error"}}
+                    </span>
+                <p class="mb-4 text-8xl font-bold leading-none tracking-tight text-emerald-800 sm:text-9xl
+                    dark:text-emerald-400" data-error-status>
+                    {{.Status}}
+                </p>
+                <h1 class="mb-3 text-2xl dark:text-white" id="error-title">
+                    {{.T .Title}}
+                </h1>
+                <p class="mx-auto mb-7 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
+                    {{.T .Description}}
+                </p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <a class="btn" href="/">
+                        {{template "icon" "overview"}}{{.T "Back to overview"}}
+                    </a>
+                    {{if .Retry}}
+                        <a class="btn btn-secondary" href="{{.Path}}">{{.T "Try again"}}</a>
+                    {{else}}
+                        <a class="btn btn-secondary" href="/login">{{.T "Sign in"}}</a>
+                    {{end}}
+                </div>
+            </section>
+        </main>
+        <footer class="text-center text-xs text-slate-400">
+            Catalog Desk · {{.T "Business workspace"}}
+        </footer>
+    </div>
+    </body>
+    </html>
+{{end}}

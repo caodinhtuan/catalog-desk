@@ -1,0 +1,35 @@
+{{ define "page-content" }}
+ {{if eq .Kind "no-access"}}<section class="card p-5"><p class="text-sm">{{.T "Your account has no accessible pages. Contact an administrator."}}</p></section>{{end}}
+ {{if eq .Kind "authorization"}}{{template "authorization" .}}{{end}}
+    {{ if eq .Kind "dashboard" }}{{ template "dashboard" . }}{{ end }}
+    {{ if eq .Kind "list" }}{{ template "resource-list" . }}{{ end }}
+    {{ if eq .Kind "form" }}{{ template "resource-form" . }}{{ end }}
+    {{ if eq .Kind "detail" }}{{ template "resource-detail" . }}{{ end }}
+    {{ if eq .Kind "inventory" }}{{ template "inventory" . }}{{ end }}
+    {{ if eq .Kind "orders" }}{{ template "orders" . }}{{ end }}
+    {{ if eq .Kind "order-new" }}{{ template "order-new" . }}{{ end }}
+    {{ if eq .Kind "order" }}{{ template "order" . }}{{ end }}
+    {{ if eq .Kind "profile" }}{{ template "profile" . }}{{ end }}
+    {{ if eq .Kind "settings" }}{{ template "settings" . }}{{ end }}
+    {{ if eq .Kind "users" }}{{ template "users" . }}{{ end }}
+    {{ if eq .Kind "user-form" }}{{ template "user-form" . }}{{ end }}
+    {{ if eq .Kind "permissions" }}{{ template "permissions" . }}{{ end }}
+    {{ if eq .Kind "permission-form" }}{{ template "permission-form" . }}{{ end }}
+    {{ if eq .Kind "role-form" }}{{ template "role-form" . }}{{ end }}
+    {{ if eq .Kind "roles" }}{{ template "role-list" . }}{{ end }}
+    {{ if eq .Kind "forbidden" }}
+        <section class="card mx-auto max-w-xl p-10 text-center">
+            <div class="mx-auto mb-5 flex size-14 items-center justify-center rounded-full
+            bg-amber-50 text-amber-700">
+                {{ template "icon" "lock" }}
+            </div>
+            <h2>{{ $.T "You don't have access to this page" }}</h2>
+            <p class="text-slate-500">
+                {{ $.T "Contact a workspace administrator if you need additional permissions." }}
+            </p>
+            <a class="btn btn-secondary" href="/">
+                {{ $.T "Back to overview" }}
+            </a>
+        </section>
+    {{ end }}
+{{ end }}

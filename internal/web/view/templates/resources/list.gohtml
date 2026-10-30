@@ -1,0 +1,95 @@
+{{define "resource-list"}}
+    <section class="card data-table-card">
+        <div class="card-heading">
+            <div class="flex items-center gap-2">
+                <h2 class="card-title">{{$.T "All"}} {{$.T .Resource.Title}} </h2>
+                <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                    {{money .Total}}
+                </span>
+            </div>
+            <form class="flex w-full items-center gap-2 sm:w-auto" method="get">
+                <input type="hidden" name="page_size" value="{{.PageSize}}">
+                <label class="sr-only" for="q">{{$.T "Search"}}{{$.T .Resource.Title}}</label>
+                <div class="relative flex-1 sm:w-64">
+                    <span class="pointer-events-none absolute top-3 left-3 text-slate-400">
+                        {{template "icon" "search"}}
+                    </span>
+                    <input class="pl-10!" id="q" name="q" placeholder='{{.T "Search"}} {{.T .Resource.Title}}' value="{{.Query}}">
+                </div>
+                <button class="btn btn-secondary">{{$.T "Search"}}</button>
+                {{if .Query}}
+                    <a class="text-xs text-slate-500" href="/{{.Resource.Name}}?page_size={{.PageSize}}">
+                        {{$.T "Clear"}}
+                    </a>
+                {{end}}
+            </form>
+        </div>
+        <div class="table-container" tabindex="0" role="region" aria-label="{{.T .Resource.Title}}">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{$.T "ID"}}</th>
+                    {{range .Headers}}
+                        <th>{{$.T .}}</th>
+                    {{end}}
+                    <th class="text-right">{{$.T "Actions"}}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .Rows}}
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
+                        <td class="text-xs font-medium text-slate-400">#{{.ID}}</td>
+                        {{range $index,$value := .Cells}}
+                            <td>
+                                {{if or (eq $value "active") (eq $value "inactive")}}
+                                    {{template "status" ($.Status $value)}}
+                                {{else if eq (index $.Resource.Fields $index).Kind "number"}}
+                                    <span class="font-medium tabular-nums text-slate-800 dark:text-slate-200">
+                                        {{money $value}}
+                                    </span>
+                                {{else if $value}}
+                                    {{$value}}
+                                {{else}}
+                                    <span class=" text-slate-300">—</span>
+                                {{end}}
+                            </td>
+                        {{end}}
+                        <td>
+                            <div class="flex justify-end gap-3">
+                                <a class="text-xs font-semibold text-slate-500" href="/{{$.Resource.Name}}/{{.ID}}">
+                                    {{$.T "View"}}
+                                </a>
+                                {{if $.CatalogCan "update"}}
+                                    <a class="text-xs font-semibold" href="/{{$.Resource.Name}}/{{.ID}}/edit">
+                                        {{$.T "Edit"}}
+                                    </a>
+                                {{end}}
+                            </div>
+                        </td>
+                    </tr>
+                {{else}}
+                    <tr>
+                        <td class="empty-state" colspan="10">
+                            <div class="mx-auto mb-3 flex size-12 items-center justify-center rounded-full
+                            bg-slate-100 text-slate-400">
+                                {{template "icon" "products"}}
+                            </div>
+                            <strong class="block font-medium text-slate-800 dark:text-slate-200">
+                                {{$.T "No"}} {{$.T .Resource.Title}} {{$.T "found"}}
+                            </strong>
+                            <p class="mt-1 mb-0 text-xs">
+                                {{if .Query}}
+                                    {{$.T "Try a different search or clear your filters."}}
+                                {{else}}
+                                    {{$.T "Your records will appear here once they are added."}}
+                                {{end}}
+                            </p>
+                        </td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{template "pagination" .}}
+    </section>
+{{end}}

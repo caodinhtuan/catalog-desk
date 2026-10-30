@@ -1,0 +1,63 @@
+{{ define "role-list" }}
+<section class="card">
+    <div class="card-heading">
+        <div>
+            <h2 class="card-title">{{.T "Roles & permissions"}}</h2>
+            <p class="mb-0 mt-1 text-xs text-slate-500">
+                {{.T "Access is enforced for every request."}}
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            {{if .Can "identity.permissions:read"}}
+                <a class="btn btn-secondary btn-small" href="/permissions">{{.T "Manage permissions"}}</a>
+            {{end}}
+            {{if .AdminCan "identity.roles:create"}}
+                <a class="btn btn-small" href="/roles/new">{{template "icon" "plus"}}{{.T "Add role"}}</a>
+            {{end}}
+        </div>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+            <tr>
+                <th>{{.T "Role"}}</th>
+                <th>{{.T "Permissions"}}</th>
+                <th>{{.T "Team members"}}</th>
+                <th>{{.T "Actions"}}</th>
+            </tr>
+            </thead>
+            <tbody>
+                {{range .Roles}}
+                    <tr>
+                        <td>
+                            <strong class="block text-xs">{{$.T .Name}}</strong>
+                            <small>
+                                {{.Code}}{{if .System}} · {{$.T "System role"}}{{end}}
+                            </small>
+                            {{if .Description}}
+                                <p class="mb-0 mt-1 text-xs text-slate-500">{{.Description}}</p>
+                            {{end}}
+                        </td>
+                        <td>
+                            <div class="flex flex-wrap gap-1">
+                                {{range .Permissions}}
+                                    <span class="pill bg-emerald-50 text-emerald-800 dark:bg-emerald-950
+                                    dark:text-emerald-300" title="{{.}}">
+                                        {{$.PolicyName .}}
+                                    </span>
+                                {{end}}
+                            </div>
+                        </td>
+                        <td>{{.Members}}</td>
+                        <td>
+                            {{if $.AdminCan "identity.roles:update"}}
+                                <a class="text-xs font-semibold" href="/roles/{{.Code}}/edit">{{$.T "Edit"}}</a>
+                            {{end}}
+                        </td>
+                    </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+{{ end }}

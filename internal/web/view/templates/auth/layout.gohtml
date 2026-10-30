@@ -1,0 +1,72 @@
+{{ define "auth" }}
+    <main class="relative grid min-h-dvh lg:grid-cols-2">
+        <div class="absolute top-5 right-5 z-20">
+            {{ template "preferences" . }}
+        </div>
+        <section class="relative hidden flex-col justify-between overflow-hidden bg-emerald-950 p-12
+            text-white lg:flex xl:p-16">
+            <a class="flex items-center gap-3 text-xl font-semibold tracking-tight text-white hover:no-underline"
+               href="/login">
+                <span class="flex size-10 items-center justify-center rounded-xl bg-white/10">
+                    {{ template "icon" "layers" }}
+                </span>
+                {{ $.T "Catalog Desk" }}
+            </a>
+            <div class="relative z-10 max-w-lg py-12">
+                <span class="mb-6 inline-flex rounded-full border border-emerald-700 bg-emerald-900/50 px-3 py-1
+                text-xs font-medium text-emerald-200">
+                    {{ $.T "A better way to manage your business" }}
+                </span>
+                <h1 class="text-4xl leading-tight font-semibold tracking-tight text-white xl:text-5xl">
+                    {{ $.T "Less busywork." }}<br>{{ $.T "More room to grow." }}
+                </h1>
+                <p class="mt-6 text-base leading-7 text-emerald-100/65">
+                    {{ $.T "Bring your products, customers, stock and orders into one calm, connected workspace." }}
+                </p>
+                <div class="mt-10 space-y-4">
+                    <div class="flex items-center gap-3 text-sm text-emerald-100">
+                        {{ template "icon" "check" }}{{ $.T "A clear view of your daily operations" }}
+                    </div>
+                    <div class="flex items-center gap-3 text-sm text-emerald-100">
+                        {{ template "icon" "check" }}{{ $.T "The right access for everyone on your team" }}
+                    </div>
+                    <div class="flex items-center gap-3 text-sm text-emerald-100">
+                        {{ template "icon" "check" }}{{ $.T "Reliable stock and order workflows" }}
+                    </div>
+                </div>
+            </div>
+            <p class="m-0 text-xs text-emerald-200/50">
+                {{ $.T "Products. People. Progress." }}
+            </p>
+            <div aria-hidden="true" class="pointer-events-none absolute -right-36 -bottom-36 size-120 rounded-full
+                border-80 border-emerald-900/40">
+            </div>
+        </section>
+        <section class="flex items-center justify-center bg-white px-6 py-12 sm:px-12 dark:bg-slate-950">
+            <div class="w-full max-w-96">
+                <a class="mb-12 flex items-center gap-2 text-lg font-semibold text-slate-900 lg:hidden dark:text-white"
+                   href="/login">
+                    {{ template "icon" "layers" }} {{ $.T "Catalog Desk" }}
+                </a>
+                <div class="mb-7 flex size-12 items-center justify-center rounded-xl border border-slate-200
+                text-emerald-800 shadow-xs dark:border-slate-800 dark:text-emerald-400">
+                    {{ template "icon" "lock" }}
+                </div>
+                <h1 class="text-3xl">{{ $.T .Title }}</h1>
+                <p class="mt-2 mb-7 text-slate-500 dark:text-slate-400">
+                    {{if eq .Kind "register"}}
+                        {{$.T "Create an account to join your workspace."}}
+                    {{else}}
+                        {{ $.T "Sign in to your workspace to continue." }}
+                    {{end}}
+                </p>
+                {{if eq .Kind "register"}}
+                    {{template "register-form" .}}
+                {{else}}
+                    {{template "login-form" .}}
+                {{end}}
+            </div>
+        </section>
+    </main>
+{{ end }}
+

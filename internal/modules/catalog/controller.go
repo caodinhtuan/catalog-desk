@@ -1,0 +1,243 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"catalog-desk/internal/repository"
+	"catalog-desk/internal/web/shared"
+)
+
+func getResource(w http.ResponseWriter, r *http.Request) (shared.Resource, bool) {
+	res, ok := shared.ResourceByName(r.PathValue("resource"))
+	if !ok {
+		shared.RenderError(w, r, http.StatusNotFound)
+	}
+	return res, ok
+}
+func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
+	res, ok := getResource(w, r)
+	if !ok {
+		return
+	}
+	page, pageSize := shared.Pagination(r)
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	var headers []string
+	for _, f := range res.Fields {
+		headers = append(headers, f.Label)
+	}
+	records, count, err := c.catalogList(r.Context(), res.Name, query, page, pageSize)
+	if err != nil {
+		c.Fail(w, r, err)
+		return
+	}
+	p := shared.Page{Title: res.Title, Kind: "list", Resource: res, Rows: records, Headers: headers, Query: query}
+	p.PageNumber, p.PageSize = page, pageSize
+	p.Total = count
+	p.Start = (page-1)*pageSize + 1
+	p.End = (page-1)*pageSize + min(len(records), pageSize)
+	if len(records) == 0 {
+		p.Start = 0
+		p.End = 0
+	}
+	if page > 1 {
+		p.Previous = page - 1
+	}
+	if len(records) > pageSize {
+		p.Rows = records[:pageSize]
+		p.Next = page + 1
+	}
+	for i, f := range res.Fields {
+		if f.Ref != "" && f.Ref != "status" {
+			opts, err := c.Options(r.Context(), f.Ref)
+			if err != nil {
+				c.Fail(w, r, err)
+				return
+			}
+			labels := map[string]string{}
+			for _, o := range opts {
+				labels[o.Value] = o.Label
+			}
+			for j := range p.Rows {
+				if v, ok := labels[p.Rows[j].Cells[i]]; ok {
+					p.Rows[j].Cells[i] = v
+				}
+			}
+		}
+	}
+	c.Render(w, r, p, 200)
+}
+func (c *Controller) form(w http.ResponseWriter, r *http.Request, res shared.Resource, id string, values map[string]string, errs map[string]string, message string, status int) {
+	p := shared.Page{Title: "New " + res.Singular, Kind: "form", Resource: res, ID: id, Action: "/" + res.Name, Error: message, Errors: errs, SelectedTags: map[string]bool{}}
+	if len(errs) > 0 {
+		p.Error = "Please correct the highlighted fields before saving."
+	}
+	if id != "" {
+		p.Title = "Edit " + res.Singular
+		p.Action += "/" + id
+	}
+	for _, f := range res.Fields {
+		ff := shared.FormField{Field: f, Value: values[f.Name], Error: errs[f.Name]}
+		if f.Kind == "select" {
+			opts, err := c.Options(r.Context(), f.Ref)
+			if err != nil {
+				c.Fail(w, r, err)
+				return
+			}
+			ff.Options = opts
+		}
+		p.Fields = append(p.Fields, ff)
+	}
+	if res.Name == "products" {
+		var err error
+		p.Tags, err = c.Options(r.Context(), "tags")
+		if err != nil {
+			c.Fail(w, r, err)
+			return
+		}
+		if r.Method == "POST" {
+			for _, t := range r.PostForm["tags"] {
+				p.SelectedTags[t] = true
+			}
+		} else if id != "" {
+			productID, err := strconv.ParseInt(id, 10, 64)
+			if err != nil {
+				c.Fail(w, r, err)
+				return
+			}
+			tags, err := (repository.ProductRepository{DB: c.DB}).Tags(r.Context(), productID)
+			if err != nil {
+				c.Fail(w, r, err)
+				return
+			}
+			for _, tag := range tags {
+				p.SelectedTags[tag.Value] = true
+			}
+		}
+	}
+
+	c.Render(w, r, p, status)
+}
+func (c *Controller) NewForm(w http.ResponseWriter, r *http.Request) {
+	res, ok := getResource(w, r)
+	if !ok {
+		return
+	}
+	c.form(w, r, res, "", map[string]string{"status": "active"}, nil, "", 200)
+}
+func (c *Controller) Edit(w http.ResponseWriter, r *http.Request) {
+	res, id, values, ok := c.resourceRecord(w, r)
+	if !ok {
+		return
+	}
+
+	c.form(w, r, res, strconv.FormatInt(id, 10), values, nil, "", 200)
+}
+func (c *Controller) load(ctx context.Context, res shared.Resource, id int64) (map[string]string, error) {
+	return c.catalogGet(ctx, res.Name, id)
+}
+func (c *Controller) Create(w http.ResponseWriter, r *http.Request) { c.save(w, r, false) }
+func (c *Controller) Update(w http.ResponseWriter, r *http.Request) { c.save(w, r, true) }
+func (c *Controller) save(w http.ResponseWriter, r *http.Request, update bool) {
+	res, ok := getResource(w, r)
+	if !ok {
+		return
+	}
+	var id int64
+	var err error
+	idText := ""
+	if update {
+		id, err = shared.RequestID(r)
+		if err != nil {
+			shared.RenderError(w, r, http.StatusNotFound)
+			return
+		}
+		idText = strconv.FormatInt(id, 10)
+	}
+	values := map[string]string{}
+	for _, f := range res.Fields {
+		values[f.Name] = r.PostForm.Get(f.Name)
+	}
+	errs := shared.ValidateFields(res, values)
+	if len(errs) > 0 {
+		c.form(w, r, res, idText, values, errs, "Please check the highlighted fields.", 422)
+		return
+	}
+	var tags []int64
+	if res.Name == "products" {
+		for _, tag := range r.PostForm["tags"] {
+			n, e := strconv.ParseInt(tag, 10, 64)
+			if e != nil || n < 1 {
+				c.form(w, r, res, idText, values, nil, "Choose valid tags.", 422)
+				return
+			}
+			tags = append(tags, n)
+		}
+	}
+	_, err = c.catalogSave(r.Context(), res.Name, id, values, tags)
+	if shared.ScopedFailure(w, r, err) {
+		return
+	}
+	if err != nil {
+		c.form(w, r, res, idText, values, constraintErrors(err, res), c.UserError(r, err), 422)
+		return
+	}
+	shared.Redirect(w, r, "/"+res.Name, "saved")
+}
+func (c *Controller) Delete(w http.ResponseWriter, r *http.Request) {
+	res, ok := getResource(w, r)
+	if !ok {
+		return
+	}
+	id, err := shared.RequestID(r)
+	if err != nil {
+		shared.RenderError(w, r, http.StatusNotFound)
+		return
+	}
+	err = c.catalogDelete(r.Context(), res.Name, id)
+	if shared.ScopedFailure(w, r, err) {
+		return
+	}
+	if err != nil {
+		values, e := c.load(r.Context(), res, id)
+		if e != nil {
+			c.Fail(w, r, e)
+			return
+		}
+		c.form(w, r, res, strconv.FormatInt(id, 10), values, nil, c.UserError(r, err), 409)
+		return
+	}
+	shared.Redirect(w, r, "/"+res.Name, "deleted")
+}
+
+func constraintErrors(err error, res shared.Resource) map[string]string {
+	out := map[string]string{}
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) {
+		return out
+	}
+	for _, f := range res.Fields {
+		if pg.ColumnName == f.Name || strings.HasPrefix(pg.ConstraintName, res.Name+"_"+f.Name+"_") {
+			message := shared.UserError(err)
+			if pg.Code == "23505" {
+				switch f.Name {
+				case "name":
+					message = "This name is already in use."
+				case "email":
+					message = "This email address is already in use."
+				case "sku":
+					message = "This SKU is already in use."
+				case "code":
+					message = "This code is already in use."
+				}
+			}
+			out[f.Name] = message
+		}
+	}
+	return out
+}

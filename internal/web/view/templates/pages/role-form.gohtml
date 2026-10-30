@@ -1,0 +1,156 @@
+{{define "role-form"}}
+    <a class="mb-4 inline-block text-xs font-medium" href='{{.ReadURL "identity.users:read" "/users"}}'>
+        {{.T "← Back to team"}}
+    </a>
+    <div class="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <form class="card min-w-0" action="{{.Action}}" method="post">
+            {{template "validation-summary" .}}
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <div class="card-heading"><h2 class="card-title">{{.T "Role information"}}</h2>
+                {{if .ID}}
+                    <span class="font-mono text-xs text-slate-500">{{.ID}}</span>
+                {{end}}
+            </div>
+            <div class="p-5">
+                {{range .Fields}}
+                    {{template "resource-field" .}}
+                {{end}}
+                <details class="mb-4 text-xs" data-effective-actions>
+                 <summary class="cursor-pointer font-semibold">{{.T "Effective actions from this role"}}</summary>
+                    <p>
+                        {{.T "Wildcards also cover future registered actions. Unchecking an exact grant does not override another grant."}}
+                    </p>
+                    <div class="max-h-64 overflow-auto">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>{{.T "Action"}}</th>
+                                <th>{{.T "Granted by"}}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {{range .EffectiveActions}}
+                                <tr>
+                                    <td class="font-mono">{{.Intent}}</td>
+                                    <td class="font-mono">{{.Sources}}</td>
+                                </tr>{{else}}
+                                <tr>
+                                    <td colspan="2">{{.T "No effective actions."}}</td>
+                                </tr>
+                            {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+                <fieldset class="min-w-0">
+                    <legend class="mb-2 text-sm font-semibold">{{.T "Permissions"}}</legend>
+                    <p class="mb-4 text-xs text-slate-500">
+                        {{.T "Permissions are grouped by resource. Select a group to grant its current permissions."}}
+                    </p>
+                    <div class="grid max-h-[60vh] min-w-0 gap-3 overflow-y-auto p-1 md:grid-cols-2 xl:grid-cols-3">
+                        {{range $groupIndex, $group := .PermissionGroups}}
+                            <fieldset class="min-w-0 rounded-xl border border-slate-200 bg-slate-50/50
+                            dark:border-slate-700 dark:bg-slate-900/40" data-permission-group>
+                                <legend class="sr-only">{{$.T .Title}} ({{.Resource}})</legend>
+                                <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200
+                                 px-3 py-3 dark:border-slate-700">
+                                    <div class="min-w-0 flex-1">
+                                        <strong class="block text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                            {{$.T .Title}}
+                                        </strong>
+                                        <code class="mt-0.5 block break-all text-[10px] text-slate-500 dark:text-slate-400">
+                                            {{.Resource}}
+                                        </code>
+                                    </div>
+                                    <div class="flex shrink-0 items-center gap-2">
+                                        <span class="rounded bg-slate-200/60 px-1.5 py-0.5 text-[10px] tabular-nums
+                                        text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                              data-permission-count aria-live="polite">
+                                            {{.Selected}} / {{len .Permissions}}
+                                        </span>
+                                        <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11px]
+                                        font-medium text-slate-600 dark:text-slate-300">
+                                            <input type="checkbox" data-permission-select-all
+                                                aria-label="{{$.T "Check all"}}: {{.Resource}}"
+                                                {{if eq .Selected (len .Permissions)}}checked{{end}}
+                                                {{if eq .Editable 0}}disabled{{end}}>
+                                            {{$.T "Check all"}}
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="space-y-1 p-2">
+                                    {{range $itemIndex, $item := .Permissions}}
+                                        <div class="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                            <label class="flex cursor-pointer items-start gap-2 px-1 py-1.5 text-xs"
+                                                   for="role-permission-{{$groupIndex}}-{{$itemIndex}}">
+                                                <input id="role-permission-{{$groupIndex}}-{{$itemIndex}}"
+                                                    type="checkbox"
+                                                    name="permissions" value="{{.Code}}" data-permission-item
+                                                    {{if .Selected}}checked{{end}}
+                                                    {{if .Locked}}disabled{{end}}>
+                                            <span class="min-w-0">
+                                                <span class="block font-medium text-slate-700 dark:text-slate-200">
+                                                    {{$.PolicyName .Code}}
+                                                </span>
+                                                <code class="mt-0.5 block break-all text-[10px] text-slate-500 dark:text-slate-400">
+                                                    {{.Code}}
+                                                </code>
+                                                {{if .Locked}}
+                                                    <span class="block text-[10px] text-slate-400">
+                                                        {{$.T "Required permission"}}
+                                                    </span>
+                                                {{end}}
+                                            </span>
+                                        </label>
+
+                                        </div>
+                                        {{if .Locked}}
+                                            <input type="hidden" name="permissions" value="{{.Code}}">
+                                        {{end}}
+                                    {{end}}
+                                </div>
+                            </fieldset>
+                        {{end}}
+                    </div>
+                    <p class="mt-3 mb-0 text-xs text-slate-500">
+                        {{.T "Required permissions stay selected when changing a group."}}
+                    </p>
+                    {{with index .Errors "permissions"}}
+                        <p class="field-error" role="alert">{{$.T .}}</p>
+                    {{end}}
+                </fieldset>
+            </div>
+            <div class="flex justify-end gap-2 border-t px-5 py-4">
+                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>{{.T "Cancel"}}</a>
+                {{if .AdminFormCan "identity.roles"}}
+                    <button class="btn">{{.T "Save role"}}</button>
+                {{end}}
+            </div>
+        </form>
+        {{if and .ID (.AdminCan "identity.roles:delete")}}
+            <aside class="card p-5">
+                {{if or (eq .ID "admin") (eq .ID "manager") (eq .ID "viewer")}}
+                    <h2 class="text-sm">{{.T "System role"}}</h2>
+                    <p class="mb-0 text-xs text-slate-500">
+                        {{.T "System roles cannot be deleted. Administrator permissions must be preserved."}}
+                    </p>
+                {{else}}
+                <h2 class="text-sm text-red-600">{{.T "Delete role"}}</h2>
+                <p class="text-xs text-slate-500">
+                    {{.T "This role is assigned to team members. Reassign them before deleting it."}}
+                </p>
+                <form action="/roles/{{.ID}}/delete" method="post" data-confirmation-form>
+                    <input type="hidden" name="csrf" value="{{.CSRF}}">
+                    <label class="mb-4 flex items-start gap-2 text-xs">
+                        <input type="checkbox" required data-confirmation>
+                        {{.T "I understand this action cannot be undone."}}
+                    </label>
+                    <button class="btn btn-danger btn-small" type="submit" data-confirm-submit disabled>
+                        {{.T "Delete role"}}
+                    </button>
+                </form>
+                {{end}}
+            </aside>
+        {{end}}
+    </div>
+{{end}}

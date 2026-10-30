@@ -1,0 +1,97 @@
+{{define "authorization"}}
+    <div class="space-y-5">
+        <section class="card p-5">
+            {{template "validation-summary" .}}
+            <h2 class="card-title mb-3">
+                {{.T "Authorization mode"}}: <span class="font-mono">{{.PolicyMode}}</span>
+            </h2>
+            <p class="text-xs text-slate-500">
+                {{.T "Bindings connect registered actions to database permissions. Wildcards apply only to their resource."}}
+            </p>
+            {{if .PolicyMissingBindings}}
+                <div role="alert" class="mb-4 text-xs text-red-600 dark:text-red-300">
+                    <p>{{.T "Missing action bindings"}}</p>
+                    <ul>
+                        {{range .PolicyMissingBindings}}
+                            <li class="font-mono">{{.}}</li>
+                        {{end}}
+                    </ul>
+                </div>
+            {{end}}
+            {{if eq .PolicyMode "compatibility"}}
+                <p class="text-xs">
+                    {{.T "Legacy grants still apply. Cutover copies their permissions, verifies access and disables legacy fallback atomically."}}
+                </p>
+                <p class="text-xs">{{.T "Missing grants"}}: {{.PolicyMissingGrants}}</p>
+                <form action="/authorization/cutover" method="post" class="mt-4 max-w-md">
+                    <input type="hidden" name="csrf" value="{{.CSRF}}">
+                    <div class="field">
+                        <label for="cutover-confirm">{{.T "Type CUTOVER to confirm the authorization transition."}}</label>
+                        <div class="control-wrap">
+                            <input id="cutover-confirm" name="confirmation" required autocomplete="off" pattern="CUTOVER">
+                        </div>
+                    </div>
+                    <button class="btn" {{if .PolicyMissingBindings}}disabled{{end}}>
+                        {{.T "Switch to granular permissions"}}
+                    </button>
+                </form>
+            {{else}}
+                <p class="text-xs">
+                    {{.T "Legacy permission records are retained for history and no longer authorize application actions."}}
+                </p>
+            {{end}}
+        </section>
+        {{with .SelectedBinding}}
+            <form action="/authorization/bindings" method="post" class="card p-5 max-w-3xl">
+                <h2 class="card-title mb-4 font-mono">{{.Resource}}:{{.Action}}</h2>
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="resource" value="{{.Resource}}">
+                <input type="hidden" name="action" value="{{.Action}}">
+                <div class="field">
+                    <label for="binding-code">{{$.T "Permission"}}</label>
+                    <div class="control-wrap">
+                        <select id="binding-code" name="permission">
+                            {{$selected:=.Permission}}
+                            {{range $.Permissions}}
+                                <option value="{{.Code}}" {{if eq .Code $selected}}selected{{end}}>
+                                    {{.Name}} · {{.Code}}
+                                </option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+                <label class="mb-4 flex items-start gap-2 text-xs">
+                    <input type="checkbox" name="confirm_binding" value="true" required>
+                    {{$.T "Confirm the binding change and its effect on assigned roles."}}
+                </label>
+                <button class="btn">{{$.T "Save changes"}}</button>
+            </form>
+        {{end}}
+        <section class="card table-container">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{.T "Resource"}}</th>
+                    <th>{{.T "Action"}}</th>
+                    <th>{{.T "Permission"}}</th>
+                    <th>{{.T "Action"}}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .PolicyBindings}}
+                    <tr>
+                        <td class="font-mono text-xs">{{.Resource}}</td>
+                        <td class="text-xs">{{.Action}}</td>
+                        <td class="font-mono text-xs">{{.Permission}}</td>
+                        <td>
+                            <a class="text-xs font-semibold" href="/authorization?resource={{.Resource}}&action={{.Action}}">
+                                {{$.T "Edit"}}
+                            </a>
+                        </td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </section>
+    </div>
+{{end}}

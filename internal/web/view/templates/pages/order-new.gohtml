@@ -1,0 +1,29 @@
+{{define "order-new"}}
+    <a class="mb-4 inline-block text-xs font-medium text-slate-500" href='{{.ReadURL "sales.orders:read" "/orders"}}'>
+        {{$.T "← Back to orders"}}
+    </a>
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <section class="card max-w-4xl">
+            <div class="card-heading">
+                <h2 class="card-title">{{$.T "Customer &amp; delivery"}}</h2>
+            </div>
+            <form action="/orders" method="post">
+                {{template "validation-summary" .}}
+                <input name="csrf" type="hidden" value="{{.CSRF}}">
+                <div class="p-5">
+                    {{range .Fields}}{{template "resource-field" .}}{{end}}
+                </div>
+                <div class="flex justify-end gap-2 border-t px-5 py-4 dark:border-slate-800">
+                    <a class="btn btn-secondary" href='{{.ReadURL "sales.orders:read" "/orders"}}'>{{$.T "Cancel"}}</a>
+                    <button class="btn">{{$.T "Create draft order"}}{{template "icon" "arrow"}}</button>
+                </div>
+            </form>
+        </section>
+        <aside class="rounded-xl border border-emerald-100 bg-emerald-50/30 p-5">
+            <h2 class="text-sm">{{$.T "Start with a draft"}}</h2>
+            <p class="mb-0 text-xs leading-6 text-slate-500">
+                {{$.T "Add products after creating the draft. Stock is deducted only when you confirm. Delivery details are saved with this order."}}
+            </p>
+        </aside>
+    </div>
+{{end}}
