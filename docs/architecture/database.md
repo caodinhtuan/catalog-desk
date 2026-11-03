@@ -238,7 +238,8 @@ diff/audit,
 không chứa SQL. Code-owned registry chỉ liệt kê executable actions; catalog/grants vẫn do DB quản lý.
 Xem [06D](../plans/dynamic_rbac/implementation.md#06d).
 
-UI decisions dùng permission gate trong `web/shared/authorization.go`, không query theo row. Cache versions vẫn do migration 0006 quản lý.
+UI decisions dùng permission gate trong `web/shared/authorization.go`, không query theo row. Cache versions vẫn do
+migration 0006 quản lý.
 
 06F: users có authorization_version/authorization_epoch; authorization_policy có version/cache_epoch.
 `SessionRepository.SessionState` đọc metadata/session/version; `AuthorizationSnapshot` đọc grants và versions cùng
@@ -379,15 +380,15 @@ Xem [runbook 06D](../plans/dynamic_rbac/implementation.md#06d).
 triggers. Chạy `make migrate` trước khi bật
 REDIS_URL. [Cache migration/restore notes](../plans/dynamic_rbac/implementation.md#06f).
 
-
 ### Migration 0007 — permission-only
 
 [0007](../../migrations/0007_permission_only_authorization.sql) drop synchronization triggers/function, record_access,
-record_assignments và data_scope; giữ business rows, users, role/permission assignments, bindings và authorization_audit.
+record_assignments và data_scope; giữ business rows, users, role/permission assignments, bindings và
+authorization_audit.
 Rotate cache_epoch/version cùng transaction. Tests [upgrade preservation](../../test/migrations/permission_only_test.go)
 kiểm tra grants/counts/audit giữ nguyên và schema metadata đã bỏ; record create không còn side-table writes.
 Đây là contract migration có chủ đích; binary cũ phụ thuộc các bảng/cột đã drop không phải rollback target hợp lệ.
 
-
 Xác nhận local 30/10/2026 13:17 (+07): `make migrate` thành công với migration set 0001–0007.
-`make check build` pass; preservation/upgrade tests chạy trên schema PostgreSQL cô lập. Không reset/seed lại DB ứng dụng.
+`make check build` pass; preservation/upgrade tests chạy trên schema PostgreSQL cô lập. Không reset/seed lại DB ứng
+dụng.

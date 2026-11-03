@@ -11,18 +11,22 @@ Source behavior ở `frontend/src/**/*.ts`, strict/noEmit typecheck; esbuild bun
 `internal/web/view/static/app.js` (IIFE, ES2022). Browser vẫn chạy JavaScript; generated bundle không phải nơi sửa code.
 CSS từ `frontend/styles`, favicon từ `frontend/images`; Go embed cả static và `.gohtml` templates.
 
-SPA ở đây là **server-rendered HTML navigation**, không phải client router/data API độc lập: fetch HTML, thay page content,
-đồng bộ history/title/scroll và init/cleanup components. Giữ direct URL/full reload hoạt động và không tích lũy listeners qua SPA transitions.
-POST/CSRF/authorization/validation vẫn do backend quyết định; 422 phải giữ lỗi/input state, 429 phải hiện thông báo throttle.
+SPA ở đây là **server-rendered HTML navigation**, không phải client router/data API độc lập: fetch HTML, thay page
+content,
+đồng bộ history/title/scroll và init/cleanup components. Giữ direct URL/full reload hoạt động và không tích lũy
+listeners qua SPA transitions.
+POST/CSRF/authorization/validation vẫn do backend quyết định; 422 phải giữ lỗi/input state, 429 phải hiện thông báo
+throttle.
 
-UI contracts: page size mặc định 10, choices 10/20/50/100; table wrapper chịu scroll; sidebar state và tooltip khi collapsed;
-positive inline quantity; order product selector chỉ active và không thêm status suffix. Formatting thousand separators chỉ là presentation,
+UI contracts: page size mặc định 10, choices 10/20/50/100; table wrapper chịu scroll; sidebar state và tooltip khi
+collapsed;
+positive inline quantity; order product selector chỉ active và không thêm status suffix. Formatting thousand separators
+chỉ là presentation,
 giữ canonical integer input và độ chính xác int64. Password toggle dùng component chung cho password inputs.
 
 Locale built-in `en`/`vi` được embed; JSON packs bổ sung từ `LOCALES_DIR` đọc lúc startup, không hot reload tự động.
 Missing translation fallback English source text; dùng shared translation/PolicyName thay hardcode label theo role name.
 Xem [runtime/navigation](../../frontend/src/app), [components](../../frontend/src/components), [i18n](../../internal/i18n).
-
 
 <a id="frontend"></a>
 
@@ -195,7 +199,8 @@ Hiện kiểm tra `HasPermission(code)` cho toàn resource/action; xem [RBAC hi�
 Trang /authorization hiển thị mode/preview/conflicts và bảng binding action → permission. Edit mở một autocomplete
 cho binding được chọn; không tạo 54 combobox cùng lúc. Save cần checkbox xác nhận tác động. Switch mode cần nhập
 CUTOVER, backend luôn recompute/validate trong transaction và giữ nguyên mode/grants nếu fail.
-Role form chỉ chọn permission; không còn scope selector. Custom code vẫn bind được vào business action. Wildcard là grant theo resource, không là
+Role form chỉ chọn permission; không còn scope selector. Custom code vẫn bind được vào business action. Wildcard là
+grant theo resource, không là
 binding target; không có explicit deny. Row actions/sidebar dùng unified resolver trong 06E.
 Xem [06D](../plans/dynamic_rbac/implementation.md#06d).
 
@@ -215,7 +220,8 @@ riêng.
 
 ### Order — chỉ thêm product active
 
-Order detail dùng CatalogOptions.ActiveProducts: SQL lọc products.status='active' cùng action permission predicate trước khi
+Order detail dùng CatalogOptions.ActiveProducts: SQL lọc products.status='active' cùng action permission predicate trước
+khi
 trả options cho form Add product. Product inactive không xuất hiện trong autocomplete; items đã có vẫn hiển thị status
 hiện tại. Khi active lại, product xuất hiện ở lần tải trang tiếp theo. Orders.Service.setItem đã kiểm tra status dưới
 transaction/product row lock, nên gửi trực tiếp ID inactive hoặc đổi status sau lúc mở form vẫn bị từ chối.
@@ -238,7 +244,8 @@ modal đổi status cần thêm product update. Backend tiếp tục kiểm tra 
 
 Add product của order chỉ chọn product active, nhãn không nối status. Inventory dùng tập lựa chọn riêng
 cho Adjust Stock theo action permission; không còn lọc theo owner.
-Role editor có bảng effective actions, nguồn grant (direct/custom binding/wildcard/legacy compatibility) ; không còn scope selector.
+Role editor có bảng effective actions, nguồn grant (direct/custom binding/wildcard/legacy compatibility) ; không còn
+scope selector.
 Bảng này là snapshot phía server; sau thay đổi checkbox cần submit để tính lại. Wildcard không tạo explicit deny.
 
 Chi tiết và validation: [06E report](../plans/dynamic_rbac/implementation.md#06e).
@@ -321,7 +328,6 @@ templates are embedded from `internal/web/view/templates`.
 
 Credential and throttle errors use the existing English catalog keys, so both the 422 sign-in error and 429 retry
 guidance translate correctly into Vietnamese.
-
 
 ### Data access: quản lý phạm vi bản ghi
 

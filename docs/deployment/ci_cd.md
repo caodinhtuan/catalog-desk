@@ -43,18 +43,18 @@ Cập nhật: 2026-10-30. Local correctness/load evidence không thay cho stagin
 
 ### Findings P1/P2: local evidence
 
-| Finding                                                             | Trạng thái local                                                                                  | Evidence                                                                                                                                                                             |
-|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Resource action gates (không row isolation)                                           | Đã bỏ row isolation có chủ đích; action gates vẫn enforce                          | [scope tests](../../test/web/permission_access_test.go), [graph/transaction tests](../../test/repository/permission_query_test.go)                                                              |
-| P1: legacy fallback mở lại action bị revoke                         | Granular mode không fallback legacy                                                               | [granular cutover/revoke tests](../../test/web/granular_rbac_test.go)                                                                                                                |
-| P2: chỉ đọc users.role                                              | Multi-role union và permission provenance đã có                                              | [session/admin tests](../../test/service/multi_role_test.go), [role assignment tests](../../test/web/multi_role_test.go)                                                             |
-| P2: UI/backend resolver khác nhau                                   | Automated tests đã có; browser/SPA rehearsal còn mở                                               | [effective UI tests](../../test/web/effective_ui_test.go), [permission groups/422](../../test/web/roles_test.go), [SPA group cleanup](../../test/frontend/permission-groups.test.ts) |
-| P2: Redis chỉ là thiết kế                                           | Runtime 06F đã có, timeout/fallback/invalidation/race tests pass                                  | [cache integration](../../test/authorization/cache_test.go), [migration version triggers](../../test/migrations/migrations_test.go)                                                  |
-| Last-admin / protected roles                                        | Concurrent primary/secondary admin tests đã có                                                    | [account tests](../../test/service/account_test.go), [multi-role guards](../../test/service/multi_role_test.go), [role CRUD](../../test/web/roles_test.go)                           |
-| Mutation từ request snapshot cũ                                     | Transaction reload/lock kiểm tra lại permission/binding                                               | [scope/rebind recheck](../../test/repository/permission_query_test.go), [cached grant recheck](../../test/authorization/cache_test.go)                                                   |
-| Missing principal/resource/binding, inactive user, cache/DB failure | Covered ở permission predicates, HTTP và cache tests | [scope tests](../../test/repository/permission_query_test.go), [missing binding](../../test/web/granular_rbac_test.go), [cache failure](../../test/authorization/cache_test.go)          |
-| Query tăng theo số row/button/role                                  | Budget tests pass; products scoped 10/100 rows vẫn constant                                       | [query budgets](../../test/web/query_budget_test.go)                                                                                                                                 |
-| Performance evidence                                                | 3 local runs, resolver + HTTP, cold/miss/warm, allocations/CPU/RSS/Redis metrics                  | [benchmark report](../performance/overview.md#authorization), [raw results](../performance/authorization-benchmark.json)                                                             |
+| Finding                                                             | Trạng thái local                                                                 | Evidence                                                                                                                                                                             |
+|---------------------------------------------------------------------|----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Resource action gates (không row isolation)                         | Đã bỏ row isolation có chủ đích; action gates vẫn enforce                        | [scope tests](../../test/web/permission_access_test.go), [graph/transaction tests](../../test/repository/permission_query_test.go)                                                   |
+| P1: legacy fallback mở lại action bị revoke                         | Granular mode không fallback legacy                                              | [granular cutover/revoke tests](../../test/web/granular_rbac_test.go)                                                                                                                |
+| P2: chỉ đọc users.role                                              | Multi-role union và permission provenance đã có                                  | [session/admin tests](../../test/service/multi_role_test.go), [role assignment tests](../../test/web/multi_role_test.go)                                                             |
+| P2: UI/backend resolver khác nhau                                   | Automated tests đã có; browser/SPA rehearsal còn mở                              | [effective UI tests](../../test/web/effective_ui_test.go), [permission groups/422](../../test/web/roles_test.go), [SPA group cleanup](../../test/frontend/permission-groups.test.ts) |
+| P2: Redis chỉ là thiết kế                                           | Runtime 06F đã có, timeout/fallback/invalidation/race tests pass                 | [cache integration](../../test/authorization/cache_test.go), [migration version triggers](../../test/migrations/migrations_test.go)                                                  |
+| Last-admin / protected roles                                        | Concurrent primary/secondary admin tests đã có                                   | [account tests](../../test/service/account_test.go), [multi-role guards](../../test/service/multi_role_test.go), [role CRUD](../../test/web/roles_test.go)                           |
+| Mutation từ request snapshot cũ                                     | Transaction reload/lock kiểm tra lại permission/binding                          | [scope/rebind recheck](../../test/repository/permission_query_test.go), [cached grant recheck](../../test/authorization/cache_test.go)                                               |
+| Missing principal/resource/binding, inactive user, cache/DB failure | Covered ở permission predicates, HTTP và cache tests                             | [scope tests](../../test/repository/permission_query_test.go), [missing binding](../../test/web/granular_rbac_test.go), [cache failure](../../test/authorization/cache_test.go)      |
+| Query tăng theo số row/button/role                                  | Budget tests pass; products scoped 10/100 rows vẫn constant                      | [query budgets](../../test/web/query_budget_test.go)                                                                                                                                 |
+| Performance evidence                                                | 3 local runs, resolver + HTTP, cold/miss/warm, allocations/CPU/RSS/Redis metrics | [benchmark report](../performance/overview.md#authorization), [raw results](../performance/authorization-benchmark.json)                                                             |
 
 `make check build` ngày 2026-10-30 pass (frontend, vet, Go race/integration và build). Benchmark chạy riêng không bật
 race.
@@ -67,20 +67,20 @@ Checkout hiện chưa có cấu hình staging để thực thi các bước này
 Các release commands/approval/backup boundary
 theo [Plan 07](../plans/data_migration_cicd/plan-07-data-migration-cicd.md).
 
-| Bước                | Thực hiện                                                                                                                             | Evidence phải lưu                                                                                        | Gate                    |
-|---------------------|---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------|
-| 1. Release          | Build một artifact từ commit đã pass CI; xác minh checksum, toolchain và migrations manifest                                          | Commit/checksum/CI run; artifact hiện tại và rollback binary tương thích granular                        | Pending staging         |
-| 2. Permission contract | Review user/role/effective actions và xác nhận resource-wide access | Grant/access diff approval | Pending staging |
-| 3. Backup           | Backup staging với retention và restore target cô lập; xác nhận recovery trước rollout                                                | Backup reference/checksum và kết quả restore validation                                                  | Pending staging         |
-| 4. Expand/migrate   | Apply migrations bằng credential DDL; kiểm tra schema_migrations và versions/epochs                                                   | Migration log, counts trước/sau, role/grant/access diff                                                  | Pending staging         |
-| 5. Cache rollout    | DB-only → Redis trên các process cùng release, không đổi grant/mode ngoài kế hoạch                                                    | Active config, namespace/ACL, warmup hit/miss và fallback metrics                                        | Pending staging         |
-| 6. Authorization    | A/B, multi-role/wildcard/custom bindings; direct URL/POST; 422 form; thiếu dashboard/profile                                          | Automated results + desktop/mobile SPA screenshots/trace                                                 | Pending browser/staging |
-| 7. Sustained load   | So cùng dataset/config trên DB-only/warm/miss và cold startup; traffic mix thực tế, open-loop và load tăng dần                        | p50/p95/p99/errors, throughput, app/PG/Redis CPU/RSS, GC, pool waits, query plans, Redis bytes/evictions | Pending staging         |
-| 8. Revoke           | Revoke/assign role, grant, binding, disable/session revoke trong lúc nhiều process nhận traffic                                | Request IDs + commit/request timestamps; không có new-request stale allow; mutation recheck vẫn deny     | Pending multi-process   |
-| 9. Failure          | Redis timeout/disconnect/restart/corrupt/evict trong tải; DB authorization unavailable; saturation                                    | Fallback bounded, 503 khi hết capacity, DB failure không biến thành allow; không có retry storm          | Pending staging         |
-| 10. Binary rollback | Rollback về release vẫn hiểu granular/permission-only schema/versions; thử Redis-off khi cần                                                          | Effective access diff trước/sau, health và admin guards                                                  | Pending staging         |
-| 11. Restore         | Dừng nhận traffic, restore vào target cô lập, rotate cache_epoch (hoặc namespace mới), kiểm tra dữ liệu và quyền rồi mới nhận traffic | Restore log, epoch/namespace rotation, fresh cache + revoke tests; không dùng keys từ DB history cũ      | Pending staging         |
-| 12. Promote         | Chốt SLO/error/resource budgets từ baseline staging; environment approval trước production                                            | Người duyệt, thời gian, evidence links, rollback trigger và release manifest                             | Pending approval        |
+| Bước                   | Thực hiện                                                                                                                             | Evidence phải lưu                                                                                        | Gate                    |
+|------------------------|---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------|
+| 1. Release             | Build một artifact từ commit đã pass CI; xác minh checksum, toolchain và migrations manifest                                          | Commit/checksum/CI run; artifact hiện tại và rollback binary tương thích granular                        | Pending staging         |
+| 2. Permission contract | Review user/role/effective actions và xác nhận resource-wide access                                                                   | Grant/access diff approval                                                                               | Pending staging         |
+| 3. Backup              | Backup staging với retention và restore target cô lập; xác nhận recovery trước rollout                                                | Backup reference/checksum và kết quả restore validation                                                  | Pending staging         |
+| 4. Expand/migrate      | Apply migrations bằng credential DDL; kiểm tra schema_migrations và versions/epochs                                                   | Migration log, counts trước/sau, role/grant/access diff                                                  | Pending staging         |
+| 5. Cache rollout       | DB-only → Redis trên các process cùng release, không đổi grant/mode ngoài kế hoạch                                                    | Active config, namespace/ACL, warmup hit/miss và fallback metrics                                        | Pending staging         |
+| 6. Authorization       | A/B, multi-role/wildcard/custom bindings; direct URL/POST; 422 form; thiếu dashboard/profile                                          | Automated results + desktop/mobile SPA screenshots/trace                                                 | Pending browser/staging |
+| 7. Sustained load      | So cùng dataset/config trên DB-only/warm/miss và cold startup; traffic mix thực tế, open-loop và load tăng dần                        | p50/p95/p99/errors, throughput, app/PG/Redis CPU/RSS, GC, pool waits, query plans, Redis bytes/evictions | Pending staging         |
+| 8. Revoke              | Revoke/assign role, grant, binding, disable/session revoke trong lúc nhiều process nhận traffic                                       | Request IDs + commit/request timestamps; không có new-request stale allow; mutation recheck vẫn deny     | Pending multi-process   |
+| 9. Failure             | Redis timeout/disconnect/restart/corrupt/evict trong tải; DB authorization unavailable; saturation                                    | Fallback bounded, 503 khi hết capacity, DB failure không biến thành allow; không có retry storm          | Pending staging         |
+| 10. Binary rollback    | Rollback về release vẫn hiểu granular/permission-only schema/versions; thử Redis-off khi cần                                          | Effective access diff trước/sau, health và admin guards                                                  | Pending staging         |
+| 11. Restore            | Dừng nhận traffic, restore vào target cô lập, rotate cache_epoch (hoặc namespace mới), kiểm tra dữ liệu và quyền rồi mới nhận traffic | Restore log, epoch/namespace rotation, fresh cache + revoke tests; không dùng keys từ DB history cũ      | Pending staging         |
+| 12. Promote            | Chốt SLO/error/resource budgets từ baseline staging; environment approval trước production                                            | Người duyệt, thời gian, evidence links, rollback trigger và release manifest                             | Pending approval        |
 
 ### Sign-off boundary
 
@@ -143,7 +143,8 @@ Không đưa `CREATE INDEX CONCURRENTLY` vào transaction runner hiện tại; c
 
 Bỏ record tables/data_scope là contract change theo yêu cầu sản phẩm. Dừng instances cũ trước apply/switch;
 không rolling mixed binaries vì binary cũ query bảng/cột đã drop. Giữ backup nếu cần khôi phục metadata cũ;
-app/grants/business rows không bị xóa. Rollback phải dùng binary tương thích hoặc restore đã duyệt, không chỉ switch binary cũ.
+app/grants/business rows không bị xóa. Rollback phải dùng binary tương thích hoặc restore đã duyệt, không chỉ switch
+binary cũ.
 
 ### Rollback và recovery
 
@@ -155,7 +156,8 @@ app/grants/business rows không bị xóa. Rollback phải dùng binary tương 
 | Redis lỗi                                   | Bounded DB fallback hoặc Redis-off; giữ authorization và theo dõi DB capacity                                        |
 | Mất/corrupt dữ liệu                         | Chọn forward fix hoặc restore/PITR theo RPO/RTO và approval; đối soát writes sau backup                              |
 
-Rollback target phải hiểu multi-role/permission-only schema/granular mode/cache versioning đang dùng. Binary legacy fallback có
+Rollback target phải hiểu multi-role/permission-only schema/granular mode/cache versioning đang dùng. Binary legacy
+fallback có
 thể
 mở lại quyền đã revoke. Không chạy `-migrate` bằng binary cũ không biết các migration versions mới trong database.
 Không restore toàn DB chỉ để xử lý lỗi UI hoặc policy: có thể mất orders/writes phát sinh sau backup.
@@ -193,7 +195,8 @@ deploy lần đầu.
 6. Chỉ contract bỏ legacy columns/grants sau observation/compatibility review và approval riêng. Không xóa custom
    permission chưa biết.
 
-Evidence bắt buộc: upgrade fixtures, Hai user khác role tên nhưng cùng permission, read-only/update/delete tách biệt, wildcard qua role thứ hai, revoke
+Evidence bắt buộc: upgrade fixtures, Hai user khác role tên nhưng cùng permission, read-only/update/delete tách biệt,
+wildcard qua role thứ hai, revoke
 trên
 session đang tồn tại, last-admin protection và rollback/restore rehearsal. Không sửa password hashes trong migration
 RBAC.

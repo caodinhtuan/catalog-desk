@@ -54,7 +54,8 @@ release production mới cần các gate liên quan đạt.
 - [ ] Lưu evidence theo readiness matrix; chốt latency/error/resource budgets từ baseline staging.
 
 Hoàn tất khi staging deploy và recovery được tái lập với cùng artifact, đủ evidence cho các gate đã chọn.
-Không còn gate ownership mapping: permission-only áp dụng toàn resource. Kiểm tra grants và migration 0007 compatibility trước promote.
+Không còn gate ownership mapping: permission-only áp dụng toàn resource. Kiểm tra grants và migration 0007 compatibility
+trước promote.
 
 <a id="07c"></a>
 

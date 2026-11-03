@@ -11,7 +11,8 @@ semaphore.
 Benchmark resolver warm có thể giảm latency mà không giảm app CPU; cần đo cả PostgreSQL/Redis/app trước khi kết luận tối
 ưu tài nguyên.
 
-Permission-only/migration 0007 đã bỏ row ACL queries. Các số đo 06G bên dưới thuộc baseline cũ, chưa đo lại sau thay đổi này.
+Permission-only/migration 0007 đã bỏ row ACL queries. Các số đo 06G bên dưới thuộc baseline cũ, chưa đo lại sau thay đổi
+này.
 
 Số đo local có phạm vi riêng theo report. Benchmark HTTP 06G được đo trước refactor permission index;
 không coi số đo này là kết quả HTTP sau refactor hoặc SLO production.

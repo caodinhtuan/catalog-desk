@@ -6,7 +6,8 @@ Bắt đầu tại đây. Tài liệu hiện tại được gom theo chủ đề
 
 **Catalog Desk** là web quản trị catalog, khách hàng, đơn hàng và tồn kho; có accounts/session, đăng ký, RBAC nhiều
 role,
-permission gates, dashboard/settings, locale và dark/light theme. Đây là modular monolith render HTML ở Go, có điều hướng
+permission gates, dashboard/settings, locale và dark/light theme. Đây là modular monolith render HTML ở Go, có điều
+hướng
 SPA.
 
 Stack: **Go 1.26.0 + net/http + html/template → database/sql/pgx → PostgreSQL host**;
@@ -31,7 +32,8 @@ của server đang chạy. Các số đếm/mode trong báo cáo lịch sử kh�
 ## Cập nhật authorization
 
 Theo yêu cầu Tuan, Data access đã bỏ; migration 0007 xóa owner/shared/assigned metadata, giữ business rows/grants/audit.
-User có permission được thao tác trên toàn resource, không phân vùng theo người sở hữu. Xem [Gate API](rbac/design.md#model).
+User có permission được thao tác trên toàn resource, không phân vùng theo người sở hữu.
+Xem [Gate API](rbac/design.md#model).
 Báo cáo 06C/06E và benchmark cũ là lịch sử; không còn gate mapping owner cho release mới.
 
 ## Lưu ý trước khi thay đổi

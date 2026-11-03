@@ -1,6 +1,7 @@
 # Plan 06 — Permission-code RBAC
 
-Cập nhật theo quyết định Tuan ngày 30/10/2026: **bỏ Data access/record scopes**, giữ Gate-style permission checks như Laravel.
+Cập nhật theo quyết định Tuan ngày 30/10/2026: **bỏ Data access/record scopes**, giữ Gate-style permission checks như
+Laravel.
 Role chỉ nhóm quyền; user không cần role tên admin để có business permission. Direct-user grants chưa triển khai.
 
 ## Contract hiện tại
@@ -11,14 +12,14 @@ Quyền read/update/delete áp dụng cho mọi bản ghi của resource; busine
 
 ## Tiến độ
 
-| Phase | Trạng thái |
-|---|---|
-| 06A/06B — multi-role và permission contract | Đã triển khai; phần record-scope contract cũ đã retired |
-| 06C — owner/shared/assigned | Đã loại bỏ, không tiếp tục mapping/backfill owner |
-| 06D — bindings/wildcard/granular cutover | Giữ implementation; cutover so sánh action grants, không có scope conflict |
-| 06E — UI gate | Menus/buttons dùng permission gate; không batch-query ACL theo row |
-| 06F — Redis | Version/epoch/fallback/revoke giữ nguyên; schema 2/registry permission-2 |
-| 06G — benchmark và readiness | Baseline cũ là lịch sử; staging/browser/load/restore còn cần evidence |
+| Phase                                       | Trạng thái                                                                 |
+|---------------------------------------------|----------------------------------------------------------------------------|
+| 06A/06B — multi-role và permission contract | Đã triển khai; phần record-scope contract cũ đã retired                    |
+| 06C — owner/shared/assigned                 | Đã loại bỏ, không tiếp tục mapping/backfill owner                          |
+| 06D — bindings/wildcard/granular cutover    | Giữ implementation; cutover so sánh action grants, không có scope conflict |
+| 06E — UI gate                               | Menus/buttons dùng permission gate; không batch-query ACL theo row         |
+| 06F — Redis                                 | Version/epoch/fallback/revoke giữ nguyên; schema 2/registry permission-2   |
+| 06G — benchmark và readiness                | Baseline cũ là lịch sử; staging/browser/load/restore còn cần evidence      |
 
 Chi tiết [implementation history](implementation.md); không tái triển khai 06C từ bản cũ.
 

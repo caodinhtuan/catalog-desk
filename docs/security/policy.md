@@ -6,22 +6,23 @@ Không chạy lại integration/staging suite hoặc truy vấn mode/grants DB �
 
 ## Quyết định hiện tại: permission-only
 
-Data access/record ownership/shared/assigned đã bỏ theo yêu cầu Tuan. Migration 0007 loại metadata này, giữ grants và audit.
+Data access/record ownership/shared/assigned đã bỏ theo yêu cầu Tuan. Migration 0007 loại metadata này, giữ grants và
+audit.
 Có action permission là được truy cập mọi record của resource; thiếu action vẫn deny. `HasPermission` là public Gate,
 role chỉ nhóm quyền. Xem [thiết kế hiện tại](../rbac/design.md#model) trước các báo cáo lịch sử 06C.
 
 ## Trạng thái implementation
 
-| Hạng mục                                | Trạng thái                                                                                    | Source / evidence                                                                                                                                                           |
-|-----------------------------------------|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Syntax và giới hạn 64 ký tự             | Đã triển khai; create validate, edit metadata giữ code                                        | [validator](../../internal/security/policies.go), [permission service](../../internal/modules/identity/permission.go), [syntax tests](../../test/security/policies_test.go) |
-| DB catalog, metadata và tên hiển thị    | Đã triển khai; catalog code không tự tạo executable action                                    | [permission CRUD tests](../../test/web/permissions_test.go), [labels](../../internal/web/shared/render.go)                                                                  |
-| Registry/bindings, granular và wildcard | Đã triển khai; granular không legacy fallback                                                 | [resolver model](../../internal/model/resource_permission.go), [cutover/wildcard tests](../../test/web/granular_rbac_test.go)                                               |
-| Multi-role permission union    | Permission-only; không còn owner/shared/assigned                                    | [RBAC model](../rbac/design.md#model), [permission-only tests](../../test/web/permission_access_test.go)                                                                                     |
-| UI và backend decisions                 | Đã triển khai; record controls dùng action permission gate                                          | [effective UI tests](../../test/web/effective_ui_test.go)                                                                                                                   |
-| Versioned Redis và transaction recheck  | Đã triển khai; cache không thay DB source of truth                                            | [cache tests](../../test/authorization/cache_test.go), [06F](../plans/dynamic_rbac/implementation.md#06f)                                                                   |
+| Hạng mục                                | Trạng thái                                                                                               | Source / evidence                                                                                                                                                           |
+|-----------------------------------------|----------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Syntax và giới hạn 64 ký tự             | Đã triển khai; create validate, edit metadata giữ code                                                   | [validator](../../internal/security/policies.go), [permission service](../../internal/modules/identity/permission.go), [syntax tests](../../test/security/policies_test.go) |
+| DB catalog, metadata và tên hiển thị    | Đã triển khai; catalog code không tự tạo executable action                                               | [permission CRUD tests](../../test/web/permissions_test.go), [labels](../../internal/web/shared/render.go)                                                                  |
+| Registry/bindings, granular và wildcard | Đã triển khai; granular không legacy fallback                                                            | [resolver model](../../internal/model/resource_permission.go), [cutover/wildcard tests](../../test/web/granular_rbac_test.go)                                               |
+| Multi-role permission union             | Permission-only; không còn owner/shared/assigned                                                         | [RBAC model](../rbac/design.md#model), [permission-only tests](../../test/web/permission_access_test.go)                                                                    |
+| UI và backend decisions                 | Đã triển khai; record controls dùng action permission gate                                               | [effective UI tests](../../test/web/effective_ui_test.go)                                                                                                                   |
+| Versioned Redis và transaction recheck  | Đã triển khai; cache không thay DB source of truth                                                       | [cache tests](../../test/authorization/cache_test.go), [06F](../plans/dynamic_rbac/implementation.md#06f)                                                                   |
 | Authorization audit                     | Đã có cho role grants, binding và cutover; giữ audit record-access lịch sử; không bao phủ mọi check/CRUD | [audit boundaries](#audit)                                                                                                                                                  |
-| Browser/staging/restore    | Còn mở; không suy production readiness từ tests local                                         | [readiness gates](../deployment/ci_cd.md#readiness)                                                                                                                         |
+| Browser/staging/restore                 | Còn mở; không suy production readiness từ tests local                                                    | [readiness gates](../deployment/ci_cd.md#readiness)                                                                                                                         |
 
 ## Permission code và metadata
 
@@ -88,14 +89,16 @@ Ví dụ trong phần hiển thị quyền của role:
 ```
 
 Mã trong `value`, `role_permissions`, session và `User.Can(code)` là code gốc, không phải tên đã dịch.
-`HasPermission` là public Gate; `User.Can` giữ exact-grant semantics cho compatibility. Registered action resolve bindings/wildcard.
+`HasPermission` là public Gate; `User.Can` giữ exact-grant semantics cho compatibility. Registered action resolve
+bindings/wildcard.
 Các nút theo record dùng cùng action gate; business state và quyền backend vẫn kiểm tra riêng.
 Không có suy diễn giữa các action: `tasks:read` không tự cấp `tasks:update`, `members:manage_roles`
 không tự cấp `members:manage_admins`. Backend kiểm tra lại quyền ở route; việc ẩn nút không thay thế authorization.
 
 Repo hiện tại là ứng dụng catalog, chưa có chức năng projects/tasks/comments/notifications.
 20 code mẫu được baseline đưa vào catalog để gán quyền. `tasks:create` chưa là registered executable action:
-`Page.Can "tasks:create"` hiện deny dù user có exact grant; module tương lai cần đăng ký action/route, binding và backend
+`Page.Can "tasks:create"` hiện deny dù user có exact grant; module tương lai cần đăng ký action/route, binding và
+backend
 enforcement trước khi dùng.
 Permission tùy chỉnh vẫn có thể bind vào action có sẵn; không yêu cầu tên permission code bằng tên action intent.
 

@@ -13,16 +13,16 @@ Hợp nhất ngày 30/10/2026. Mục lục dưới đây là các phần trong c
 Versions dưới đây lấy từ `go.mod`, `package.json` và `package-lock.json` ngày 30/10/2026, không phải yêu cầu tự nâng cấp
 lên bản mới nhất.
 
-| Layer           | Công nghệ / dependency                                           | Vai trò                                                                                                    |
-|-----------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| Backend         | Go **1.26.0**, `net/http`, `html/template`, `log/slog`           | Router/HTTP, SSR, structured request logs                                                                  |
-| SQL             | `database/sql` + `pgx/v5` **5.11.0**                             | Typed repositories/parameterized SQL; không dùng ORM                                                       |
+| Layer           | Công nghệ / dependency                                           | Vai trò                                                                                              |
+|-----------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Backend         | Go **1.26.0**, `net/http`, `html/template`, `log/slog`           | Router/HTTP, SSR, structured request logs                                                            |
+| SQL             | `database/sql` + `pgx/v5` **5.11.0**                             | Typed repositories/parameterized SQL; không dùng ORM                                                 |
 | Storage         | PostgreSQL trên host                                             | Business rows, sessions, rate limits, RBAC/catalog/audit; version server không được pin trong source |
-| Cache           | `go-redis/v9` **9.17.3**, `x/sync` **0.24.0**                    | Optional snapshots, singleflight/bounded DB fallback; không dùng Redis thay business DB                    |
-| Password/config | `x/crypto` **0.58.0**, `godotenv` **1.5.1**                      | Argon2id, legacy PBKDF2 verify, Go dotenv parsing                                                          |
-| Frontend        | TypeScript **7.0.2**, Tailwind/CLI **4.3.3**, esbuild **0.28.2** | Strict typecheck, component behavior, CSS và bundle; versions được lock bằng npm lockfile                  |
-| Tooling         | Node **>=24**, npm; Make; Air tùy chọn                           | Build/test assets và rebuild development; Node không cần ở app runtime                                     |
-| Testing         | Go testing/race/vet, Node test runner                            | PostgreSQL schemas/Redis subprocess cô lập; tests nằm dưới `test/`                                         |
+| Cache           | `go-redis/v9` **9.17.3**, `x/sync` **0.24.0**                    | Optional snapshots, singleflight/bounded DB fallback; không dùng Redis thay business DB              |
+| Password/config | `x/crypto` **0.58.0**, `godotenv` **1.5.1**                      | Argon2id, legacy PBKDF2 verify, Go dotenv parsing                                                    |
+| Frontend        | TypeScript **7.0.2**, Tailwind/CLI **4.3.3**, esbuild **0.28.2** | Strict typecheck, component behavior, CSS và bundle; versions được lock bằng npm lockfile            |
+| Tooling         | Node **>=24**, npm; Make; Air tùy chọn                           | Build/test assets và rebuild development; Node không cần ở app runtime                               |
+| Testing         | Go testing/race/vet, Node test runner                            | PostgreSQL schemas/Redis subprocess cô lập; tests nằm dưới `test/`                                   |
 
 Source: [go.mod](../../go.mod), [package.json](../../package.json), [lockfile](../../package-lock.json),
 [Makefile](../../Makefile), [.env.example](../../.env.example), [.air.toml](../../.air.toml).
@@ -134,8 +134,10 @@ không import ngược composition root.
 
 ### Permission-only authorization
 
-Runtime không còn Data access; `User.HasPermission` là public gate, `Require`/`Page.Can`/transaction refresh dùng cùng API.
-`repository.PermissionPredicate` và `ResourcePredicate` áp action gate cho list/detail/count/options/dashboard; không query per-row ACL.
+Runtime không còn Data access; `User.HasPermission` là public gate, `Require`/`Page.Can`/transaction refresh dùng cùng
+API.
+`repository.PermissionPredicate` và `ResourcePredicate` áp action gate cho list/detail/count/options/dashboard; không
+query per-row ACL.
 Model scopes và row access tables đã bỏ bởi migration 0007; Redis snapshot schema 2/namespace permission-2.
 
 ### Tra cứu theo luồng nghiệp vụ
