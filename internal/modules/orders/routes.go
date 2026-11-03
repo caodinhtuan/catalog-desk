@@ -1,8 +1,9 @@
 package orders
 
 import (
-	"catalog-desk/internal/web/shared"
 	"net/http"
+
+	"catalog-desk/internal/web/shared"
 )
 
 func (c *Controller) RegisterRoutes(routes shared.Routes) {
@@ -15,7 +16,11 @@ func (c *Controller) RegisterRoutes(routes shared.Routes) {
 		if action == "confirm" || action == "cancel" {
 			permission = "sales.orders:" + action
 		}
-		routes.Protected("POST /orders/{id}/"+action, permission, func(w http.ResponseWriter, r *http.Request) { r.SetPathValue("action", action); c.Action(w, r) })
+		routes.Protected(
+			"POST /orders/{id}/"+action,
+			permission,
+			func(w http.ResponseWriter, r *http.Request) { r.SetPathValue("action", action); c.Action(w, r) },
+		)
 	}
 	routes.Protected("POST /products/{id}/status", "catalog.products:update", c.ProductStatus)
 }

@@ -1,8 +1,9 @@
 package server
 
 import (
-	"catalog-desk/internal/web/view"
 	"net/http"
+
+	"catalog-desk/internal/web/view"
 )
 
 func registerAssets(mux *http.ServeMux) {
@@ -14,12 +15,14 @@ func registerAssets(mux *http.ServeMux) {
 		{"/static/app.js", "app.js", "text/javascript; charset=utf-8"},
 	} {
 		data := mustAsset(asset.file)
-		mux.HandleFunc("GET "+asset.path, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", asset.contentType)
-			if r.Method != http.MethodHead {
-				_, _ = w.Write(data)
-			}
-		})
+		mux.HandleFunc(
+			"GET "+asset.path, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", asset.contentType)
+				if r.Method != http.MethodHead {
+					_, _ = w.Write(data)
+				}
+			},
+		)
 	}
 }
 func mustAsset(name string) []byte {

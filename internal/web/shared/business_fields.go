@@ -9,11 +9,38 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 	var fields []Field
 	switch p.Kind {
 	case "inventory":
-		fields = []Field{RefField("warehouse_id", "Warehouse", "warehouses", true), RefField("product_id", "Product", "products", true), {Name: "delta", Label: "Quantity change", Kind: "number", Required: true, Min: -1000000000, Max: 1000000000, Help: "Use a positive number to receive stock, a negative number to remove it."}}
+		fields = []Field{
+			RefField("warehouse_id", "Warehouse", "warehouses", true),
+			RefField("product_id", "Product", "products", true),
+			{
+				Name:     "delta",
+				Label:    "Quantity change",
+				Kind:     "number",
+				Required: true,
+				Min:      -1000000000,
+				Max:      1000000000,
+				Help:     "Use a positive number to receive stock, a negative number to remove it.",
+			},
+		}
 	case "order-new":
-		fields = []Field{RefField("customer_id", "Customer", "customers", true), RefField("warehouse_id", "Warehouse", "warehouses", true), RefField("address_id", "Delivery address", "customer_addresses", true)}
+		fields = []Field{
+			RefField("customer_id", "Customer", "customers", true),
+			RefField("warehouse_id", "Warehouse", "warehouses", true),
+			RefField("address_id", "Delivery address", "customer_addresses", true),
+		}
 	case "order":
-		fields = []Field{RefField("product_id", "Product", "products", true), {Name: "quantity", Label: "Quantity", Kind: "number", Required: true, Min: 0, Max: 10000, Help: "Set to zero to remove an existing item."}}
+		fields = []Field{
+			RefField("product_id", "Product", "products", true),
+			{
+				Name:     "quantity",
+				Label:    "Quantity",
+				Kind:     "number",
+				Required: true,
+				Min:      0,
+				Max:      10000,
+				Help:     "Set to zero to remove an existing item.",
+			},
+		}
 	default:
 		return
 	}
@@ -60,6 +87,15 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 		if p.Kind == "inventory" && p.AdjustmentOptions != nil {
 			options = p.AdjustmentOptions[f.Ref]
 		}
-		p.Fields = append(p.Fields, FormField{Field: f, Value: p.Values[f.Name], Error: p.Errors[f.Name], Options: options, HideOptionStatus: (p.Kind == "inventory" || p.Kind == "order") && f.Ref == "products"})
+		p.Fields = append(
+			p.Fields,
+			FormField{
+				Field:            f,
+				Value:            p.Values[f.Name],
+				Error:            p.Errors[f.Name],
+				Options:          options,
+				HideOptionStatus: (p.Kind == "inventory" || p.Kind == "order") && f.Ref == "products",
+			},
+		)
 	}
 }

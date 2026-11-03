@@ -11,6 +11,11 @@ func (r RolePermissionRepository) Replace(ctx context.Context, role string, gran
 	if _, err := r.DB.ExecContext(ctx, "DELETE FROM role_permissions WHERE role_code=$1", role); err != nil {
 		return err
 	}
-	_, err := r.DB.ExecContext(ctx, "INSERT INTO role_permissions(role_code,permission_code) SELECT $1,unnest($2::text[])", role, grants)
+	_, err := r.DB.ExecContext(
+		ctx,
+		"INSERT INTO role_permissions(role_code,permission_code) SELECT $1,unnest($2::text[])",
+		role,
+		grants,
+	)
 	return err
 }

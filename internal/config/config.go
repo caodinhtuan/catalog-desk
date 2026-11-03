@@ -35,12 +35,20 @@ func Load() (Config, error) {
 		key   string
 		value *time.Duration
 	}{
-		{"RATE_LIMIT_WINDOW", &c.RateLimit.Window}, {"HTTP_STARTUP_TIMEOUT", &c.HTTP.StartupTimeout}, {"HTTP_READ_HEADER_TIMEOUT", &c.HTTP.ReadHeaderTimeout},
-		{"HTTP_READ_TIMEOUT", &c.HTTP.ReadTimeout}, {"HTTP_WRITE_TIMEOUT", &c.HTTP.WriteTimeout},
-		{"HTTP_IDLE_TIMEOUT", &c.HTTP.IdleTimeout}, {"HTTP_SHUTDOWN_TIMEOUT", &c.HTTP.ShutdownTimeout},
-		{"HTTP_REQUEST_TIMEOUT", &c.HTTP.RequestTimeout}, {"HTTP_HEALTH_TIMEOUT", &c.HTTP.HealthTimeout},
-		{"REDIS_TIMEOUT", &c.Redis.Timeout}, {"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout}, {"AUTHZ_CACHE_TTL", &c.Redis.TTL},
-		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime}, {"DB_CONN_MAX_IDLE_TIME", &c.Database.ConnMaxIdleTime},
+		{"RATE_LIMIT_WINDOW", &c.RateLimit.Window},
+		{"HTTP_STARTUP_TIMEOUT", &c.HTTP.StartupTimeout},
+		{"HTTP_READ_HEADER_TIMEOUT", &c.HTTP.ReadHeaderTimeout},
+		{"HTTP_READ_TIMEOUT", &c.HTTP.ReadTimeout},
+		{"HTTP_WRITE_TIMEOUT", &c.HTTP.WriteTimeout},
+		{"HTTP_IDLE_TIMEOUT", &c.HTTP.IdleTimeout},
+		{"HTTP_SHUTDOWN_TIMEOUT", &c.HTTP.ShutdownTimeout},
+		{"HTTP_REQUEST_TIMEOUT", &c.HTTP.RequestTimeout},
+		{"HTTP_HEALTH_TIMEOUT", &c.HTTP.HealthTimeout},
+		{"REDIS_TIMEOUT", &c.Redis.Timeout},
+		{"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout},
+		{"AUTHZ_CACHE_TTL", &c.Redis.TTL},
+		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime},
+		{"DB_CONN_MAX_IDLE_TIME", &c.Database.ConnMaxIdleTime},
 	}
 	for _, setting := range durations {
 		if raw, ok := os.LookupEnv(setting.key); ok {
@@ -54,7 +62,14 @@ func Load() (Config, error) {
 	for _, setting := range []struct {
 		key   string
 		value *int
-	}{{"RATE_LIMIT_REQUESTS", &c.RateLimit.Requests}, {"REDIS_POOL_SIZE", &c.Redis.PoolSize}, {"AUTHZ_MAX_LOADS", &c.Redis.MaxLoads}, {"AUTHZ_MAX_SNAPSHOT_BYTES", &c.Redis.MaxSnapshotBytes}, {"DB_MAX_OPEN_CONNS", &c.Database.MaxOpenConns}, {"DB_MAX_IDLE_CONNS", &c.Database.MaxIdleConns}} {
+	}{
+		{"RATE_LIMIT_REQUESTS", &c.RateLimit.Requests},
+		{"REDIS_POOL_SIZE", &c.Redis.PoolSize},
+		{"AUTHZ_MAX_LOADS", &c.Redis.MaxLoads},
+		{"AUTHZ_MAX_SNAPSHOT_BYTES", &c.Redis.MaxSnapshotBytes},
+		{"DB_MAX_OPEN_CONNS", &c.Database.MaxOpenConns},
+		{"DB_MAX_IDLE_CONNS", &c.Database.MaxIdleConns},
+	} {
 		if raw, ok := os.LookupEnv(setting.key); ok {
 			value, err := strconv.Atoi(raw)
 			if err != nil {
@@ -71,7 +86,13 @@ func Load() (Config, error) {
 
 // Defaults preserves existing resource limits; deployments can tune them explicitly.
 func Defaults() Config {
-	return Config{RateLimit: RateLimitConfig{Window: time.Minute}, Redis: DefaultRedis(), HTTP: DefaultHTTP(), Database: DefaultDatabase(), Logging: LogConfig{Level: "INFO", Format: "text"}}
+	return Config{
+		RateLimit: RateLimitConfig{Window: time.Minute},
+		Redis:     DefaultRedis(),
+		HTTP:      DefaultHTTP(),
+		Database:  DefaultDatabase(),
+		Logging:   LogConfig{Level: "INFO", Format: "text"},
+	}
 }
 func (c Config) Validate() error {
 	if err := c.RateLimit.Validate(); err != nil {

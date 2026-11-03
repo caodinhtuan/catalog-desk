@@ -14,36 +14,41 @@ import (
 )
 
 func (a *Controller) Identify(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Đọc session, lấy user và gắn vào context...
-		if c, e := r.Cookie("catalog_session"); e == nil && !strings.HasPrefix(r.URL.Path, "/static/") && r.URL.Path != "/healthz" {
-			if a.Sessions == nil {
-				a.Fail(w, r, errors.New("session resolver is not configured"))
-				return
-			}
-			u, err := a.Sessions.Session(r.Context(), c.Value)
-			if err == nil {
-				r = r.WithContext(context.WithValue(r.Context(), shared.UserKey{}, u))
-			} else if errors.Is(err, sql.ErrNoRows) {
-				a.ClearSession(w, r)
-			} else if errors.Is(err, authorization.ErrBusy) {
-				shared.RenderError(w, r, http.StatusServiceUnavailable)
-				return
-			} else {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			// Đọc session, lấy user và gắn vào context...
+			if c, e := r.Cookie("catalog_session"); e == nil && !strings.HasPrefix(
+				r.URL.Path,
+				"/static/",
+			) && r.URL.Path != "/healthz" {
+				if a.Sessions == nil {
+					a.Fail(w, r, errors.New("session resolver is not configured"))
+					return
+				}
+				u, err := a.Sessions.Session(r.Context(), c.Value)
+				if err == nil {
+					r = r.WithContext(context.WithValue(r.Context(), shared.UserKey{}, u))
+				} else if errors.Is(err, sql.ErrNoRows) {
+					a.ClearSession(w, r)
+				} else if errors.Is(err, authorization.ErrBusy) {
+					shared.RenderError(w, r, http.StatusServiceUnavailable)
+					return
+				}
+
 				a.Fail(w, r, err)
 				return
 			}
-		}
-		if shared.CurrentUser(r) != nil {
-			settings, err := (repository.WorkspaceRepository{DB: a.DB}).Get(r.Context())
-			if err != nil {
-				a.Fail(w, r, err)
-				return
+			if shared.CurrentUser(r) != nil {
+				settings, err := (repository.WorkspaceRepository{DB: a.DB}).Get(r.Context())
+				if err != nil {
+					a.Fail(w, r, err)
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), shared.WorkspaceKey{}, settings))
 			}
-			r = r.WithContext(context.WithValue(r.Context(), shared.WorkspaceKey{}, settings))
-		}
-		next.ServeHTTP(w, r) // Chuyển request cho lớp kế tiếp.
-	})
+			next.ServeHTTP(w, r) // Chuyển request cho lớp kế tiếp.
+		},
+	)
 }
 func (a *Controller) Require(permission string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +58,16 @@ func (a *Controller) Require(permission string, next http.HandlerFunc) http.Hand
 			return
 		}
 		if permission != "" && !u.HasPermission(permission) {
-			a.Render(w, r, shared.Page{Title: "Access restricted", Kind: "forbidden", Subtitle: "Your role does not allow access to this page."}, 403)
+			a.Render(
+				w,
+				r,
+				shared.Page{
+					Title:    "Access restricted",
+					Kind:     "forbidden",
+					Subtitle: "Your role does not allow access to this page.",
+				},
+				403,
+			)
 			return
 		}
 		r = r.WithContext(model.WithAuthorization(r.Context(), u, permission, shared.RequestIDFromContext(r.Context())))

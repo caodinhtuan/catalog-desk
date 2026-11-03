@@ -1,18 +1,21 @@
 package catalog
 
 import (
-	"catalog-desk/internal/web/shared"
 	"net/http"
+
+	"catalog-desk/internal/web/shared"
 )
 
 func (c *Controller) RegisterRoutes(routes shared.Routes) {
 	// Concrete resource paths avoid overlapping wildcards with order routes.
 	for _, res := range shared.Resources {
 		registerResource := func(method, suffix, permission string, handler http.HandlerFunc) {
-			routes.Protected(method+" /"+res.Name+suffix, permission, func(w http.ResponseWriter, r *http.Request) {
-				r.SetPathValue("resource", res.Name)
-				handler(w, r)
-			})
+			routes.Protected(
+				method+" /"+res.Name+suffix, permission, func(w http.ResponseWriter, r *http.Request) {
+					r.SetPathValue("resource", res.Name)
+					handler(w, r)
+				},
+			)
 		}
 		registerResource("GET", "", "catalog."+res.Name+":read", c.List)
 		registerResource("GET", "/new", "catalog."+res.Name+":create", c.NewForm)

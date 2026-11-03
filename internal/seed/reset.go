@@ -40,10 +40,33 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	}
 
 	tables := []string{
-		"authorization_policy", "resource_permissions", "authorization_audit", "record_assignments", "record_access",
-		"demo_seed_orders", "inventory_movements", "order_items", "orders", "inventory_balances",
-		"product_tags", "products", "customer_addresses", "customers", "warehouses", "tags", "brands", "categories",
-		"user_sessions", "login_attempts", "user_roles", "users", "role_permissions", "permissions", "roles", "workspace_settings", "schema_migrations",
+		"authorization_policy",
+		"resource_permissions",
+		"authorization_audit",
+		"record_assignments",
+		"record_access",
+		"demo_seed_orders",
+		"inventory_movements",
+		"order_items",
+		"orders",
+		"inventory_balances",
+		"product_tags",
+		"products",
+		"customer_addresses",
+		"customers",
+		"warehouses",
+		"tags",
+		"brands",
+		"categories",
+		"user_sessions",
+		"login_attempts",
+		"user_roles",
+		"users",
+		"role_permissions",
+		"permissions",
+		"roles",
+		"workspace_settings",
+		"schema_migrations",
 	}
 	qualified := make([]string, len(tables))
 	for i, table := range tables {
@@ -60,10 +83,19 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+".sync_record_access()"); err != nil {
 		return fmt.Errorf("reset record access function: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+".rbac_role_allows(TEXT,TEXT)"); err != nil {
+	if _, err = tx.ExecContext(
+		ctx,
+		"DROP FUNCTION IF EXISTS "+quote(schema)+".rbac_role_allows(TEXT,TEXT)",
+	); err != nil {
 		return err
 	}
-	for _, name := range []string{"bump_user_authorization_version", "bump_user_roles_version", "bump_all_user_authorization_versions", "bump_rbac_authorization_version", "bump_policy_authorization_version"} {
+	for _, name := range []string{
+		"bump_user_authorization_version",
+		"bump_user_roles_version",
+		"bump_all_user_authorization_versions",
+		"bump_rbac_authorization_version",
+		"bump_policy_authorization_version",
+	} {
 		if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+"."+name+"()"); err != nil {
 			return err
 		}

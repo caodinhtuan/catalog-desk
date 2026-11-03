@@ -16,7 +16,17 @@ type HTTPConfig struct {
 }
 
 func DefaultHTTP() HTTPConfig {
-	return HTTPConfig{Addr: "127.0.0.1:8080", StartupTimeout: 30 * time.Second, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, ShutdownTimeout: 10 * time.Second, RequestTimeout: 20 * time.Second, HealthTimeout: 2 * time.Second}
+	return HTTPConfig{
+		Addr:              "127.0.0.1:8080",
+		StartupTimeout:    30 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ShutdownTimeout:   10 * time.Second,
+		RequestTimeout:    20 * time.Second,
+		HealthTimeout:     2 * time.Second,
+	}
 }
 func (c HTTPConfig) Validate() error {
 	if (c.MetricsUsername == "") != (c.MetricsPassword == "") {

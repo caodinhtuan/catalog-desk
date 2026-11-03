@@ -33,7 +33,10 @@ func ApplyTx(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(723951103)`); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+	); err != nil {
 		return err
 	}
 	entries, err := files.ReadDir(".")
@@ -46,7 +49,10 @@ func ApplyTx(ctx context.Context, tx *sql.Tx) error {
 	}
 	for version := range applied {
 		if _, err := files.ReadFile(version); err != nil {
-			return fmt.Errorf("migration history contains unavailable version %q; use a fresh database or restore the matching migration files", version)
+			return fmt.Errorf(
+				"migration history contains unavailable version %q; use a fresh database or restore the matching migration files",
+				version,
+			)
 		}
 	}
 	for _, entry := range entries {

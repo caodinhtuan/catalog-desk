@@ -17,7 +17,17 @@ func (c *Controller) RegisterForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", 303)
 		return
 	}
-	c.Render(w, r, shared.Page{Title: "Create your account", Kind: "register", Values: map[string]string{}, Errors: map[string]string{}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:  "Create your account",
+			Kind:   "register",
+			Values: map[string]string{},
+			Errors: map[string]string{},
+		},
+		200,
+	)
 }
 
 func (c *Controller) Register(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +50,11 @@ func (c *Controller) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	err := (Accounts{DB: c.DB}).Register(r.Context(), model.UserInput{Name: values["full_name"], Email: values["email"], Password: password}, ip)
+	err := (Accounts{DB: c.DB}).Register(
+		r.Context(),
+		model.UserInput{Name: values["full_name"], Email: values["email"], Password: password},
+		ip,
+	)
 	if err != nil {
 		var pg *pgconn.PgError
 		switch {

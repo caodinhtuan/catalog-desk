@@ -12,7 +12,12 @@ type DatabaseConfig struct {
 }
 
 func DefaultDatabase() DatabaseConfig {
-	return DatabaseConfig{MaxOpenConns: 10, MaxIdleConns: 5, ConnMaxLifetime: 30 * time.Minute, ConnMaxIdleTime: 5 * time.Minute}
+	return DatabaseConfig{
+		MaxOpenConns:    10,
+		MaxIdleConns:    5,
+		ConnMaxLifetime: 30 * time.Minute,
+		ConnMaxIdleTime: 5 * time.Minute,
+	}
 }
 func (c DatabaseConfig) Validate() error {
 	if c.URL == "" {

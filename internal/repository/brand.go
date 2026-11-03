@@ -16,12 +16,38 @@ func scanBrand(row Scanner) (model.Brand, error) {
 	return v, err
 }
 func (r BrandRepository) Get(ctx context.Context, id int64) (model.Brand, error) {
-	return scanBrand(RecordQueryRow(ctx, r.DB, "SELECT id,name,created_at,updated_at FROM brands WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.brands", false), id))
+	return scanBrand(
+		RecordQueryRow(
+			ctx,
+			r.DB,
+			"SELECT id,name,created_at,updated_at FROM brands WHERE id=$1 AND "+
+				ResourcePredicate(
+					ctx,
+					"catalog.brands",
+					false,
+				),
+			id,
+		),
+	)
 }
 func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]model.Brand, error) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
-	rows, err := RecordQuery(ctx, r.DB, "SELECT id,name,created_at,updated_at FROM brands WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND "+ResourcePredicate(ctx, "catalog.brands", false)+" ORDER BY id DESC LIMIT $2 OFFSET $3", q, size+1, (page-1)*size)
+	rows, err := RecordQuery(
+		ctx,
+		r.DB,
+		`SELECT id,name,created_at,updated_at
+				FROM brands 
+				WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
+			ResourcePredicate(
+				ctx,
+				"catalog.brands",
+				false,
+			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+		q,
+		size+1,
+		(page-1)*size,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +55,19 @@ func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]
 }
 func (r BrandRepository) Count(ctx context.Context, q string) (int, error) {
 	var n int
-	err := RecordQueryRow(ctx, r.DB, "SELECT count(*) FROM brands WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND "+ResourcePredicate(ctx, "catalog.brands", false), q).Scan(&n)
+	err := RecordQueryRow(
+		ctx,
+		r.DB,
+		`SELECT count(*) 
+			FROM brands 
+			WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
+			ResourcePredicate(
+				ctx,
+				"catalog.brands",
+				false,
+			),
+		q,
+	).Scan(&n)
 	return n, err
 }
 func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error) {
@@ -55,7 +93,18 @@ func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error)
 	if v.ID == 0 {
 		err = RecordQueryRow(ctx, tx, "INSERT INTO brands (name) VALUES ($1) RETURNING id", v.Name).Scan(&id)
 	} else {
-		err = RecordQueryRow(ctx, tx, "UPDATE brands SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+ResourcePredicate(ctx, "catalog.brands", false)+" RETURNING id", v.Name, v.ID).Scan(&id)
+		err = RecordQueryRow(
+			ctx,
+			tx,
+			"UPDATE brands SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+
+				ResourcePredicate(
+					ctx,
+					"catalog.brands",
+					false,
+				)+" RETURNING id",
+			v.Name,
+			v.ID,
+		).Scan(&id)
 	}
 	if err != nil {
 		return 0, err
@@ -78,7 +127,13 @@ func (r BrandRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	result, err := RecordExec(ctx, tx, "DELETE FROM brands WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.brands", false), id)
+	result, err := RecordExec(
+		ctx,
+		tx,
+		"DELETE FROM brands WHERE id=$1 AND "+
+			ResourcePredicate(ctx, "catalog.brands", false),
+		id,
+	)
 	if err = Affected(result, err); err != nil {
 		return err
 	}

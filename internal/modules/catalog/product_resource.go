@@ -9,7 +9,14 @@ import (
 )
 
 func productValues(v model.Product) map[string]string {
-	return map[string]string{"category_id": decimal(v.CategoryID), "brand_id": nullableID(v.BrandID), "sku": v.SKU, "name": v.Name, "price_vnd": decimal(v.PriceVND), "status": v.Status}
+	return map[string]string{
+		"category_id": decimal(v.CategoryID),
+		"brand_id":    nullableID(v.BrandID),
+		"sku":         v.SKU,
+		"name":        v.Name,
+		"price_vnd":   decimal(v.PriceVND),
+		"status":      v.Status,
+	}
 }
 func decodeProduct(id int64, values map[string]string) (model.Product, error) {
 	v := model.Product{BaseModeRecord: model.BaseModeRecord{ID: id}}
@@ -35,7 +42,13 @@ func decodeProduct(id int64, values map[string]string) (model.Product, error) {
 }
 func (c *Controller) productResource() resourceStore {
 	repo := repository.ProductRepository{DB: c.DB}
-	return resourceAdapter[model.Product]{repo: repo, encode: productValues, decode: decodeProduct, identity: func(v model.Product) int64 { return v.ID }, persist: func(ctx context.Context, v model.Product, tags []int64) (int64, error) {
-		return repo.Save(ctx, v, tags)
-	}}
+	return resourceAdapter[model.Product]{
+		repo:     repo,
+		encode:   productValues,
+		decode:   decodeProduct,
+		identity: func(v model.Product) int64 { return v.ID },
+		persist: func(ctx context.Context, v model.Product, tags []int64) (int64, error) {
+			return repo.Save(ctx, v, tags)
+		},
+	}
 }

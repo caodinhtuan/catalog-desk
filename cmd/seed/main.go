@@ -10,7 +10,11 @@ import (
 )
 
 func main() {
-	reset := flag.Bool("reset", false, "reset all application tables, migrate and seed from scratch (deletes existing application data)")
+	reset := flag.Bool(
+		"reset",
+		false,
+		"reset all application tables, migrate and seed from scratch (deletes existing application data)",
+	)
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, *reset)

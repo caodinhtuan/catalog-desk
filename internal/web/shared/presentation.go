@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"catalog-desk/internal/model"
@@ -42,10 +43,78 @@ func Money(value any) string {
 	}
 	return sign + v
 }
+
+func FormatDateTime(value string, locale string) string {
+	if value == "" {
+		return "-"
+	}
+
+	// Parse ISO 8601 / RFC3339.
+	t, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return value
+	}
+
+	// Convert UTC to application timezone.
+	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err == nil {
+		t = t.In(loc)
+	}
+
+	// Format based on locale.
+	switch locale {
+	case "vi", "vi-VN":
+		return t.Format("02/01/2006 15:04")
+
+	case "en-US":
+		return t.Format("01/02/2006 03:04 PM")
+
+	case "en-GB":
+		return t.Format("02/01/2006 15:04")
+
+	case "ja", "ja-JP":
+		return t.Format("2006/01/02 15:04")
+
+	default:
+		return t.Format("2006-01-02 15:04")
+	}
+}
+
 func navigation(p Page) []NavItem {
-	items := []NavItem{{"Overview", "/", "overview", "Workspace", p.Kind == "dashboard"}, {"Products", "/products", "products", "Workspace", p.Resource.Name == "products"}, {"Categories", "/categories", "layers", "Workspace", p.Resource.Name == "categories"}, {"Brands", "/brands", "briefcase", "Workspace", p.Resource.Name == "brands"}, {"Tags", "/tags", "tag", "Workspace", p.Resource.Name == "tags"}, {"Customers", "/customers", "users", "Operations", p.Resource.Name == "customers"}, {"Addresses", "/customer_addresses", "pin", "Operations", p.Resource.Name == "customer_addresses"}, {"Warehouses", "/warehouses", "warehouse", "Operations", p.Resource.Name == "warehouses"}, {"Inventory", "/inventory", "inventory", "Operations", p.Kind == "inventory"}, {"Orders", "/orders", "orders", "Operations", strings.HasPrefix(p.Kind, "order")}}
-	items = append(items, NavItem{"Authorization", "/authorization", "lock", "Administration", p.Kind == "authorization"}, NavItem{"Team & access", "/users", "users", "Administration", strings.HasPrefix(p.Kind, "user") || strings.HasPrefix(p.Kind, "role")}, NavItem{"Permissions", "/permissions", "lock", "Administration", strings.HasPrefix(p.Kind, "permission")}, NavItem{"Settings", "/settings", "settings", "Administration", p.Kind == "settings"})
-	requirements := map[string]string{"/": "workspace.dashboard:read", "/inventory": "inventory.stock:read", "/orders": "sales.orders:read", "/authorization": "identity.rbac:manage", "/users": "identity.users:read", "/permissions": "identity.permissions:read", "/settings": "workspace.settings:read"}
+	items := []NavItem{
+		{"Overview", "/", "overview", "Workspace", p.Kind == "dashboard"},
+		{"Products", "/products", "products", "Workspace", p.Resource.Name == "products"},
+		{"Categories", "/categories", "layers", "Workspace", p.Resource.Name == "categories"},
+		{"Brands", "/brands", "briefcase", "Workspace", p.Resource.Name == "brands"},
+		{"Tags", "/tags", "tag", "Workspace", p.Resource.Name == "tags"},
+		{"Customers", "/customers", "users", "Operations", p.Resource.Name == "customers"},
+		{"Addresses", "/customer_addresses", "pin", "Operations", p.Resource.Name == "customer_addresses"},
+		{"Warehouses", "/warehouses", "warehouse", "Operations", p.Resource.Name == "warehouses"},
+		{"Inventory", "/inventory", "inventory", "Operations", p.Kind == "inventory"},
+		{"Orders", "/orders", "orders", "Operations", strings.HasPrefix(p.Kind, "order")},
+	}
+	items = append(
+		items,
+		NavItem{"Authorization", "/authorization", "lock", "Administration", p.Kind == "authorization"},
+		NavItem{
+			"Team & access",
+			"/users",
+			"users",
+			"Administration",
+			strings.HasPrefix(p.Kind, "user") || strings.HasPrefix(p.Kind, "role"),
+		},
+		NavItem{"Permissions", "/permissions", "lock", "Administration", strings.HasPrefix(p.Kind, "permission")},
+		NavItem{"Settings", "/settings", "settings", "Administration", p.Kind == "settings"},
+	)
+	requirements := map[string]string{
+		"/":              "workspace.dashboard:read",
+		"/inventory":     "inventory.stock:read",
+		"/orders":        "sales.orders:read",
+		"/authorization": "identity.rbac:manage",
+		"/users":         "identity.users:read",
+		"/permissions":   "identity.permissions:read",
+		"/settings":      "workspace.settings:read",
+	}
 	visible := items[:0]
 	for _, item := range items {
 		intent := requirements[item.URL]

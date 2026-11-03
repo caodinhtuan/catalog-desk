@@ -32,9 +32,14 @@ func permissionGroups(permissions []model.Permission, role model.Role) []Permiss
 			group = &PermissionGroup{Resource: resource, Title: title}
 			grouped[resource] = group
 		}
-		locked := role.Code == "admin" && (permission.Code == "read" || permission.Code == "profile" || permission.Code == "manage" || permission.Code == "admin")
+		locked := role.Code == "admin" &&
+			(permission.Code == "read" || permission.Code == "profile" ||
+				permission.Code == "manage" || permission.Code == "admin")
 		selected := locked || role.Can(permission.Code)
-		group.Permissions = append(group.Permissions, PermissionChoice{Code: permission.Code, Name: permission.Name, Selected: selected, Locked: locked})
+		group.Permissions = append(
+			group.Permissions,
+			PermissionChoice{Code: permission.Code, Name: permission.Name, Selected: selected, Locked: locked},
+		)
 		if selected {
 			group.Selected++
 		}
@@ -44,7 +49,10 @@ func permissionGroups(permissions []model.Permission, role model.Role) []Permiss
 	}
 	groups := make([]PermissionGroup, 0, len(grouped))
 	for _, group := range grouped {
-		sort.Slice(group.Permissions, func(i, j int) bool { return group.Permissions[i].Code < group.Permissions[j].Code })
+		sort.Slice(
+			group.Permissions,
+			func(i, j int) bool { return group.Permissions[i].Code < group.Permissions[j].Code },
+		)
 		groups = append(groups, *group)
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].Resource < groups[j].Resource })

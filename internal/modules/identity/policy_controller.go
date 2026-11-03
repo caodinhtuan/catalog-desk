@@ -47,14 +47,33 @@ func (c *Controller) authorizationPage(w http.ResponseWriter, r *http.Request, m
 			break
 		}
 	}
-	c.Render(w, r, shared.Page{SelectedBinding: selected, Title: "Authorization", Kind: "authorization", Error: message, PolicyMode: preview.Mode, PolicyBindings: bindings, PolicyMissingGrants: preview.MissingGrants, PolicyMissingBindings: preview.MissingBindings, Permissions: permissions}, status)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			SelectedBinding:       selected,
+			Title:                 "Authorization",
+			Kind:                  "authorization",
+			Error:                 message,
+			PolicyMode:            preview.Mode,
+			PolicyBindings:        bindings,
+			PolicyMissingGrants:   preview.MissingGrants,
+			PolicyMissingBindings: preview.MissingBindings,
+			Permissions:           permissions,
+		},
+		status,
+	)
 }
 func (c *Controller) SaveBinding(w http.ResponseWriter, r *http.Request) {
 	if r.PostForm.Get("confirm_binding") != "true" {
 		c.authorizationPage(w, r, "Confirm the binding change and its effect on assigned roles.", 422)
 		return
 	}
-	b := model.ResourcePermission{Resource: r.PostForm.Get("resource"), Action: r.PostForm.Get("action"), Permission: r.PostForm.Get("permission")}
+	b := model.ResourcePermission{
+		Resource:   r.PostForm.Get("resource"),
+		Action:     r.PostForm.Get("action"),
+		Permission: r.PostForm.Get("permission"),
+	}
 	err := (RBAC{DB: c.DB}).BindPermission(r.Context(), shared.CurrentUser(r).ID, b)
 	if shared.ScopedFailure(w, r, err) {
 		return

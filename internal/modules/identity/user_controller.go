@@ -31,7 +31,19 @@ func (c *Controller) Users(w http.ResponseWriter, r *http.Request) {
 	c.Render(w, r, p, 200)
 }
 func (c *Controller) UserNew(w http.ResponseWriter, r *http.Request) {
-	c.Render(w, r, shared.Page{Title: "Add team member", Kind: "user-form", Action: "/users", Values: map[string]string{"role": "viewer", "status": "active"}, SelectedRoles: map[string]bool{"viewer": true}, Errors: map[string]string{}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:         "Add team member",
+			Kind:          "user-form",
+			Action:        "/users",
+			Values:        map[string]string{"role": "viewer", "status": "active"},
+			SelectedRoles: map[string]bool{"viewer": true},
+			Errors:        map[string]string{},
+		},
+		200,
+	)
 }
 func (c *Controller) UserEdit(w http.ResponseWriter, r *http.Request) {
 	id, err := shared.RequestID(r)
@@ -56,7 +68,20 @@ func (c *Controller) UserEdit(w http.ResponseWriter, r *http.Request) {
 	if u.Active {
 		values["status"] = "active"
 	}
-	c.Render(w, r, shared.Page{Title: "Edit team member", Kind: "user-form", ID: strconv.FormatInt(id, 10), Action: "/users/" + strconv.FormatInt(id, 10), Values: values, SelectedRoles: selectedRoleCodes(u.RoleCodes), Errors: map[string]string{}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:         "Edit team member",
+			Kind:          "user-form",
+			ID:            strconv.FormatInt(id, 10),
+			Action:        "/users/" + strconv.FormatInt(id, 10),
+			Values:        values,
+			SelectedRoles: selectedRoleCodes(u.RoleCodes),
+			Errors:        map[string]string{},
+		},
+		200,
+	)
 }
 func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 	var id int64
@@ -103,7 +128,14 @@ func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 			selected = []string{values["role"]}
 		}
 	}
-	p := shared.Page{Title: "Add team member", Kind: "user-form", Action: "/users", Values: values, SelectedRoles: selectedRoleCodes(selected), Errors: errs}
+	p := shared.Page{
+		Title:         "Add team member",
+		Kind:          "user-form",
+		Action:        "/users",
+		Values:        values,
+		SelectedRoles: selectedRoleCodes(selected),
+		Errors:        errs,
+	}
 	if id > 0 {
 		p.Title = "Edit team member"
 		p.ID = strconv.FormatInt(id, 10)
@@ -113,7 +145,18 @@ func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 		c.Render(w, r, p, 422)
 		return
 	}
-	err = (Accounts{DB: c.DB}).SaveUser(r.Context(), shared.CurrentUser(r).ID, id, model.UserInput{Name: values["full_name"], Email: values["email"], Roles: roles, Active: values["status"] == "active", Password: password})
+	err = (Accounts{DB: c.DB}).SaveUser(
+		r.Context(),
+		shared.CurrentUser(r).ID,
+		id,
+		model.UserInput{
+			Name:     values["full_name"],
+			Email:    values["email"],
+			Roles:    roles,
+			Active:   values["status"] == "active",
+			Password: password,
+		},
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		shared.RenderError(w, r, http.StatusNotFound)
 		return

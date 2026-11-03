@@ -42,9 +42,11 @@ func (r CatalogOptions) list(ctx context.Context, name string, activeOnly bool) 
 	if err != nil {
 		return nil, err
 	}
-	return Collect(rows, func(row Scanner) (Option, error) {
-		var v Option
-		err := row.Scan(&v.Value, &v.Label, &v.Status)
-		return v, err
-	})
+	return Collect(
+		rows, func(row Scanner) (Option, error) {
+			var v Option
+			err := row.Scan(&v.Value, &v.Label, &v.Status)
+			return v, err
+		},
+	)
 }

@@ -19,5 +19,16 @@ func decodeWarehouse(id int64, values map[string]string) (model.Warehouse, error
 }
 func (c *Controller) warehouseResource() resourceStore {
 	repo := repository.WarehouseRepository{DB: c.DB}
-	return resourceAdapter[model.Warehouse]{repo: repo, encode: warehouseValues, decode: decodeWarehouse, identity: func(v model.Warehouse) int64 { return v.ID }, persist: func(ctx context.Context, v model.Warehouse, tags []int64) (int64, error) { return repo.Save(ctx, v) }}
+	return resourceAdapter[model.Warehouse]{
+		repo:     repo,
+		encode:   warehouseValues,
+		decode:   decodeWarehouse,
+		identity: func(v model.Warehouse) int64 { return v.ID },
+		persist: func(ctx context.Context, v model.Warehouse, tags []int64) (int64, error) {
+			return repo.Save(
+				ctx,
+				v,
+			)
+		},
+	}
 }

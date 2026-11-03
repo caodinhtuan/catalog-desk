@@ -85,7 +85,14 @@ func run(ctx context.Context, migrate bool) (result error) {
 		}
 		defer resolver.Close()
 	}
-	srv, err := server.New(cfg.HTTP, server.NewHandler(cfg.HTTP, server.Dependencies{RateLimiter: limiter, DB: db, Logger: log, Authorization: resolver}), log)
+	srv, err := server.New(
+		cfg.HTTP,
+		server.NewHandler(
+			cfg.HTTP,
+			server.Dependencies{RateLimiter: limiter, DB: db, Logger: log, Authorization: resolver},
+		),
+		log,
+	)
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"catalog-desk/internal/config"
+
 	"github.com/redis/go-redis/v9"
 )
 
@@ -52,7 +53,12 @@ func NewRateLimiter(cfg config.RateLimitConfig, rc config.RedisConfig) (*RateLim
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	l := &RateLimiter{cfg: cfg, prefix: rc.Prefix + ":ip-rate:v1:", timeout: rc.Timeout, windows: make(map[string]ipWindow)}
+	l := &RateLimiter{
+		cfg:     cfg,
+		prefix:  rc.Prefix + ":ip-rate:v1:",
+		timeout: rc.Timeout,
+		windows: make(map[string]ipWindow),
+	}
 	if cfg.Requests == 0 || rc.URL == "" {
 		return l, nil
 	}
@@ -140,50 +146,57 @@ func (l *RateLimiter) Wrap(next http.Handler) http.Handler {
 	if l.cfg.Requests == 0 {
 		return next
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" || r.URL.Path == "/favicon.ico" || strings.HasPrefix(r.URL.Path, "/static/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			http.Error(w, "Invalid client address", http.StatusBadRequest)
-			return
-		}
-		ip, err := netip.ParseAddr(host)
-		if err != nil {
-			http.Error(w, "Invalid client address", http.StatusBadRequest)
-			return
-		}
-		sum := sha256.Sum256([]byte(ip.Unmap().String()))
-		key := hex.EncodeToString(sum[:])
-		allowed, retry := l.shadow(key, time.Now())
-		mode := "local"
-		if l.client != nil {
-			mode = "fallback"
-			if use, probe := l.redisPermit(time.Now()); use {
-				ctx, cancel := context.WithTimeout(r.Context(), l.timeout)
-				values, e := l.client.Eval(ctx, ipLimitScript, []string{l.prefix + key}, l.cfg.Window.Milliseconds()).Int64Slice()
-				cancel()
-				valid := e == nil && len(values) == 2 && values[0] > 0 && values[1] >= 0
-				l.redisResult(!valid, probe)
-				if valid {
-					allowed = values[0] <= int64(l.cfg.Requests)
-					retry = time.Duration(values[1]) * time.Millisecond
-					mode = "redis"
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/healthz" || r.URL.Path == "/favicon.ico" || strings.HasPrefix(r.URL.Path, "/static/") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				http.Error(w, "Invalid client address", http.StatusBadRequest)
+				return
+			}
+			ip, err := netip.ParseAddr(host)
+			if err != nil {
+				http.Error(w, "Invalid client address", http.StatusBadRequest)
+				return
+			}
+			sum := sha256.Sum256([]byte(ip.Unmap().String()))
+			key := hex.EncodeToString(sum[:])
+			allowed, retry := l.shadow(key, time.Now())
+			mode := "local"
+			if l.client != nil {
+				mode = "fallback"
+				if use, probe := l.redisPermit(time.Now()); use {
+					ctx, cancel := context.WithTimeout(r.Context(), l.timeout)
+					values, e := l.client.Eval(
+						ctx,
+						ipLimitScript,
+						[]string{l.prefix + key},
+						l.cfg.Window.Milliseconds(),
+					).Int64Slice()
+					cancel()
+					valid := e == nil && len(values) == 2 && values[0] > 0 && values[1] >= 0
+					l.redisResult(!valid, probe)
+					if valid {
+						allowed = values[0] <= int64(l.cfg.Requests)
+						retry = time.Duration(values[1]) * time.Millisecond
+						mode = "redis"
+					}
 				}
 			}
-		}
-		if r.Context().Err() != nil {
-			return
-		}
-		w.Header().Set("X-RateLimit-Mode", mode)
-		if !allowed {
-			w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.Seconds())))))
-			w.Header().Set("Cache-Control", "no-store")
-			http.Error(w, "Too many requests. Please try again later.", http.StatusTooManyRequests)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+			if r.Context().Err() != nil {
+				return
+			}
+			w.Header().Set("X-RateLimit-Mode", mode)
+			if !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.Seconds())))))
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, "Too many requests. Please try again later.", http.StatusTooManyRequests)
+				return
+			}
+			next.ServeHTTP(w, r)
+		},
+	)
 }

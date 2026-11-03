@@ -31,13 +31,70 @@ func StatusField() Field {
 }
 
 var Resources = []Resource{
-	{"categories", "Categories", "category", []Field{TextField("name", "Name", 100, true), TextField("description", "Description", 1000, false)}},
-	{"brands", "Brands", "brand", []Field{TextField("name", "Name", 100, true)}},
-	{"tags", "Tags", "tag", []Field{TextField("name", "Name", 50, true)}},
-	{"products", "Products", "product", []Field{RefField("category_id", "Category", "categories", true), RefField("brand_id", "Brand", "brands", false), TextField("sku", "SKU", 32, true), TextField("name", "Name", 200, true), {Name: "price_vnd", Label: "Price (VND)", Kind: "number", Required: true}, StatusField()}},
-	{"customers", "Customers", "customer", []Field{TextField("email", "Email", 254, true), TextField("full_name", "Full name", 200, true), StatusField()}},
-	{"customer_addresses", "Customer addresses", "address", []Field{RefField("customer_id", "Customer", "customers", true), TextField("recipient_name", "Recipient", 200, true), TextField("phone", "Phone", 32, true), TextField("address_line", "Address", 500, true), TextField("city", "City", 100, true)}},
-	{"warehouses", "Warehouses", "warehouse", []Field{TextField("code", "Code", 32, true), TextField("name", "Name", 100, true), StatusField()}},
+	{
+		"categories",
+		"Categories",
+		"category",
+		[]Field{
+			TextField("name", "Name", 100, true),
+			TextField("description", "Description", 1000, false),
+		},
+	},
+	{
+		"brands", "Brands", "brand", []Field{
+			TextField("name", "Name", 100, true),
+		},
+	},
+	{
+		"tags", "Tags", "tag", []Field{
+			TextField("name", "Name", 50, true),
+		},
+	},
+	{
+		"products",
+		"Products",
+		"product",
+		[]Field{
+			RefField("category_id", "Category", "categories", true),
+			RefField("brand_id", "Brand", "brands", false),
+			TextField("sku", "SKU", 32, true),
+			TextField("name", "Name", 200, true),
+			{Name: "price_vnd", Label: "Price (VND)", Kind: "number", Required: true},
+			StatusField(),
+		},
+	},
+	{
+		"customers",
+		"Customers",
+		"customer",
+		[]Field{
+			TextField("email", "Email", 254, true),
+			TextField("full_name", "Full name", 200, true),
+			StatusField(),
+		},
+	},
+	{
+		"customer_addresses",
+		"Customer addresses",
+		"address",
+		[]Field{
+			RefField("customer_id", "Customer", "customers", true),
+			TextField("recipient_name", "Recipient", 200, true),
+			TextField("phone", "Phone", 32, true),
+			TextField("address_line", "Address", 500, true),
+			TextField("city", "City", 100, true),
+		},
+	},
+	{
+		"warehouses",
+		"Warehouses",
+		"warehouse",
+		[]Field{
+			TextField("code", "Code", 32, true),
+			TextField("name", "Name", 100, true),
+			StatusField(),
+		},
+	},
 }
 
 func ResourceByName(name string) (Resource, bool) {
@@ -80,13 +137,19 @@ func ValidateFields(r Resource, values map[string]string) map[string]string {
 			if f.Name == "sku" || f.Name == "code" {
 				v = strings.ToUpper(v)
 				values[f.Name] = v
-				if len(v) < 3 || strings.IndexFunc(v, func(c rune) bool { return !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') }) >= 0 {
+				if len(v) < 3 || strings.IndexFunc(
+					v,
+					func(c rune) bool { return !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') },
+				) >= 0 {
 					errors[f.Name] = "Use 3–32 uppercase letters, digits, or hyphens."
 				}
 			}
 			if f.Name == "email" {
 				a, err := mail.ParseAddress(v)
-				if err != nil || a.Address != v || strings.ContainsAny(v, " \t\r\n") || strings.IndexFunc(v, func(c rune) bool { return c < 32 || c > 126 }) >= 0 {
+				if err != nil || a.Address != v || strings.ContainsAny(v, " \t\r\n") || strings.IndexFunc(
+					v,
+					func(c rune) bool { return c < 32 || c > 126 },
+				) >= 0 {
 					errors[f.Name] = "Enter a valid email address."
 				}
 			}

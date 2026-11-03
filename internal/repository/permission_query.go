@@ -1,12 +1,22 @@
 package repository
 
 import (
-	"catalog-desk/internal/model"
 	"context"
 	"database/sql"
+
+	"catalog-desk/internal/model"
 )
 
-var recordTables = map[string]string{"categories": "catalog.categories", "brands": "catalog.brands", "tags": "catalog.tags", "products": "catalog.products", "customers": "catalog.customers", "customer_addresses": "catalog.customer_addresses", "warehouses": "catalog.warehouses", "orders": "sales.orders"}
+var recordTables = map[string]string{
+	"categories":         "catalog.categories",
+	"brands":             "catalog.brands",
+	"tags":               "catalog.tags",
+	"products":           "catalog.products",
+	"customers":          "catalog.customers",
+	"customer_addresses": "catalog.customer_addresses",
+	"warehouses":         "catalog.warehouses",
+	"orders":             "sales.orders",
+}
 
 func RecordResource(table string) string { return recordTables[table] }
 func ValidRecordResource(resource string) bool {
@@ -34,7 +44,8 @@ func dependency(source, target string) bool {
 	case "catalog.customer_addresses":
 		return target == "catalog.customers"
 	case "sales.orders":
-		return target == "catalog.customers" || target == "catalog.customer_addresses" || target == "catalog.warehouses" || target == "catalog.products"
+		return target == "catalog.customers" || target == "catalog.customer_addresses" ||
+			target == "catalog.warehouses" || target == "catalog.products"
 	case "inventory.stock":
 		return target == "catalog.warehouses" || target == "catalog.products"
 	}

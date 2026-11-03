@@ -34,11 +34,33 @@ func (c *Controller) PermissionForm(w http.ResponseWriter, r *http.Request) {
 		title = "Edit permission"
 	}
 
-	c.Render(w, r, shared.Page{Title: title, Kind: "permission-form", Permission: p, ID: p.Code, Action: shared.AccessAction("/permissions", p.Code), Values: map[string]string{"slug": p.Code, "name": p.Name, "description": p.Description, "group_name": p.Group}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:      title,
+			Kind:       "permission-form",
+			Permission: p,
+			ID:         p.Code,
+			Action:     shared.AccessAction("/permissions", p.Code),
+			Values: map[string]string{
+				"slug":        p.Code,
+				"name":        p.Name,
+				"description": p.Description,
+				"group_name":  p.Group,
+			},
+		},
+		200,
+	)
 }
 func (c *Controller) PermissionSave(w http.ResponseWriter, r *http.Request) {
 	code, create := shared.AccessCode(r)
-	p := model.Permission{Code: code, Name: strings.TrimSpace(r.PostForm.Get("name")), Description: strings.TrimSpace(r.PostForm.Get("description")), Group: strings.TrimSpace(r.PostForm.Get("group_name"))}
+	p := model.Permission{
+		Code:        code,
+		Name:        strings.TrimSpace(r.PostForm.Get("name")),
+		Description: strings.TrimSpace(r.PostForm.Get("description")),
+		Group:       strings.TrimSpace(r.PostForm.Get("group_name")),
+	}
 	errs := map[string]string{}
 	if create && !security.ValidPolicyCode(code) {
 		errs["slug"] = "Use capacity.resource:action with lowercase letters, digits or underscores, up to 64 characters."
@@ -69,7 +91,25 @@ func (c *Controller) PermissionSave(w http.ResponseWriter, r *http.Request) {
 		title = "Add permission"
 		id = ""
 	}
-	c.Render(w, r, shared.Page{Title: title, Kind: "permission-form", Permission: p, ID: id, Action: shared.AccessAction("/permissions", id), Values: map[string]string{"slug": code, "name": p.Name, "description": p.Description, "group_name": p.Group}, Errors: errs}, 422)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:      title,
+			Kind:       "permission-form",
+			Permission: p,
+			ID:         id,
+			Action:     shared.AccessAction("/permissions", id),
+			Values: map[string]string{
+				"slug":        code,
+				"name":        p.Name,
+				"description": p.Description,
+				"group_name":  p.Group,
+			},
+			Errors: errs,
+		},
+		422,
+	)
 }
 func permissionError(err error) string {
 	return shared.KnownAccessError(err, ErrPermissionDetails, ErrPermissionProtected, ErrPermissionInUse)
@@ -85,5 +125,10 @@ func (c *Controller) PermissionDelete(w http.ResponseWriter, r *http.Request) {
 		c.Fail(w, r, e)
 		return
 	}
-	c.Render(w, r, shared.Page{Title: "Permissions", Kind: "permissions", Permissions: permissions, Error: permissionError(err)}, 409)
+	c.Render(
+		w,
+		r,
+		shared.Page{Title: "Permissions", Kind: "permissions", Permissions: permissions, Error: permissionError(err)},
+		409,
+	)
 }

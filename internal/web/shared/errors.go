@@ -19,7 +19,13 @@ func (p errorView) T(key string) string { return i18n.Translate(p.Locale, key) }
 // RenderError writes a localized HTTP error response without querying the database.
 func RenderError(w http.ResponseWriter, r *http.Request, status int) {
 	locale, theme := Preferences(r)
-	p := errorView{Status: status, Locale: locale, Theme: theme, Direction: i18n.Language(locale).Direction, Path: r.URL.RequestURI()}
+	p := errorView{
+		Status:    status,
+		Locale:    locale,
+		Theme:     theme,
+		Direction: i18n.Language(locale).Direction,
+		Path:      r.URL.RequestURI(),
+	}
 	switch status {
 	case http.StatusNotFound:
 		p.Title = "Page not found"
@@ -63,14 +69,16 @@ func RenderError(w http.ResponseWriter, r *http.Request, status int) {
 // RouteErrors ServeMux owns matching/path values and Allow headers. Only its unmatched
 // 404/405 responses are replaced; redirects and matched handlers pass through.
 func RouteErrors(mux *http.ServeMux) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, pattern := mux.Handler(r)
-		if pattern == "" {
-			mux.ServeHTTP(&routeErrorWriter{ResponseWriter: w, request: r}, r)
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			_, pattern := mux.Handler(r)
+			if pattern == "" {
+				mux.ServeHTTP(&routeErrorWriter{ResponseWriter: w, request: r}, r)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		},
+	)
 }
 
 type routeErrorWriter struct {

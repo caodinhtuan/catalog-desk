@@ -16,7 +16,12 @@ func (c *Controller) LoginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, (shared.Page{User: shared.CurrentUser(r)}).Landing(), 303)
 		return
 	}
-	c.Render(w, r, shared.Page{Title: "Welcome back", Kind: "login", Values: map[string]string{}, Errors: map[string]string{}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{Title: "Welcome back", Kind: "login", Values: map[string]string{}, Errors: map[string]string{}},
+		200,
+	)
 }
 func (c *Controller) Login(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.PostForm.Get("email")))
@@ -70,7 +75,18 @@ func (c *Controller) Login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: "catalog_session", Value: raw, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: 8 * 60 * 60})
+	http.SetCookie(
+		w,
+		&http.Cookie{
+			Name:     "catalog_session",
+			Value:    raw,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   r.TLS != nil,
+			SameSite: http.SameSiteStrictMode,
+			MaxAge:   8 * 60 * 60,
+		},
+	)
 	c.CSRFCookie(w, r, security.Digest("csrf:"+raw))
 	http.Redirect(w, r, "/access", 303)
 }
@@ -96,7 +112,12 @@ func loginErrorMessage(err error) string {
 }
 
 func (c *Controller) Access(w http.ResponseWriter, r *http.Request) {
-	p := shared.Page{User: shared.CurrentUser(r), Title: "Signed in", Kind: "no-access", Subtitle: "Your account has no accessible pages. Contact an administrator."}
+	p := shared.Page{
+		User:     shared.CurrentUser(r),
+		Title:    "Signed in",
+		Kind:     "no-access",
+		Subtitle: "Your account has no accessible pages. Contact an administrator.",
+	}
 	if dest := p.Landing(); dest != "/access" {
 		http.Redirect(w, r, dest, 303)
 		return

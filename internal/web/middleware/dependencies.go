@@ -1,10 +1,11 @@
 package middleware
 
 import (
-	"catalog-desk/internal/model"
-	"catalog-desk/internal/web/shared"
 	"context"
 	"time"
+
+	"catalog-desk/internal/model"
+	"catalog-desk/internal/web/shared"
 )
 
 type SessionResolver interface {

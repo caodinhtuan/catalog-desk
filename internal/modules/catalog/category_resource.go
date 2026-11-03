@@ -18,5 +18,11 @@ func decodeCategory(id int64, values map[string]string) (model.Category, error) 
 }
 func (c *Controller) categoryResource() resourceStore {
 	repo := repository.CategoryRepository{DB: c.DB}
-	return resourceAdapter[model.Category]{repo: repo, encode: categoryValues, decode: decodeCategory, identity: func(v model.Category) int64 { return v.ID }, persist: func(ctx context.Context, v model.Category, tags []int64) (int64, error) { return repo.Save(ctx, v) }}
+	return resourceAdapter[model.Category]{
+		repo:     repo,
+		encode:   categoryValues,
+		decode:   decodeCategory,
+		identity: func(v model.Category) int64 { return v.ID },
+		persist:  func(ctx context.Context, v model.Category, tags []int64) (int64, error) { return repo.Save(ctx, v) },
+	}
 }

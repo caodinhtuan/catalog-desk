@@ -13,10 +13,24 @@ import (
 
 func (c *Controller) Profile(w http.ResponseWriter, r *http.Request) {
 	u := shared.CurrentUser(r)
-	c.Render(w, r, shared.Page{Title: "My profile", Kind: "profile", Values: map[string]string{"full_name": u.Name, "email": u.Email, "job_title": u.JobTitle}, Errors: map[string]string{}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:  "My profile",
+			Kind:   "profile",
+			Values: map[string]string{"full_name": u.Name, "email": u.Email, "job_title": u.JobTitle},
+			Errors: map[string]string{},
+		},
+		200,
+	)
 }
 func (c *Controller) ProfileSave(w http.ResponseWriter, r *http.Request) {
-	values := map[string]string{"full_name": r.PostForm.Get("full_name"), "email": r.PostForm.Get("email"), "job_title": strings.TrimSpace(r.PostForm.Get("job_title"))}
+	values := map[string]string{
+		"full_name": r.PostForm.Get("full_name"),
+		"email":     r.PostForm.Get("email"),
+		"job_title": strings.TrimSpace(r.PostForm.Get("job_title")),
+	}
 	errs := identityErrors(values)
 	if utf8.RuneCountInString(values["job_title"]) > 120 {
 		errs["job_title"] = "Use at most 120 characters."
@@ -35,7 +49,17 @@ func (c *Controller) ProfileSave(w http.ResponseWriter, r *http.Request) {
 		c.Render(w, r, p, 422)
 		return
 	}
-	sensitive, err := (Accounts{DB: c.DB}).UpdateProfile(r.Context(), shared.CurrentUser(r).ID, model.ProfileInput{Name: values["full_name"], Email: values["email"], JobTitle: values["job_title"], CurrentPassword: r.PostForm.Get("current_password"), NewPassword: password})
+	sensitive, err := (Accounts{DB: c.DB}).UpdateProfile(
+		r.Context(),
+		shared.CurrentUser(r).ID,
+		model.ProfileInput{
+			Name:            values["full_name"],
+			Email:           values["email"],
+			JobTitle:        values["job_title"],
+			CurrentPassword: r.PostForm.Get("current_password"),
+			NewPassword:     password,
+		},
+	)
 	if shared.ScopedFailure(w, r, err) {
 		return
 	}

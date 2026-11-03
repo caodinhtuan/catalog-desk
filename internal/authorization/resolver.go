@@ -16,6 +16,7 @@ import (
 	"catalog-desk/internal/config"
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/repository"
+
 	"golang.org/x/sync/singleflight"
 )
 
@@ -45,7 +46,18 @@ type Stats struct{ Hits, Misses, Errors, Corrupt, Loads, Shared, Rejected, Bytes
 
 func (r *Resolver) Stats() Stats {
 	s := &r.stats
-	return Stats{s.hits.Load(), s.misses.Load(), s.errors.Load(), s.corrupt.Load(), s.loads.Load(), s.shared.Load(), s.rejected.Load(), s.bytes.Load(), s.oversized.Load(), s.redisNanos.Load()}
+	return Stats{
+		s.hits.Load(),
+		s.misses.Load(),
+		s.errors.Load(),
+		s.corrupt.Load(),
+		s.loads.Load(),
+		s.shared.Load(),
+		s.rejected.Load(),
+		s.bytes.Load(),
+		s.oversized.Load(),
+		s.redisNanos.Load(),
+	}
 }
 func New(source Source, store Store, cfg config.RedisConfig) (*Resolver, error) {
 	if source == nil || store == nil {
@@ -55,10 +67,26 @@ func New(source Source, store Store, cfg config.RedisConfig) (*Resolver, error) 
 		return nil, err
 	}
 	lifetime, stop := context.WithCancel(context.Background())
-	return &Resolver{source: source, store: store, cfg: cfg, loads: make(chan struct{}, cfg.MaxLoads), lifetime: lifetime, stop: stop}, nil
+	return &Resolver{
+		source:   source,
+		store:    store,
+		cfg:      cfg,
+		loads:    make(chan struct{}, cfg.MaxLoads),
+		lifetime: lifetime,
+		stop:     stop,
+	}, nil
 }
 func (r *Resolver) key(id int64, v repository.AuthorizationVersion) string {
-	return fmt.Sprintf("%s:%s:%s:user:%d:%s:uv:%d:rv:%d", r.cfg.Prefix, registryVersion, v.Epoch, id, v.UserEpoch, v.UserVersion, v.RBACVersion)
+	return fmt.Sprintf(
+		"%s:%s:%s:user:%d:%s:uv:%d:rv:%d",
+		r.cfg.Prefix,
+		registryVersion,
+		v.Epoch,
+		id,
+		v.UserEpoch,
+		v.UserVersion,
+		v.RBACVersion,
+	)
 }
 
 type projection struct {
@@ -157,45 +185,52 @@ func (r *Resolver) Session(ctx context.Context, raw string) (*model.User, error)
 	}
 	r.stats.misses.Add(1)
 	// Shared work outlives an individual waiter, but is independently deadline bounded.
-	result := r.group.DoChan(key, func() (any, error) {
-		select {
-		case r.loads <- struct{}{}:
-			defer func() { <-r.loads }()
-		default:
-			r.stats.rejected.Add(1)
-			return nil, ErrBusy
-		}
-		loadCtx, stop := context.WithTimeout(r.lifetime, r.cfg.LoadTimeout)
-		defer stop()
-		r.stats.loads.Add(1)
-		user, version, e := r.source.AuthorizationSnapshot(loadCtx, state.User.ID)
-		if e != nil {
-			return nil, e
-		}
-		if version.Epoch != state.Version.Epoch || version.UserEpoch != state.Version.UserEpoch {
-			return nil, sql.ErrNoRows
-		}
-		b, e := encode(user, version)
-		if e != nil {
-			return nil, e
-		}
-		if len(b) <= r.cfg.MaxSnapshotBytes {
-			// Cache under the version read WITH the snapshot, never under the earlier gate.
-			setCtx, stopSet := context.WithTimeout(loadCtx, r.cfg.Timeout)
-			start := time.Now()
-			e = r.store.Set(setCtx, r.key(user.ID, version), b, r.cfg.TTL+time.Duration(rand.Int64N(int64(r.cfg.TTL/10)+1)))
-			stopSet()
-			r.stats.redisNanos.Add(uint64(time.Since(start)))
-			if e != nil {
-				r.stats.errors.Add(1)
-			} else {
-				r.stats.bytes.Add(uint64(len(b)))
+	result := r.group.DoChan(
+		key, func() (any, error) {
+			select {
+			case r.loads <- struct{}{}:
+				defer func() { <-r.loads }()
+			default:
+				r.stats.rejected.Add(1)
+				return nil, ErrBusy
 			}
-		} else {
-			r.stats.oversized.Add(1)
-		}
-		return loaded{b, version}, nil
-	})
+			loadCtx, stop := context.WithTimeout(r.lifetime, r.cfg.LoadTimeout)
+			defer stop()
+			r.stats.loads.Add(1)
+			user, version, e := r.source.AuthorizationSnapshot(loadCtx, state.User.ID)
+			if e != nil {
+				return nil, e
+			}
+			if version.Epoch != state.Version.Epoch || version.UserEpoch != state.Version.UserEpoch {
+				return nil, sql.ErrNoRows
+			}
+			b, e := encode(user, version)
+			if e != nil {
+				return nil, e
+			}
+			if len(b) <= r.cfg.MaxSnapshotBytes {
+				// Cache under the version read WITH the snapshot, never under the earlier gate.
+				setCtx, stopSet := context.WithTimeout(loadCtx, r.cfg.Timeout)
+				start := time.Now()
+				e = r.store.Set(
+					setCtx,
+					r.key(user.ID, version),
+					b,
+					r.cfg.TTL+time.Duration(rand.Int64N(int64(r.cfg.TTL/10)+1)),
+				)
+				stopSet()
+				r.stats.redisNanos.Add(uint64(time.Since(start)))
+				if e != nil {
+					r.stats.errors.Add(1)
+				} else {
+					r.stats.bytes.Add(uint64(len(b)))
+				}
+			} else {
+				r.stats.oversized.Add(1)
+			}
+			return loaded{b, version}, nil
+		},
+	)
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()

@@ -27,12 +27,14 @@ func New(cfg config.HTTPConfig, handler http.Handler, log *slog.Logger) (*Server
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{cfg: cfg, log: log, http: &http.Server{
-		Addr: cfg.Addr, Handler: handler,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
-		ReadHeaderTimeout: cfg.ReadHeaderTimeout, ReadTimeout: cfg.ReadTimeout,
-		WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout,
-	}}, nil
+	return &Server{
+		cfg: cfg, log: log, http: &http.Server{
+			Addr: cfg.Addr, Handler: handler,
+			ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
+			ReadHeaderTimeout: cfg.ReadHeaderTimeout, ReadTimeout: cfg.ReadTimeout,
+			WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout,
+		},
+	}, nil
 }
 
 // Run binds once, then waits until shutdown has drained the active requests.

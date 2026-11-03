@@ -2,9 +2,10 @@
 package logger
 
 import (
-	"catalog-desk/internal/config"
 	"io"
 	"log/slog"
+
+	"catalog-desk/internal/config"
 )
 
 func New(cfg config.LogConfig, output io.Writer) (*slog.Logger, error) {

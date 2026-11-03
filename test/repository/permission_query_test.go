@@ -14,7 +14,12 @@ import (
 
 func permissionWriter(t *testing.T, db *sql.DB) *model.User {
 	t.Helper()
-	for _, stmt := range []string{"UPDATE authorization_policy SET mode='granular'", "INSERT INTO roles(code,name) VALUES('intern','Intern')", "INSERT INTO role_permissions(role_code,permission_code) VALUES('intern','catalog.products:update')", "INSERT INTO users(full_name,email,password_hash,role) VALUES('Writer','writer@example.test','unused','intern')"} {
+	for _, stmt := range []string{
+		"UPDATE authorization_policy SET mode='granular'",
+		"INSERT INTO roles(code,name) VALUES('intern','Intern')",
+		"INSERT INTO role_permissions(role_code,permission_code) VALUES('intern','catalog.products:update')",
+		"INSERT INTO users(full_name,email,password_hash,role) VALUES('Writer','writer@example.test','unused','intern')",
+	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -32,15 +37,28 @@ func permissionWriter(t *testing.T, db *sql.DB) *model.User {
 func TestMissingPrincipalDeniesAndPermissionPredicate(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
-	if _, err := (repository.ProductRepository{DB: db}).Get(context.Background(), f.Product); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := (repository.ProductRepository{DB: db}).Get(context.Background(), f.Product); !errors.Is(
+		err,
+		sql.ErrNoRows,
+	) {
 		t.Fatal("missing actor read allowed", err)
 	}
 	u := permissionWriter(t, db)
 	ctx := model.WithAuthorization(context.Background(), u, "catalog.products:update")
-	if repository.ResourcePredicate(ctx, "catalog.products", false) != "TRUE" || repository.ResourcePredicate(ctx, "catalog.unknown", false) != "FALSE" {
+	if repository.ResourcePredicate(ctx, "catalog.products", false) != "TRUE" || repository.ResourcePredicate(
+		ctx,
+		"catalog.unknown",
+		false,
+	) != "FALSE" {
 		t.Fatal("permission predicate incorrect")
 	}
-	if _, _, system := model.Authorization(model.WithAuthorization(testutil.SystemContext(), u, "catalog.products:update")); system {
+	if _, _, system := model.Authorization(
+		model.WithAuthorization(
+			testutil.SystemContext(),
+			u,
+			"catalog.products:update",
+		),
+	); system {
 		t.Fatal("HTTP actor retained system bypass")
 	}
 }
@@ -56,7 +74,13 @@ func TestBusinessWriteRefreshesRevokedPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Name = "Must not persist"
-	if _, err = (repository.ProductRepository{DB: db}).Save(model.WithAuthorization(context.Background(), u, "catalog.products:update"), p, nil); !errors.Is(err, model.ErrForbidden) {
+	if _, err = (repository.ProductRepository{DB: db}).Save(
+		model.WithAuthorization(
+			context.Background(),
+			u,
+			"catalog.products:update",
+		), p, nil,
+	); !errors.Is(err, model.ErrForbidden) {
 		t.Fatal("stale grant used for write", err)
 	}
 	current, err := (repository.ProductRepository{DB: db}).Get(testutil.SystemContext(), f.Product)
@@ -75,7 +99,13 @@ func TestGranularMutationRechecksCurrentBinding(t *testing.T) {
 	if _, err = db.Exec("UPDATE resource_permissions SET permission_code='identity.rbac:manage' WHERE resource_key='catalog.products' AND action_key='update'"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = (repository.ProductRepository{DB: db}).Save(model.WithAuthorization(context.Background(), u, "catalog.products:update"), p, nil); !errors.Is(err, model.ErrForbidden) {
+	if _, err = (repository.ProductRepository{DB: db}).Save(
+		model.WithAuthorization(
+			context.Background(),
+			u,
+			"catalog.products:update",
+		), p, nil,
+	); !errors.Is(err, model.ErrForbidden) {
 		t.Fatal("stale binding allowed write", err)
 	}
 }
@@ -93,19 +123,32 @@ func TestPolicyChangeSerializesBeforeBusinessWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(723951105)"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
 	go func() {
 		p.Name = "Must not cross policy change"
-		_, err := (repository.ProductRepository{DB: db}).Save(model.WithAuthorization(ctx, u, "catalog.products:update"), p, nil)
+		_, err := (repository.ProductRepository{DB: db}).Save(
+			model.WithAuthorization(
+				ctx,
+				u,
+				"catalog.products:update",
+			), p, nil,
+		)
 		done <- err
 	}()
 	for {
 		var waiting bool
-		if err = db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=723951105 AND NOT granted)").Scan(&waiting); err != nil {
+		if err = db.QueryRowContext(
+			ctx,
+			"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=723951105 AND NOT granted)",
+		).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting {

@@ -30,12 +30,29 @@ func (c *Controller) RoleForm(w http.ResponseWriter, r *http.Request) {
 		kind = "Edit role"
 	}
 
-	c.Render(w, r, shared.Page{Title: kind, Kind: "role-form", Role: role, ID: role.Code, Action: shared.AccessAction("/roles", role.Code), Values: map[string]string{"slug": role.Code, "name": role.Name, "description": role.Description}}, 200)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:  kind,
+			Kind:   "role-form",
+			Role:   role,
+			ID:     role.Code,
+			Action: shared.AccessAction("/roles", role.Code),
+			Values: map[string]string{"slug": role.Code, "name": role.Name, "description": role.Description},
+		},
+		200,
+	)
 }
 
 func (c *Controller) RoleSave(w http.ResponseWriter, r *http.Request) {
 	code, create := shared.AccessCode(r)
-	role := model.Role{Code: code, Name: strings.TrimSpace(r.PostForm.Get("name")), Description: strings.TrimSpace(r.PostForm.Get("description")), Permissions: r.PostForm["permissions"]}
+	role := model.Role{
+		Code:        code,
+		Name:        strings.TrimSpace(r.PostForm.Get("name")),
+		Description: strings.TrimSpace(r.PostForm.Get("description")),
+		Permissions: r.PostForm["permissions"],
+	}
 	errs := map[string]string{}
 	if !rolePattern.MatchString(code) {
 		errs["slug"] = "Use 3–32 lowercase letters, digits, hyphens or underscores, starting with a letter."
@@ -64,7 +81,20 @@ func (c *Controller) RoleSave(w http.ResponseWriter, r *http.Request) {
 		title = "Add role"
 		id = ""
 	}
-	c.Render(w, r, shared.Page{Title: title, Kind: "role-form", Role: role, ID: id, Action: shared.AccessAction("/roles", id), Values: map[string]string{"slug": code, "name": role.Name, "description": role.Description}, Errors: errs}, 422)
+	c.Render(
+		w,
+		r,
+		shared.Page{
+			Title:  title,
+			Kind:   "role-form",
+			Role:   role,
+			ID:     id,
+			Action: shared.AccessAction("/roles", id),
+			Values: map[string]string{"slug": code, "name": role.Name, "description": role.Description},
+			Errors: errs,
+		},
+		422,
+	)
 }
 func roleError(err error) string {
 	return shared.KnownAccessError(err, ErrRoleDetails, ErrRoleProtected, ErrRoleInUse)

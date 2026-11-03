@@ -8,12 +8,14 @@ import (
 // adminTransaction checks the actor's current grant under the same lock and
 // transaction as every administrative mutation.
 func adminTransaction(ctx context.Context, db *sql.DB, actor int64, change func(*sql.Tx) error) error {
-	return identityTransaction(ctx, db, func(tx *sql.Tx) error {
-		if err := authorizeIdentityChange(ctx, tx, actor); err != nil {
-			return err
-		}
-		return change(tx)
-	})
+	return identityTransaction(
+		ctx, db, func(tx *sql.Tx) error {
+			if err := authorizeIdentityChange(ctx, tx, actor); err != nil {
+				return err
+			}
+			return change(tx)
+		},
+	)
 }
 
 // protectedAccessRecord is the common deletion contract for roles and permissions.

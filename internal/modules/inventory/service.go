@@ -22,7 +22,11 @@ func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, ke
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	ctx, err = repository.RefreshBusinessAuthorization(ctx, tx, "inventory.stock:adjust")
 	if err != nil {
 		return err
@@ -71,7 +75,16 @@ func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, ke
 	if err = store.ChangeBalance(ctx, warehouse, product, delta); err != nil {
 		return err
 	}
-	if err = store.AddMovement(ctx, model.InventoryMovement{WarehouseID: warehouse, ProductID: product, Kind: "adjustment", Delta: delta, IdempotencyKey: &key}); err != nil {
+	if err = store.AddMovement(
+		ctx,
+		model.InventoryMovement{
+			WarehouseID:    warehouse,
+			ProductID:      product,
+			Kind:           "adjustment",
+			Delta:          delta,
+			IdempotencyKey: &key,
+		},
+	); err != nil {
 		return err
 	}
 	return tx.Commit()

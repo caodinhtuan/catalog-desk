@@ -8,9 +8,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"golang.org/x/crypto/argon2"
 	"strconv"
 	"strings"
+
+	"golang.org/x/crypto/argon2"
 )
 
 const iterations = 600000
@@ -29,7 +30,15 @@ func HashPassword(password string) (string, error) {
 		return "", err
 	}
 	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
-	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads, base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
+	return fmt.Sprintf(
+		"$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
+		argon2.Version,
+		argonMemory,
+		argonTime,
+		argonThreads,
+		base64.RawStdEncoding.EncodeToString(salt),
+		base64.RawStdEncoding.EncodeToString(key),
+	), nil
 }
 
 func CheckPassword(encoded, password string) bool {
@@ -49,7 +58,12 @@ func CheckPassword(encoded, password string) bool {
 		return false
 	}
 	// Bound work before allocating memory; accept only canonical parameter encoding.
-	if memory < argonMemory || memory > 64*1024 || passes < 2 || passes > 4 || lanes < 1 || lanes > 4 || parts[3] != fmt.Sprintf("m=%d,t=%d,p=%d", memory, passes, lanes) {
+	if memory < argonMemory || memory > 64*1024 || passes < 2 || passes > 4 || lanes < 1 || lanes > 4 || parts[3] != fmt.Sprintf(
+		"m=%d,t=%d,p=%d",
+		memory,
+		passes,
+		lanes,
+	) {
 		return false
 	}
 	salt, err := base64.RawStdEncoding.Strict().DecodeString(parts[4])

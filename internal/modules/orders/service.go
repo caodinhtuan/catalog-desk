@@ -24,7 +24,11 @@ func (s Service) CreateDraft(ctx context.Context, d model.Draft) (int64, error) 
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	ctx, err = repository.RefreshBusinessAuthorization(ctx, tx, "sales.orders:create")
 	if err != nil {
 		return 0, err
@@ -92,7 +96,11 @@ func (s Service) setItem(ctx context.Context, order, product, quantity int64, ex
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	ctx, err = repository.RefreshBusinessAuthorization(ctx, tx, "sales.orders:update")
 	if err != nil {
 		return err
@@ -120,7 +128,17 @@ func (s Service) setItem(ctx context.Context, order, product, quantity int64, ex
 		if existingOnly {
 			err = store.UpdateOrderItemQuantity(ctx, order, product, quantity)
 		} else {
-			err = store.SetOrderItem(ctx, model.OrderItem{OrderID: order, ProductID: product, SKU: p.SKU, Name: p.Name, UnitPrice: p.PriceVND, Quantity: quantity})
+			err = store.SetOrderItem(
+				ctx,
+				model.OrderItem{
+					OrderID:   order,
+					ProductID: product,
+					SKU:       p.SKU,
+					Name:      p.Name,
+					UnitPrice: p.PriceVND,
+					Quantity:  quantity,
+				},
+			)
 		}
 	}
 	if err != nil {
@@ -141,7 +159,11 @@ func (s Service) Transition(ctx context.Context, id int64, target string) error 
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	permission := "sales.orders:confirm"
 	if target == "cancelled" {
 		permission = "sales.orders:cancel"
@@ -222,7 +244,16 @@ func (s Service) Transition(ctx context.Context, id int64, target string) error 
 			if err = stock.ChangeBalance(ctx, o.WarehouseID, l.ProductID, delta); err != nil {
 				return err
 			}
-			if err = stock.AddMovement(ctx, model.InventoryMovement{WarehouseID: o.WarehouseID, ProductID: l.ProductID, OrderID: &id, Kind: kind, Delta: delta}); err != nil {
+			if err = stock.AddMovement(
+				ctx,
+				model.InventoryMovement{
+					WarehouseID: o.WarehouseID,
+					ProductID:   l.ProductID,
+					OrderID:     &id,
+					Kind:        kind,
+					Delta:       delta,
+				},
+			); err != nil {
 				return err
 			}
 		}
@@ -247,7 +278,11 @@ func (s Service) UpdateOrderProduct(ctx context.Context, order, product int64, s
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func(tx *sql.Tx) {
+		err := tx.Rollback()
+		if err != nil {
+		}
+	}(tx)
 	ctx, err = repository.RefreshBusinessAuthorization(ctx, tx, "sales.orders:update")
 	if err != nil {
 		return err

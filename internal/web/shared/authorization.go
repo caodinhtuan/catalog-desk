@@ -44,7 +44,23 @@ func (p Page) HasQuantityEdits() bool {
 	return false
 }
 func (p Page) Landing() string {
-	for _, choice := range []struct{ Intent, URL string }{{"workspace.dashboard:read", "/"}, {"catalog.products:read", "/products"}, {"sales.orders:read", "/orders"}, {"inventory.stock:read", "/inventory"}, {"catalog.categories:read", "/categories"}, {"catalog.brands:read", "/brands"}, {"catalog.tags:read", "/tags"}, {"catalog.customers:read", "/customers"}, {"catalog.customer_addresses:read", "/customer_addresses"}, {"catalog.warehouses:read", "/warehouses"}, {"identity.users:read", "/users"}, {"identity.permissions:read", "/permissions"}, {"identity.rbac:manage", "/authorization"}, {"workspace.settings:read", "/settings"}, {"identity.profile:read", "/profile"}} {
+	for _, choice := range []struct{ Intent, URL string }{
+		{"workspace.dashboard:read", "/"},
+		{"catalog.products:read", "/products"},
+		{"sales.orders:read", "/orders"},
+		{"inventory.stock:read", "/inventory"},
+		{"catalog.categories:read", "/categories"},
+		{"catalog.brands:read", "/brands"},
+		{"catalog.tags:read", "/tags"},
+		{"catalog.customers:read", "/customers"},
+		{"catalog.customer_addresses:read", "/customer_addresses"},
+		{"catalog.warehouses:read", "/warehouses"},
+		{"identity.users:read", "/users"},
+		{"identity.permissions:read", "/permissions"},
+		{"identity.rbac:manage", "/authorization"},
+		{"workspace.settings:read", "/settings"},
+		{"identity.profile:read", "/profile"},
+	} {
 		if p.Can(choice.Intent) {
 			return choice.URL
 		}
@@ -66,7 +82,14 @@ func effectiveRoleActions(role model.Role, actor *model.User) []EffectiveAction 
 	if actor == nil {
 		return nil
 	}
-	u := model.User{ID: actor.ID, Active: true, AuthorizationMode: actor.AuthorizationMode, Bindings: actor.Bindings, Roles: []model.Role{role}, Permissions: role.Permissions}
+	u := model.User{
+		ID:                actor.ID,
+		Active:            true,
+		AuthorizationMode: actor.AuthorizationMode,
+		Bindings:          actor.Bindings,
+		Roles:             []model.Role{role},
+		Permissions:       role.Permissions,
+	}
 	var out []EffectiveAction
 	for _, intent := range model.RegisteredActions() {
 		if !u.HasPermission(intent) {

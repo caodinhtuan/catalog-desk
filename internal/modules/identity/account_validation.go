@@ -19,7 +19,10 @@ func identityErrors(values map[string]string) map[string]string {
 		errs["full_name"] = "Use at most 120 characters."
 	}
 	res, _ := shared.ResourceByName("customers")
-	validation := shared.ValidateFields(res, map[string]string{"email": values["email"], "full_name": values["full_name"], "status": "active"})
+	validation := shared.ValidateFields(
+		res,
+		map[string]string{"email": values["email"], "full_name": values["full_name"], "status": "active"},
+	)
 	if v := validation["email"]; v != "" {
 		errs["email"] = v
 	}

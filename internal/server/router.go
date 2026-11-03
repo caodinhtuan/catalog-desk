@@ -2,11 +2,12 @@
 package server
 
 import (
-	"catalog-desk/internal/authorization"
 	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"catalog-desk/internal/authorization"
 
 	"catalog-desk/internal/config"
 	"catalog-desk/internal/modules/catalog"
@@ -33,7 +34,11 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 	}
 	base := &shared.Base{DB: deps.DB, Logger: log}
 	identityController := &identity.Controller{Base: base}
-	auth := middleware.Controller{Base: base, RequestTimeout: cfg.RequestTimeout, Sessions: identity.Identity{DB: deps.DB}}
+	auth := middleware.Controller{
+		Base:           base,
+		RequestTimeout: cfg.RequestTimeout,
+		Sessions:       identity.Identity{DB: deps.DB},
+	}
 	if deps.Authorization != nil {
 		auth.Sessions = deps.Authorization
 	}
@@ -47,18 +52,20 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 
 	routes := shared.NewRoutes(mux, auth.Require)
 	if deps.Authorization != nil {
-		routes.Protected("GET /authorization/cache", "identity.rbac:manage", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("Cache-Control", "no-store")
-			_ = json.NewEncoder(w).Encode(deps.Authorization.Stats())
-		})
+		routes.Protected(
+			"GET /authorization/cache", "identity.rbac:manage", func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_ = json.NewEncoder(w).Encode(deps.Authorization.Stats())
+			},
+		)
 	}
 	identityController.RegisterRoutes(routes)
 	(&catalog.Controller{Base: base}).RegisterRoutes(routes)
 	(&orders.Controller{Base: base}).RegisterRoutes(routes)
 	(&inventory.Controller{Base: base}).RegisterRoutes(routes)
 	(&workspace.Controller{Base: base}).RegisterRoutes(routes)
-	var handler http.Handler = auth.Identify(shared.RouteErrors(mux))
+	var handler = auth.Identify(shared.RouteErrors(mux))
 	if deps.RateLimiter != nil {
 		handler = deps.RateLimiter.Wrap(handler)
 	}

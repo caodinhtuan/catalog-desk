@@ -30,7 +30,13 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 		}
 		filters[name] = id
 	}
-	p := shared.Page{Title: "Inventory", Kind: "inventory", Error: message, Options: map[string][]shared.Option{}, Values: map[string]string{"key": shared.Token()}}
+	p := shared.Page{
+		Title:   "Inventory",
+		Kind:    "inventory",
+		Error:   message,
+		Options: map[string][]shared.Option{},
+		Values:  map[string]string{"key": shared.Token()},
+	}
 	for _, key := range []string{"warehouse_id", "product_id"} {
 		p.Values[key] = values.Get(key)
 	}
@@ -61,7 +67,13 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 	c.Render(w, r, p, status)
 }
 func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
-	err := (Service{DB: c.DB}).Adjust(r.Context(), shared.IntForm(r, "warehouse_id"), shared.IntForm(r, "product_id"), shared.IntForm(r, "delta"), r.PostForm.Get("key"))
+	err := (Service{DB: c.DB}).Adjust(
+		r.Context(),
+		shared.IntForm(r, "warehouse_id"),
+		shared.IntForm(r, "product_id"),
+		shared.IntForm(r, "delta"),
+		r.PostForm.Get("key"),
+	)
 	if shared.ScopedFailure(w, r, err) {
 		return
 	}
@@ -69,6 +81,10 @@ func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
 		c.inventoryPage(w, r, c.UserError(r, err), 422)
 		return
 	}
-	query := url.Values{"notice": {"adjusted"}, "warehouse_id": {r.PostForm.Get("warehouse_id")}, "product_id": {r.PostForm.Get("product_id")}}
+	query := url.Values{
+		"notice":       {"adjusted"},
+		"warehouse_id": {r.PostForm.Get("warehouse_id")},
+		"product_id":   {r.PostForm.Get("product_id")},
+	}
 	http.Redirect(w, r, "/inventory?"+query.Encode(), http.StatusSeeOther)
 }

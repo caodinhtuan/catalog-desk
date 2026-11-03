@@ -107,15 +107,17 @@ func Locales() []Locale {
 	for code, p := range *active.Load() {
 		out = append(out, Locale{code, p.Name, p.Direction})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Code == "en" {
-			return true
-		}
-		if out[j].Code == "en" {
-			return false
-		}
-		return out[i].Code < out[j].Code
-	})
+	sort.Slice(
+		out, func(i, j int) bool {
+			if out[i].Code == "en" {
+				return true
+			}
+			if out[j].Code == "en" {
+				return false
+			}
+			return out[i].Code < out[j].Code
+		},
+	)
 	return out
 }
 func Language(code string) Locale {

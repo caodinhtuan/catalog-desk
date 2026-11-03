@@ -19,5 +19,11 @@ func decodeCustomer(id int64, values map[string]string) (model.Customer, error) 
 }
 func (c *Controller) customerResource() resourceStore {
 	repo := repository.CustomerRepository{DB: c.DB}
-	return resourceAdapter[model.Customer]{repo: repo, encode: customerValues, decode: decodeCustomer, identity: func(v model.Customer) int64 { return v.ID }, persist: func(ctx context.Context, v model.Customer, tags []int64) (int64, error) { return repo.Save(ctx, v) }}
+	return resourceAdapter[model.Customer]{
+		repo:     repo,
+		encode:   customerValues,
+		decode:   decodeCustomer,
+		identity: func(v model.Customer) int64 { return v.ID },
+		persist:  func(ctx context.Context, v model.Customer, tags []int64) (int64, error) { return repo.Save(ctx, v) },
+	}
 }

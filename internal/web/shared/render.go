@@ -12,7 +12,26 @@ import (
 	"catalog-desk/internal/web/view"
 )
 
-var templates = template.Must(template.New("pages").Funcs(template.FuncMap{"money": Money, "initials": initials}).ParseFS(view.Files, "templates/layouts/*.gohtml", "templates/partials/*.gohtml", "templates/components/*.gohtml", "templates/auth/*.gohtml", "templates/errors/*.gohtml", "templates/resources/*.gohtml", "templates/pages/*.gohtml"))
+var templates = template.Must(
+	template.New("pages").
+		Funcs(
+			template.FuncMap{
+				"money":    Money,
+				"initials": initials,
+				"datetime": FormatDateTime,
+			},
+		).
+		ParseFS(
+			view.Files,
+			"templates/layouts/*.gohtml",
+			"templates/partials/*.gohtml",
+			"templates/components/*.gohtml",
+			"templates/auth/*.gohtml",
+			"templates/errors/*.gohtml",
+			"templates/resources/*.gohtml",
+			"templates/pages/*.gohtml",
+		),
+)
 
 type Option = repository.Option
 type Row = repository.Row
@@ -157,14 +176,49 @@ func (p Page) FieldLabel(key string) string {
 			return field.Label
 		}
 	}
-	labels := map[string]string{"email": "Email address", "password": "Password", "warehouse_id": "Warehouse", "product_id": "Product", "delta": "Quantity change", "quantity": "Quantity", "customer_id": "Customer", "address_id": "Delivery address"}
+	labels := map[string]string{
+		"email":        "Email address",
+		"password":     "Password",
+		"warehouse_id": "Warehouse",
+		"product_id":   "Product",
+		"delta":        "Quantity change",
+		"quantity":     "Quantity",
+		"customer_id":  "Customer",
+		"address_id":   "Delivery address",
+	}
 	if label, ok := labels[key]; ok {
 		return p.T(label)
 	}
 	return key
 }
 func (p Page) ValidationMessages() string {
-	keys := []string{"Use at least 12 characters and at most 1,024 bytes.", "Show password", "Hide password", "Enter a positive whole number.", "Quantity must be greater than zero.", "Quantity cannot exceed 10,000.", "Unable to connect. Please try again.", "Only active products can be added to orders.", "No results found.", "Please review your information", "Fix {count} fields before continuing.", "This field is required.", "Enter a valid email address.", "Select an option.", "Use at least {min} characters.", "Use at most {max} characters.", "Enter a whole number.", "Enter a number of at least {min}.", "Enter a number no greater than {max}.", "Use 3–32 uppercase letters, digits, or hyphens.", "Passwords do not match.", "Enter your current password to change your email or password.", "Saving…", "Signing in…", "Please confirm before continuing."}
+	keys := []string{
+		"Use at least 12 characters and at most 1,024 bytes.",
+		"Show password",
+		"Hide password",
+		"Enter a positive whole number.",
+		"Quantity must be greater than zero.",
+		"Quantity cannot exceed 10,000.",
+		"Unable to connect. Please try again.",
+		"Only active products can be added to orders.",
+		"No results found.",
+		"Please review your information",
+		"Fix {count} fields before continuing.",
+		"This field is required.",
+		"Enter a valid email address.",
+		"Select an option.",
+		"Use at least {min} characters.",
+		"Use at most {max} characters.",
+		"Enter a whole number.",
+		"Enter a number of at least {min}.",
+		"Enter a number no greater than {max}.",
+		"Use 3–32 uppercase letters, digits, or hyphens.",
+		"Passwords do not match.",
+		"Enter your current password to change your email or password.",
+		"Saving…",
+		"Signing in…",
+		"Please confirm before continuing.",
+	}
 	values := map[string]string{}
 	for _, key := range keys {
 		values[key] = p.T(key)

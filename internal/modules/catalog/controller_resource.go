@@ -7,7 +7,12 @@ import (
 )
 
 // resourceRecord loads a CRUD record for either its detail or edit screen.
-func (c *Controller) resourceRecord(w http.ResponseWriter, r *http.Request) (shared.Resource, int64, map[string]string, bool) {
+func (c *Controller) resourceRecord(w http.ResponseWriter, r *http.Request) (
+	shared.Resource,
+	int64,
+	map[string]string,
+	bool,
+) {
 	res, ok := getResource(w, r)
 	if !ok {
 		return res, 0, nil, false

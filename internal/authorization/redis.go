@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"catalog-desk/internal/config"
+
 	"github.com/redis/go-redis/v9"
 )
 

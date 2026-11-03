@@ -15,30 +15,109 @@ func (r SessionRepository) Session(ctx context.Context, raw string) (*model.User
 	if len(raw) != 64 {
 		return nil, sql.ErrNoRows
 	}
-	return scanAuthorization(r.DB.QueryRowContext(ctx, authorizationSelect+` FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active`, security.Digest(raw)))
+	return scanAuthorization(
+		r.DB.QueryRowContext(
+			ctx,
+			authorizationSelect+` FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active`,
+			security.Digest(raw),
+		),
+	)
 }
 
-const authorizationSelect = `SELECT u.id,u.full_name,u.email,u.role,u.job_title,u.is_active,u.locale,u.theme,
- COALESCE((SELECT json_agg(json_build_object('Code',r.code,'Name',r.name,'Permissions',
- COALESCE((SELECT json_agg(rp.permission_code ORDER BY rp.permission_code) FROM role_permissions rp WHERE rp.role_code=r.code),'[]'::json)) ORDER BY r.code)
- FROM user_roles ur JOIN roles r ON r.code=ur.role_code WHERE ur.user_id=u.id),'[]'::json)::text,
- (SELECT mode FROM authorization_policy WHERE singleton),
- COALESCE((SELECT json_agg(json_build_object('Resource',resource_key,'Action',action_key,'Permission',permission_code,'Legacy',legacy_code)) FROM resource_permissions),'[]'::json)::text
+const authorizationSelect = `
+    SELECT u.id,
+        u.full_name,
+        u.email,
+        u.role,
+        u.job_title,
+        u.is_active,
+        u.locale,
+        u.theme,
+        COALESCE(
+            (
+                SELECT json_agg(
+                    json_build_object(
+                        'Code', r.code,
+                        'Name', r.name,
+                        'Permissions',
+                        COALESCE(
+                            (
+                                SELECT json_agg(
+                                    rp.permission_code
+                                    ORDER BY rp.permission_code
+                                )
+                                FROM role_permissions rp
+                                WHERE rp.role_code = r.code
+                            ),
+                            '[]'::json
+                        )
+                    )
+                    ORDER BY r.code
+                )
+                FROM user_roles ur
+                JOIN roles r ON r.code = ur.role_code
+                WHERE ur.user_id = u.id
+            ),
+            '[]'::json
+        )::text,
+        (
+            SELECT mode
+            FROM authorization_policy
+            WHERE singleton
+        ),
+        COALESCE(
+            (
+                SELECT json_agg(
+                    json_build_object(
+                        'Resource', resource_key,
+                        'Action', action_key,
+                        'Permission', permission_code,
+                        'Legacy', legacy_code
+                    )
+                )
+                FROM resource_permissions
+            ),
+            '[]'::json
+        )::text
 `
 
 func (r SessionRepository) Authorization(ctx context.Context, userID int64) (*model.User, error) {
-	return scanAuthorization(r.DB.QueryRowContext(ctx, authorizationSelect+` FROM users u WHERE u.id=$1 AND u.is_active FOR SHARE OF u`, userID))
+	return scanAuthorization(
+		r.DB.QueryRowContext(
+			ctx,
+			authorizationSelect+` FROM users u WHERE u.id=$1 AND u.is_active FOR SHARE OF u`,
+			userID,
+		),
+	)
 }
 
 // AuthorizationForUpdate prevents shared-to-exclusive lock upgrades when editing the actor's own profile.
 func (r SessionRepository) AuthorizationForUpdate(ctx context.Context, userID int64) (*model.User, error) {
-	return scanAuthorization(r.DB.QueryRowContext(ctx, authorizationSelect+` FROM users u WHERE u.id=$1 AND u.is_active FOR UPDATE OF u`, userID))
+	return scanAuthorization(
+		r.DB.QueryRowContext(
+			ctx,
+			authorizationSelect+` FROM users u WHERE u.id=$1 AND u.is_active FOR UPDATE OF u`,
+			userID,
+		),
+	)
 }
 func scanAuthorization(row Scanner) (*model.User, error) {
 	var u model.User
 	var roles, bindings string
 	var bindingRows []model.ResourcePermission
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.JobTitle, &u.Active, &u.Locale, &u.Theme, &roles, &u.AuthorizationMode, &bindings)
+	err := row.Scan(
+		&u.ID,
+		&u.Name,
+		&u.Email,
+		&u.Role,
+		&u.JobTitle,
+		&u.Active,
+		&u.Locale,
+		&u.Theme,
+		&roles,
+		&u.AuthorizationMode,
+		&bindings,
+	)
 	if err == nil {
 		err = json.Unmarshal([]byte(roles), &u.Roles)
 	}
@@ -57,7 +136,13 @@ func scanAuthorization(row Scanner) (*model.User, error) {
 }
 
 func (r SessionRepository) Create(ctx context.Context, v model.UserSession) error {
-	_, err := r.DB.ExecContext(ctx, "INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)", v.TokenHash, v.UserID, v.ExpiresAt)
+	_, err := r.DB.ExecContext(
+		ctx,
+		"INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)",
+		v.TokenHash,
+		v.UserID,
+		v.ExpiresAt,
+	)
 	return err
 }
 func (r SessionRepository) DeleteExpired(ctx context.Context) error {

@@ -16,12 +16,38 @@ func scanWarehouse(row Scanner) (model.Warehouse, error) {
 	return v, err
 }
 func (r WarehouseRepository) Get(ctx context.Context, id int64) (model.Warehouse, error) {
-	return scanWarehouse(RecordQueryRow(ctx, r.DB, "SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.warehouses", false), id))
+	return scanWarehouse(
+		RecordQueryRow(
+			ctx,
+			r.DB,
+			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
+				ResourcePredicate(
+					ctx,
+					"catalog.warehouses",
+					false,
+				),
+			id,
+		),
+	)
 }
 func (r WarehouseRepository) List(ctx context.Context, q string, page, size int) ([]model.Warehouse, error) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
-	rows, err := RecordQuery(ctx, r.DB, "SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND "+ResourcePredicate(ctx, "catalog.warehouses", false)+" ORDER BY id DESC LIMIT $2 OFFSET $3", q, size+1, (page-1)*size)
+	rows, err := RecordQuery(
+		ctx,
+		r.DB,
+		`SELECT id,code,name,status,created_at,updated_at 
+				FROM warehouses 
+				WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
+			ResourcePredicate(
+				ctx,
+				"catalog.warehouses",
+				false,
+			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+		q,
+		size+1,
+		(page-1)*size,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +55,19 @@ func (r WarehouseRepository) List(ctx context.Context, q string, page, size int)
 }
 func (r WarehouseRepository) Count(ctx context.Context, q string) (int, error) {
 	var n int
-	err := RecordQueryRow(ctx, r.DB, "SELECT count(*) FROM warehouses WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND "+ResourcePredicate(ctx, "catalog.warehouses", false), q).Scan(&n)
+	err := RecordQueryRow(
+		ctx,
+		r.DB,
+		`SELECT count(*) 
+		FROM warehouses 
+		WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
+			ResourcePredicate(
+				ctx,
+				"catalog.warehouses",
+				false,
+			),
+		q,
+	).Scan(&n)
 	return n, err
 }
 func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64, error) {
@@ -53,9 +91,28 @@ func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64
 
 	var id int64
 	if v.ID == 0 {
-		err = RecordQueryRow(ctx, tx, "INSERT INTO warehouses (code,name,status) VALUES ($1,$2,$3) RETURNING id", v.Code, v.Name, v.Status).Scan(&id)
+		err = RecordQueryRow(
+			ctx,
+			tx,
+			"INSERT INTO warehouses (code,name,status) VALUES ($1,$2,$3) RETURNING id",
+			v.Code,
+			v.Name,
+			v.Status,
+		).Scan(&id)
 	} else {
-		err = RecordQueryRow(ctx, tx, "UPDATE warehouses SET code=$1,name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+ResourcePredicate(ctx, "catalog.warehouses", false)+" RETURNING id", v.Code, v.Name, v.Status, v.ID).Scan(&id)
+		err = RecordQueryRow(
+			ctx,
+			tx,
+			"UPDATE warehouses SET code=$1,name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+ResourcePredicate(
+				ctx,
+				"catalog.warehouses",
+				false,
+			)+" RETURNING id",
+			v.Code,
+			v.Name,
+			v.Status,
+			v.ID,
+		).Scan(&id)
 	}
 	if err != nil {
 		return 0, err
@@ -78,7 +135,12 @@ func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	result, err := RecordExec(ctx, tx, "DELETE FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.warehouses", false), id)
+	result, err := RecordExec(
+		ctx,
+		tx,
+		"DELETE FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.warehouses", false),
+		id,
+	)
 	if err = Affected(result, err); err != nil {
 		return err
 	}
@@ -86,5 +148,17 @@ func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
 }
 
 func (r Transaction) WarehouseForShare(ctx context.Context, id int64) (model.Warehouse, error) {
-	return scanWarehouse(RecordQueryRow(ctx, r.Tx, "SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.warehouses", true)+" FOR SHARE", id))
+	return scanWarehouse(
+		RecordQueryRow(
+			ctx,
+			r.Tx,
+			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
+				ResourcePredicate(
+					ctx,
+					"catalog.warehouses",
+					true,
+				)+" FOR SHARE",
+			id,
+		),
+	)
 }

@@ -15,7 +15,15 @@ type RedisConfig struct {
 }
 
 func DefaultRedis() RedisConfig {
-	return RedisConfig{Prefix: "catalog-desk:authz", Timeout: 100 * time.Millisecond, LoadTimeout: 2 * time.Second, TTL: 10 * time.Minute, PoolSize: 10, MaxLoads: 4, MaxSnapshotBytes: 1 << 20}
+	return RedisConfig{
+		Prefix:           "catalog-desk:authz",
+		Timeout:          100 * time.Millisecond,
+		LoadTimeout:      2 * time.Second,
+		TTL:              10 * time.Minute,
+		PoolSize:         10,
+		MaxLoads:         4,
+		MaxSnapshotBytes: 1 << 20,
+	}
 }
 func (c RedisConfig) Validate() error {
 	if c.Timeout <= 0 || c.LoadTimeout <= 0 || c.TTL < time.Second || c.TTL > 24*time.Hour {

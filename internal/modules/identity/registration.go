@@ -22,8 +22,10 @@ func (s Accounts) Register(ctx context.Context, input model.UserInput, ip string
 	if err != nil {
 		return err
 	}
-	return (repository.UserRepository{DB: s.DB}).Create(ctx, model.Account{
-		Name: strings.TrimSpace(input.Name), Email: strings.ToLower(strings.TrimSpace(input.Email)),
-		PasswordHash: hash, Role: "viewer", Active: true,
-	})
+	return (repository.UserRepository{DB: s.DB}).Create(
+		ctx, model.Account{
+			Name: strings.TrimSpace(input.Name), Email: strings.ToLower(strings.TrimSpace(input.Email)),
+			PasswordHash: hash, Role: "viewer", Active: true,
+		},
+	)
 }

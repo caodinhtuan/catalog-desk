@@ -30,7 +30,7 @@
                         <td class="font-medium tabular-nums">{{money (index .Cells 3)}}
                             <small class="text-[10px]">{{$.T "VND"}}</small>
                         </td>
-                        <td class="text-xs text-slate-400">{{index .Cells 4}}</td>
+                        <td class="text-xs text-slate-400">{{ datetime (index .Cells 4) $.Locale}}</td>
                         <td class="text-right">
                             <a class="text-xs font-semibold" href="/orders/{{.ID}}">{{$.T "View order →"}}</a>
                         </td>

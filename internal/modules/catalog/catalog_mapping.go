@@ -30,7 +30,11 @@ type resourceAdapter[T any] struct {
 	identity func(T) int64
 }
 
-func (a resourceAdapter[T]) List(ctx context.Context, q string, page, size int, fields []shared.Field) ([]shared.Row, int, error) {
+func (a resourceAdapter[T]) List(ctx context.Context, q string, page, size int, fields []shared.Field) (
+	[]shared.Row,
+	int,
+	error,
+) {
 	records, err := a.repo.List(ctx, q, page, size)
 	if err != nil {
 		return nil, 0, err
@@ -101,7 +105,13 @@ func (c *Controller) catalogGet(ctx context.Context, table string, id int64) (ma
 	}
 	return store.get(ctx, id)
 }
-func (c *Controller) catalogSave(ctx context.Context, table string, id int64, values map[string]string, tags []int64) (int64, error) {
+func (c *Controller) catalogSave(
+	ctx context.Context,
+	table string,
+	id int64,
+	values map[string]string,
+	tags []int64,
+) (int64, error) {
 	store, err := c.resourceStore(table)
 	if err != nil {
 		return 0, err

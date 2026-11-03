@@ -31,7 +31,15 @@ func (r AccessRepository) LockActor(ctx context.Context, actor int64) (bool, err
 
 func (r AccessRepository) UserHasPermission(ctx context.Context, userID int64, code string) (bool, error) {
 	var allowed bool
-	err := r.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.id=$1 AND u.is_active AND rbac_role_allows(ur.role_code,$2))`, userID, governanceIntent(code)).Scan(&allowed)
+	err := r.DB.QueryRowContext(
+		ctx,
+		`SELECT EXISTS(SELECT 1 
+						FROM users u 
+						    JOIN user_roles ur ON ur.user_id=u.id 
+						WHERE u.id=$1 AND u.is_active AND rbac_role_allows(ur.role_code,$2))`,
+		userID,
+		governanceIntent(code),
+	).Scan(&allowed)
 	return allowed, err
 }
 

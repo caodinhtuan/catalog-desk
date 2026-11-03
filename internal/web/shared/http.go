@@ -40,7 +40,10 @@ func (a *Base) UserError(r *http.Request, err error) string {
 	return message
 }
 func UserError(err error) string {
-	if errors.Is(err, model.ErrCredentials) || errors.Is(err, model.ErrLastAdmin) || errors.Is(err, model.ErrForbidden) {
+	if errors.Is(err, model.ErrCredentials) || errors.Is(err, model.ErrLastAdmin) || errors.Is(
+		err,
+		model.ErrForbidden,
+	) {
 		return err.Error()
 	}
 	var pg *pgconn.PgError

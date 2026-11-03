@@ -14,38 +14,54 @@ import (
 // Observe owns recovery and status logging outside security/session middleware.
 // It never records request bodies, query strings, cookies, or panic payloads.
 func Observe(log *slog.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := shared.Token()
-		r = r.WithContext(shared.WithRequestID(r.Context(), id))
-		w.Header().Set("X-Request-ID", id)
-		recorder := &responseRecorder{ResponseWriter: w}
-		started := time.Now()
-		defer func() {
-			recovered := recover()
-			abort := false
-			if recovered != nil {
-				if recovered == http.ErrAbortHandler {
-					abort = true
-				} else {
-					log.Error("request panicked", "request_id", id)
-					if recorder.status == 0 {
-						shared.RenderError(recorder, r, http.StatusInternalServerError)
-					} else {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			id := shared.Token()
+			r = r.WithContext(shared.WithRequestID(r.Context(), id))
+			w.Header().Set("X-Request-ID", id)
+			recorder := &responseRecorder{ResponseWriter: w}
+			started := time.Now()
+			defer func() {
+				recovered := recover()
+				abort := false
+				if recovered != nil {
+					if recovered == http.ErrAbortHandler {
 						abort = true
+					} else {
+						log.Error("request panicked", "request_id", id)
+						if recorder.status == 0 {
+							shared.RenderError(recorder, r, http.StatusInternalServerError)
+						} else {
+							abort = true
+						}
 					}
 				}
-			}
-			status := recorder.status
-			if status == 0 {
-				status = http.StatusOK
-			}
-			log.Info("HTTP request", "request_id", id, "method", r.Method, "path", r.URL.Path, "status", status, "duration", time.Since(started), "bytes", recorder.bytes)
-			if abort {
-				panic(http.ErrAbortHandler)
-			}
-		}()
-		next.ServeHTTP(recorder, r)
-	})
+				status := recorder.status
+				if status == 0 {
+					status = http.StatusOK
+				}
+				log.Info(
+					"HTTP request",
+					"request_id",
+					id,
+					"method",
+					r.Method,
+					"path",
+					r.URL.Path,
+					"status",
+					status,
+					"duration",
+					time.Since(started),
+					"bytes",
+					recorder.bytes,
+				)
+				if abort {
+					panic(http.ErrAbortHandler)
+				}
+			}()
+			next.ServeHTTP(recorder, r)
+		},
+	)
 }
 
 type responseRecorder struct {

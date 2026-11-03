@@ -28,7 +28,13 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 }
 func (c *Controller) New(w http.ResponseWriter, r *http.Request) { c.orderForm(w, r, "", 200) }
 func (c *Controller) orderForm(w http.ResponseWriter, r *http.Request, message string, status int) {
-	p := shared.Page{Title: "New order", Kind: "order-new", Error: message, Options: map[string][]shared.Option{}, Values: map[string]string{}}
+	p := shared.Page{
+		Title:   "New order",
+		Kind:    "order-new",
+		Error:   message,
+		Options: map[string][]shared.Option{},
+		Values:  map[string]string{},
+	}
 	for _, name := range []string{"customers", "warehouses", "customer_addresses"} {
 		opts, err := c.Options(r.Context(), name)
 		if err != nil {
@@ -43,7 +49,14 @@ func (c *Controller) orderForm(w http.ResponseWriter, r *http.Request, message s
 	c.Render(w, r, p, status)
 }
 func (c *Controller) Create(w http.ResponseWriter, r *http.Request) {
-	id, err := (Service{DB: c.DB}).CreateDraft(r.Context(), model.Draft{CustomerID: shared.IntForm(r, "customer_id"), WarehouseID: shared.IntForm(r, "warehouse_id"), AddressID: shared.IntForm(r, "address_id")})
+	id, err := (Service{DB: c.DB}).CreateDraft(
+		r.Context(),
+		model.Draft{
+			CustomerID:  shared.IntForm(r, "customer_id"),
+			WarehouseID: shared.IntForm(r, "warehouse_id"),
+			AddressID:   shared.IntForm(r, "address_id"),
+		},
+	)
 	if shared.ScopedFailure(w, r, err) {
 		return
 	}
@@ -68,9 +81,20 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		c.Fail(w, r, err)
 		return
 	}
-	p := shared.Page{Title: "Order #" + strconv.FormatInt(id, 10), Kind: "order", Order: &o, Error: message, Options: map[string][]shared.Option{}, Values: map[string]string{}}
+	p := shared.Page{
+		Title:   "Order #" + strconv.FormatInt(id, 10),
+		Kind:    "order",
+		Order:   &o,
+		Error:   message,
+		Options: map[string][]shared.Option{},
+		Values:  map[string]string{},
+	}
 	if r.PathValue("action") == "quantity" && message != "" && o.Status == "draft" {
-		p.QuantityEdit = shared.QuantityEdit{ProductID: shared.IntForm(r, "product_id"), Value: r.PostForm.Get("quantity"), Error: message}
+		p.QuantityEdit = shared.QuantityEdit{
+			ProductID: shared.IntForm(r, "product_id"),
+			Value:     r.PostForm.Get("quantity"),
+			Error:     message,
+		}
 		p.Error = ""
 	} else {
 		for _, key := range []string{"product_id", "quantity"} {
@@ -82,7 +106,12 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		p.Values["edit_status"] = r.PostForm.Get("status")
 		p.Values["edit_quantity"] = r.PostForm.Get("quantity")
 	}
-	opts, err := (repository.CatalogOptions{DB: c.DB}).ActiveProducts(repository.WithRecordPermission(r.Context(), "sales.orders:update"))
+	opts, err := (repository.CatalogOptions{DB: c.DB}).ActiveProducts(
+		repository.WithRecordPermission(
+			r.Context(),
+			"sales.orders:update",
+		),
+	)
 	if err != nil {
 		c.Fail(w, r, err)
 		return

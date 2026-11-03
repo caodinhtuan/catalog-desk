@@ -14,7 +14,13 @@ func (c *Controller) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := shared.Page{Title: res.Singular + " details", Kind: "detail", Resource: res, ID: strconv.FormatInt(id, 10), Values: values}
+	p := shared.Page{
+		Title:    res.Singular + " details",
+		Kind:     "detail",
+		Resource: res,
+		ID:       strconv.FormatInt(id, 10),
+		Values:   values,
+	}
 	for _, f := range res.Fields {
 		value := values[f.Name]
 		if f.Ref != "" && f.Ref != "status" && value != "" {

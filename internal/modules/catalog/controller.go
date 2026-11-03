@@ -72,8 +72,26 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Render(w, r, p, 200)
 }
-func (c *Controller) form(w http.ResponseWriter, r *http.Request, res shared.Resource, id string, values map[string]string, errs map[string]string, message string, status int) {
-	p := shared.Page{Title: "New " + res.Singular, Kind: "form", Resource: res, ID: id, Action: "/" + res.Name, Error: message, Errors: errs, SelectedTags: map[string]bool{}}
+func (c *Controller) form(
+	w http.ResponseWriter,
+	r *http.Request,
+	res shared.Resource,
+	id string,
+	values map[string]string,
+	errs map[string]string,
+	message string,
+	status int,
+) {
+	p := shared.Page{
+		Title:        "New " + res.Singular,
+		Kind:         "form",
+		Resource:     res,
+		ID:           id,
+		Action:       "/" + res.Name,
+		Error:        message,
+		Errors:       errs,
+		SelectedTags: map[string]bool{},
+	}
 	if len(errs) > 0 {
 		p.Error = "Please correct the highlighted fields before saving."
 	}

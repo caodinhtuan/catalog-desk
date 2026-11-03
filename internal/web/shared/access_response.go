@@ -25,7 +25,12 @@ func AccessCode(r *http.Request) (string, bool) {
 
 // CompleteAccessMutation handles common success/not-found/authorization responses.
 // Domain conflicts are left to the controller for field-specific feedback.
-func (a *Base) CompleteAccessMutation(w http.ResponseWriter, r *http.Request, err error, destination, notice string) bool {
+func (a *Base) CompleteAccessMutation(
+	w http.ResponseWriter,
+	r *http.Request,
+	err error,
+	destination, notice string,
+) bool {
 	if err == nil {
 		Redirect(w, r, destination, notice)
 		return true

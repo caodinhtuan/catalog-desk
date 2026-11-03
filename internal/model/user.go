@@ -55,5 +55,16 @@ type Account struct {
 }
 
 func (a Account) User() User {
-	return User{ID: a.ID, Name: a.Name, Email: a.Email, Role: a.Role, RoleCodes: slices.Clone(a.RoleCodes), JobTitle: a.JobTitle, Locale: a.Locale, Theme: a.Theme, Active: a.Active, CredentialVersion: a.UpdatedAt}
+	return User{
+		ID:                a.ID,
+		Name:              a.Name,
+		Email:             a.Email,
+		Role:              a.Role,
+		RoleCodes:         slices.Clone(a.RoleCodes),
+		JobTitle:          a.JobTitle,
+		Locale:            a.Locale,
+		Theme:             a.Theme,
+		Active:            a.Active,
+		CredentialVersion: a.UpdatedAt,
+	}
 }
