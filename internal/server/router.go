@@ -8,15 +8,15 @@ import (
 	"net/http"
 
 	"catalog-desk/internal/authorization"
-
-	"catalog-desk/internal/config"
 	"catalog-desk/internal/modules/catalog"
-	"catalog-desk/internal/modules/identity"
 	"catalog-desk/internal/modules/inventory"
 	"catalog-desk/internal/modules/orders"
+	"catalog-desk/internal/web/workspace"
+
+	"catalog-desk/internal/config"
+	"catalog-desk/internal/modules/identity"
 	"catalog-desk/internal/web/middleware"
 	"catalog-desk/internal/web/shared"
-	"catalog-desk/internal/web/workspace"
 )
 
 type Dependencies struct {
@@ -69,6 +69,6 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 	if deps.RateLimiter != nil {
 		handler = deps.RateLimiter.Wrap(handler)
 	}
-	// metrics.Wrap đứng ngoài cùng để đo toàn bộ pipeline (kể cả rate limit và auth).
+	// ! metrics.Wrap đứng ngoài cùng để đo toàn bộ pipeline (kể cả rate limit và auth).
 	return metrics.Wrap(mux, middleware.Observe(log, auth.Protect(handler)))
 }
