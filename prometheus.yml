@@ -8,6 +8,6 @@ scrape_configs:
       - targets: ["127.0.0.1:4040"] # Khớp HTTP_ADDR trong .env của project
     metrics_path: /metrics
     basic_auth:
-      username: "admin"
-      password_file: .env.prometheus-password
+      username: "${PROMETHEUS_BASIC_AUTH_USERNAME}"
+      password: "${PROMETHEUS_BASIC_AUTH_PASSWORD}"
     scrape_interval: 10s

@@ -26,6 +26,13 @@ css-watch:
 build: assets
 	go build -trimpath -o bin/web ./cmd/web
 
+prometheus-run:
+	@set -a && \
+	. ./.env.prometheus && \
+	set +a && \
+	prometheus \
+		--config.file=prometheus.yml
+
 # Opt-in local load measurement: no race instrumentation; isolated DB schema/Redis process.
 AUTHZ_BENCH_REPORT ?= /tmp/catalog-authorization-benchmark.json
 AUTHZ_BENCH_SAMPLES ?= 300

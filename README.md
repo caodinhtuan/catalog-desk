@@ -378,39 +378,25 @@ With the server running, fetch metrics directly:
 curl --user prometheus http://127.0.0.1:4040/metrics
 ```
 
-Enter the `METRICS_PASSWORD` when curl prompts. A healthy response includes `catalog_desk_*` application metrics.
-Use the username and port configured by `METRICS_USERNAME` and `HTTP_ADDR` in `.env`.
+Enter the `PROMETHEUS_BASIC_AUTH_PASSWORD` when curl prompts. A healthy response includes `catalog_desk_*` application
+metrics.
+Use the username and port configured by `PROMETHEUS_BASIC_AUTH_USERNAME` and `HTTP_ADDR` in `.env`.
 
 ### Scrape with Prometheus
 
 A scrape configuration is provided at [`prometheus.yml`](prometheus.yml), currently targeting
 `127.0.0.1:4040` every 10 seconds. Keep its target in sync with `HTTP_ADDR` in `.env` and start the application first.
-Its `basic_auth.username` must match `METRICS_USERNAME` (local example: `prometheus`).
-Create `.env.prometheus-password` next to `prometheus.yml` containing only the same password as `METRICS_PASSWORD`.
-This file is ignored by Git; keep it private with `chmod 600 .env.prometheus-password`.
-For example, set `METRICS_USERNAME=prometheus` and `METRICS_PASSWORD='your-private-password'` in `.env`, then run:
-
-```sh
-printf '%s' 'your-private-password' > .env.prometheus-password
-chmod 600 .env.prometheus-password
-```
-
-Use your own password in both places. Prometheus does not read the application's `.env` directly.
-
-For the local Linux amd64 installation, Prometheus 3.16.0-rc.2 is extracted into `tmp/prometheus` (ignored by Git).
-To install it again from the downloaded archive, run from the project root:
-
-```sh
-mkdir -p tmp/prometheus
-tar -xzf "$HOME/Downloads/prometheus-3.16.0-rc.2.linux-amd64.tar.gz" \
-  -C tmp/prometheus --strip-components=1
-```
+Its `basic_auth.username` must match `PROMETHEUS_BASIC_AUTH_PASSWORD` (local example: `prometheus`).
+Create `.env.prometheus` next to `prometheus.yml` containing only the same password as `PROMETHEUS_BASIC_AUTH_PASSWORD`.
+This file is ignored by Git; keep it private with `chmod 600 .env.prometheus`.
+For example, set `PROMETHEUS_BASIC_AUTH_USERNAME=prometheus` and
+`PROMETHEUS_BASIC_AUTH_PASSWORD='your-private-password'` in `.env`, then run:
 
 Validate the configuration and start Prometheus from the project root in a separate terminal:
 
 ```sh
-tmp/prometheus/promtool check config prometheus.yml
-tmp/prometheus/prometheus \
+promtool check config prometheus.yml
+prometheus \
   --config.file=prometheus.yml \
   --storage.tsdb.path=tmp/prometheus/data \
   --web.listen-address=127.0.0.1:9090
