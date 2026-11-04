@@ -7,8 +7,8 @@ import vm from 'node:vm';
 const source = (await transform(
     await readFile(
         new URL('../../frontend/src/components/inventory-filters.ts', import.meta.url), 'utf8'), {
-    loader: 'ts', format: 'iife', globalName: 'Inventory'
-})).code;
+        loader: 'ts', format: 'iife', globalName: 'Inventory'
+    })).code;
 
 class Select {
     value = '';
@@ -70,10 +70,10 @@ function fixture() {
         },
         fetch: (url: URL, options: { signal: AbortSignal }) =>
             new Promise(resolve => requests.push({
-            url,
-            signal: options.signal,
-            finish: resolve
-        }))
+                url,
+                signal: options.signal,
+                finish: resolve
+            }))
     });
     vm.runInContext(source, context);
     const controller = new AbortController();

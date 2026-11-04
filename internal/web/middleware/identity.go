@@ -16,37 +16,54 @@ import (
 func (a *Controller) Identify(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
-			// Đọc session, lấy user và gắn vào context...
-			if c, e := r.Cookie("catalog_session"); e == nil && !strings.HasPrefix(
-				r.URL.Path,
-				"/static/",
-			) && r.URL.Path != "/healthz" {
+			// Resolve session and attach the authenticated user to context.
+			if c, err := r.Cookie("catalog_session"); err == nil &&
+				!strings.HasPrefix(r.URL.Path, "/static/") &&
+				r.URL.Path != "/healthz" {
+
 				if a.Sessions == nil {
 					a.Fail(w, r, errors.New("session resolver is not configured"))
 					return
 				}
+
 				u, err := a.Sessions.Session(r.Context(), c.Value)
-				if err == nil {
-					r = r.WithContext(context.WithValue(r.Context(), shared.UserKey{}, u))
-				} else if errors.Is(err, sql.ErrNoRows) {
+
+				switch {
+				case err == nil:
+					r = r.WithContext(
+						context.WithValue(r.Context(), shared.UserKey{}, u),
+					)
+
+				case errors.Is(err, sql.ErrNoRows):
 					a.ClearSession(w, r)
-				} else if errors.Is(err, authorization.ErrBusy) {
+
+				case errors.Is(err, authorization.ErrBusy):
 					shared.RenderError(w, r, http.StatusServiceUnavailable)
 					return
-				} else {
+
+				default:
 					a.Fail(w, r, err)
 					return
 				}
 			}
+
+			// Load workspace settings for authenticated users.
 			if shared.CurrentUser(r) != nil {
-				settings, err := (repository.WorkspaceRepository{DB: a.DB}).Get(r.Context())
+				settings, err := (repository.WorkspaceRepository{
+					DB: a.DB,
+				}).Get(r.Context())
+
 				if err != nil {
 					a.Fail(w, r, err)
 					return
 				}
-				r = r.WithContext(context.WithValue(r.Context(), shared.WorkspaceKey{}, settings))
+
+				r = r.WithContext(
+					context.WithValue(r.Context(), shared.WorkspaceKey{}, settings),
+				)
 			}
-			next.ServeHTTP(w, r) // Chuyển request cho lớp kế tiếp.
+
+			next.ServeHTTP(w, r)
 		},
 	)
 }

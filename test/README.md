@@ -6,7 +6,7 @@ Toàn bộ Go test nằm trong thư mục `test/`, dùng package bên ngoài đ�
 |-----------------|-----------------------------------------------------------------------------------|
 | `server/`       | Listener errors, in-flight drain, shutdown timeout/connection close               |
 | `database/`     | Pool settings và giữ đúng lỗi Ping                                                |
-| `logger/`       | Structured format; App/access level filtering và Error chỉ ghi ERROR trở lên       |
+| `logger/`       | Structured format; App/access level filtering và Error chỉ ghi ERROR trở lên      |
 | `middleware/`   | Request ID/status/recovery, flush và không log secrets                            |
 | `config/`       | Dotenv literal values, process overrides, missing/malformed files                 |
 | `frontend/`     | Number formatting with integer precision; run `make test-frontend`                |

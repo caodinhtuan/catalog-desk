@@ -7,19 +7,26 @@ import vm from 'node:vm';
 const source = (await transform(await readFile(new URL('../../frontend/src/components/permission-groups.ts', import.meta.url), 'utf8'), {
     loader: 'ts', format: 'iife', globalName: 'Permissions'
 })).code;
+
 class Checkbox extends EventTarget {
     checked = false;
     disabled = false;
     indeterminate = false;
 }
+
 function group(locked = false) {
     const toggle = new Checkbox();
     const count = {textContent: ''};
     const items = [new Checkbox(), new Checkbox(), new Checkbox()];
-    if (locked) { items[0].checked = true; items[0].disabled = true; }
-    return {toggle, count, items,
+    if (locked) {
+        items[0].checked = true;
+        items[0].disabled = true;
+    }
+    return {
+        toggle, count, items,
         querySelector: (selector: string) => selector.includes('select-all') ? toggle : count,
-        querySelectorAll: () => items};
+        querySelectorAll: () => items
+    };
 }
 
 test('permission groups check all, partial selection, locked grants and SPA cleanup', () => {
@@ -51,7 +58,10 @@ test('permission groups check all, partial selection, locked grants and SPA clea
 
 test('group with only required grants cannot uncheck them', () => {
     const required = group(true);
-    for (const input of required.items) { input.checked = true; input.disabled = true; }
+    for (const input of required.items) {
+        input.checked = true;
+        input.disabled = true;
+    }
     const context = vm.createContext({document: {querySelectorAll: () => [required]}});
     vm.runInContext(source, context);
     context.Permissions.initializePermissionGroups(new AbortController().signal);
