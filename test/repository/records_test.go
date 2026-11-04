@@ -10,7 +10,9 @@ import (
 
 func TestListPaginationUsesNumericIDsAndPreservesSearch(t *testing.T) {
 	db := testutil.Database(t)
-	if _, err := db.Exec("INSERT INTO categories(name) SELECT 'Coffee ' || n FROM generate_series(1,32) n"); err != nil {
+	if _, err := db.Exec(
+		"INSERT INTO categories(name) SELECT 'Coffee ' || n FROM generate_series(1,32) n",
+	); err != nil {
 		t.Fatal(err)
 	}
 	repo := repository.CategoryRepository{DB: db}

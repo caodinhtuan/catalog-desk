@@ -56,11 +56,15 @@ func TestShutdownDrainsInflightRequest(t *testing.T) {
 			close(release)
 		}
 	}()
-	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		close(started)
-		<-release
-		_, _ = io.WriteString(w, "finished")
-	}), time.Second)
+	srv := newServer(
+		t, http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) {
+				close(started)
+				<-release
+				_, _ = io.WriteString(w, "finished")
+			},
+		), time.Second,
+	)
 	l := listener(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -74,7 +78,11 @@ func TestShutdownDrainsInflightRequest(t *testing.T) {
 			result <- err.Error()
 			return
 		}
-		defer response.Body.Close()
+		defer func(Body io.ReadCloser) {
+			err := Body.Close()
+			if err != nil {
+			}
+		}(response.Body)
 		data, _ := io.ReadAll(response.Body)
 		result <- string(data)
 	}()
@@ -96,7 +104,20 @@ func TestShutdownDrainsInflightRequest(t *testing.T) {
 func TestShutdownTimeoutClosesActiveConnection(t *testing.T) {
 	started := make(chan struct{})
 	canceled := make(chan struct{})
-	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done(); close(canceled) }), 40*time.Millisecond)
+	srv := newServer(
+		t,
+		http.HandlerFunc(
+			func(
+				w http.ResponseWriter,
+				r *http.Request,
+			) {
+				close(started)
+				<-r.Context().Done()
+				close(canceled)
+			},
+		),
+		40*time.Millisecond,
+	)
 	l := listener(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -146,11 +167,15 @@ func TestListenerFailureStillDrainsRequests(t *testing.T) {
 			close(release)
 		}
 	}()
-	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		close(started)
-		<-release
-		_, _ = io.WriteString(w, "drained")
-	}), time.Second)
+	srv := newServer(
+		t, http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) {
+				close(started)
+				<-release
+				_, _ = io.WriteString(w, "drained")
+			},
+		), time.Second,
+	)
 	l := listener(t)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(context.Background(), l) }()

@@ -22,17 +22,30 @@ func TestMVCLayerBoundaries(t *testing.T) {
 		"repository": {"model": true, "security": true},
 		"modules":    {"model": true, "repository": true, "security": true, "i18n": true, "web": true, "modules": true},
 	}
-	for _, layer := range []string{"config", "database", "logger", "server", "authorization", "model", "security", "repository", "modules", "web"} {
+	for _, layer := range []string{
+		"config",
+		"database",
+		"logger",
+		"server",
+		"authorization",
+		"model",
+		"security",
+		"repository",
+		"modules",
+		"web",
+	} {
 		var files []string
-		err := filepath.WalkDir(filepath.Join(root, layer), func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if !entry.IsDir() && strings.HasSuffix(path, ".go") {
-				files = append(files, path)
-			}
-			return nil
-		})
+		err := filepath.WalkDir(
+			filepath.Join(root, layer), func(path string, entry fs.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if !entry.IsDir() && strings.HasSuffix(path, ".go") {
+					files = append(files, path)
+				}
+				return nil
+			},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,27 +68,29 @@ func TestMVCLayerBoundaries(t *testing.T) {
 				}
 			}
 			if layer == "web" || (layer == "modules" && !strings.Contains(filepath.Base(path), "repository")) {
-				ast.Inspect(file, func(n ast.Node) bool {
-					call, ok := n.(*ast.CallExpr)
-					if !ok {
-						return true
-					}
-					sel, ok := call.Fun.(*ast.SelectorExpr)
-					if !ok {
-						return true
-					}
-					// URL.Query parses HTTP query parameters, not database rows.
-					if sel.Sel.Name == "Query" {
-						if receiver, ok := sel.X.(*ast.SelectorExpr); ok && receiver.Sel.Name == "URL" {
+				ast.Inspect(
+					file, func(n ast.Node) bool {
+						call, ok := n.(*ast.CallExpr)
+						if !ok {
 							return true
 						}
-					}
-					switch sel.Sel.Name {
-					case "QueryContext", "QueryRowContext", "ExecContext", "QueryRow", "Query", "Exec":
-						t.Errorf("SQL call outside repository in %s: %s", path, sel.Sel.Name)
-					}
-					return true
-				})
+						sel, ok := call.Fun.(*ast.SelectorExpr)
+						if !ok {
+							return true
+						}
+						// URL.Query parses HTTP query parameters, not database rows.
+						if sel.Sel.Name == "Query" {
+							if receiver, ok := sel.X.(*ast.SelectorExpr); ok && receiver.Sel.Name == "URL" {
+								return true
+							}
+						}
+						switch sel.Sel.Name {
+						case "QueryContext", "QueryRowContext", "ExecContext", "QueryRow", "Query", "Exec":
+							t.Errorf("SQL call outside repository in %s: %s", path, sel.Sel.Name)
+						}
+						return true
+					},
+				)
 			}
 		}
 	}

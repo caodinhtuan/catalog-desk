@@ -24,6 +24,8 @@ type Dependencies struct {
 	Authorization *authorization.Resolver
 	DB            *sql.DB
 	Logger        *slog.Logger
+	ErrorLogger   *slog.Logger
+	AccessLogger  *slog.Logger
 }
 
 // NewHandler creates routes without opening listeners or installing signal handlers.
@@ -32,7 +34,15 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	base := &shared.Base{DB: deps.DB, Logger: log}
+	errorLog := deps.ErrorLogger
+	if errorLog == nil {
+		errorLog = log
+	}
+	accessLog := deps.AccessLogger
+	if accessLog == nil {
+		accessLog = log
+	}
+	base := &shared.Base{DB: deps.DB, Logger: log, ErrorLogger: errorLog}
 	identityController := &identity.Controller{Base: base}
 	auth := middleware.Controller{
 		Base:           base,
@@ -70,5 +80,5 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 		handler = deps.RateLimiter.Wrap(handler)
 	}
 	// ! metrics.Wrap đứng ngoài cùng để đo toàn bộ pipeline (kể cả rate limit và auth).
-	return metrics.Wrap(mux, middleware.Observe(log, auth.Protect(handler)))
+	return metrics.Wrap(mux, middleware.ObserveWithErrorLogger(accessLog, errorLog, auth.Protect(handler)))
 }

@@ -2,6 +2,7 @@ package authorization_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,6 +29,7 @@ import (
 	"catalog-desk/internal/repository"
 	"catalog-desk/internal/server"
 	"catalog-desk/test/testutil"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
@@ -133,7 +135,7 @@ func redisInfo(t *testing.T, c *redis.Client) (float64, int64) {
 	}
 	var cpu float64
 	var memory int64
-	for _, line := range strings.Split(s, "\n") {
+	for line := range strings.SplitSeq(s, "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
 		if !ok {
 			continue
@@ -176,8 +178,14 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 	base := testutil.Database(t)
 	testutil.Seed(t, base)
 	raw, id := session(t, base)
-	if _, e := base.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status)
- SELECT (SELECT min(id) FROM categories),'BENCH-'||g,'Benchmark product '||g,100000,'active' FROM generate_series(1,178)g`); e != nil {
+	if _, e := base.Exec(
+		`INSERT INTO products(category_id,sku,name,price_vnd,status)
+ 				SELECT (SELECT min(id) FROM categories),
+ 				       'BENCH-'||g,'Benchmark product '||g,
+ 				       100000,
+ 				       'active' 
+ 				FROM generate_series(1,178)g`,
+	); e != nil {
 		t.Fatal(e)
 	}
 	if _, e := base.Exec("UPDATE authorization_policy SET mode='granular'"); e != nil {
@@ -197,15 +205,31 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 	db := stdlib.OpenDB(*pc)
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(10)
-	defer db.Close()
+	defer func(db *sql.DB) {
+		err := db.Close()
+		if err != nil {
+		}
+	}(db)
 	store, cfg := redisStore(t)
 	rcfg, e := redis.ParseURL(cfg.URL)
 	if e != nil {
 		t.Fatal(e)
 	}
 	control := redis.NewClient(rcfg)
-	defer control.Close()
-	report := performanceReport{GeneratedUTC: time.Now().UTC().Format(time.RFC3339), GoVersion: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH, CPUs: runtime.NumCPU(), GOMAXPROCS: runtime.GOMAXPROCS(0), Products: 180, PageSize: 10}
+	defer func(control *redis.Client) {
+		err := control.Close()
+		if err != nil {
+		}
+	}(control)
+	report := performanceReport{
+		GeneratedUTC: time.Now().UTC().Format(time.RFC3339),
+		GoVersion:    runtime.Version(),
+		Platform:     runtime.GOOS + "/" + runtime.GOARCH,
+		CPUs:         runtime.NumCPU(),
+		GOMAXPROCS:   runtime.GOMAXPROCS(0),
+		Products:     180,
+		PageSize:     10,
+	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for _, roles := range []int{1, 8} {
 		for i := range roles {
@@ -213,13 +237,23 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 			if _, e = db.Exec("INSERT INTO roles(code,name) VALUES($1,$1) ON CONFLICT DO NOTHING", code); e != nil {
 				t.Fatal(e)
 			}
-			if _, e = db.Exec("INSERT INTO role_permissions(role_code,permission_code) SELECT $1,permission_code FROM resource_permissions ON CONFLICT(role_code,permission_code) DO NOTHING", code); e != nil {
+			if _, e = db.Exec(
+				`INSERT INTO role_permissions(role_code,permission_code) 
+						SELECT $1,permission_code
+						FROM resource_permissions 
+						ON CONFLICT(role_code,permission_code) DO NOTHING`,
+				code,
+			); e != nil {
 				t.Fatal(e)
 			}
 			if i == 0 {
 				_, e = db.Exec("UPDATE users SET role=$2 WHERE id=$1", id, code)
 			} else {
-				_, e = db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,$2) ON CONFLICT DO NOTHING", id, code)
+				_, e = db.Exec(
+					"INSERT INTO user_roles(user_id,role_code) VALUES($1,$2) ON CONFLICT DO NOTHING",
+					id,
+					code,
+				)
 			}
 			if e != nil {
 				t.Fatal(e)
@@ -250,7 +284,12 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 					var hclient *http.Client
 					var httpServer *httptest.Server
 					if surface == "http-products" {
-						httpServer = httptest.NewServer(server.NewHandler(config.DefaultHTTP(), server.Dependencies{DB: db, Logger: log, Authorization: r}))
+						httpServer = httptest.NewServer(
+							server.NewHandler(
+								config.DefaultHTTP(),
+								server.Dependencies{DB: db, Logger: log, Authorization: r},
+							),
+						)
 						hclient = httpServer.Client()
 					}
 					request := func() error {
@@ -271,7 +310,10 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 							return e
 						}
 						_, copyErr := io.Copy(io.Discard, response.Body)
-						response.Body.Close()
+						err := response.Body.Close()
+						if err != nil {
+							return err
+						}
 						if response.StatusCode != 200 {
 							return fmt.Errorf("HTTP benchmark status %d", response.StatusCode)
 						}
@@ -300,40 +342,45 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 					queryBefore := tracer.queries.Load()
 					wall := time.Now()
 					for range concurrency {
-						wg.Go(func() {
-							for {
-								i := int(cursor.Add(1) - 1)
-								if i >= n {
-									return
-								}
-								var fresh *authorization.RedisStore
-								if mode == "redis-cold" || mode == "redis-miss" {
-									if e := control.Del(context.Background(), measured.key).Err(); e != nil {
-										failures <- e
+						wg.Go(
+							func() {
+								for {
+									i := int(cursor.Add(1) - 1)
+									if i >= n {
 										return
 									}
-									if mode == "redis-cold" {
-										var e error
-										fresh, e = authorization.NewRedis(localCfg)
-										if e != nil {
+									var fresh *authorization.RedisStore
+									if mode == "redis-cold" || mode == "redis-miss" {
+										if e := control.Del(context.Background(), measured.key).Err(); e != nil {
 											failures <- e
 											return
 										}
-										measured.Store = fresh
+										if mode == "redis-cold" {
+											var e error
+											fresh, e = authorization.NewRedis(localCfg)
+											if e != nil {
+												failures <- e
+												return
+											}
+											measured.Store = fresh
+										}
+									}
+									start := time.Now()
+									e := request()
+									durations[i] = time.Since(start)
+									if fresh != nil {
+										err := fresh.Close()
+										if err != nil {
+											return
+										}
+									}
+									if e != nil {
+										failures <- e
+										return
 									}
 								}
-								start := time.Now()
-								e := request()
-								durations[i] = time.Since(start)
-								if fresh != nil {
-									fresh.Close()
-								}
-								if e != nil {
-									failures <- e
-									return
-								}
-							}
-						})
+							},
+						)
 					}
 					wg.Wait()
 					elapsed := time.Since(wall)
@@ -348,7 +395,25 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 							t.Fatal(e)
 						}
 					}
-					row := reportRow{Roles: roles, Surface: surface, Mode: mode, Concurrency: concurrency, Samples: n, P50MS: percentile(durations, .50), P95MS: percentile(durations, .95), P99MS: percentile(durations, .99), ThroughputPerSecond: float64(n) / elapsed.Seconds(), QueriesPerRequest: float64(queryCount) / float64(n), AppCPUUSPerRequest: (cpuAfter - cpuBefore) / float64(n), AllocBytesPerRequest: float64(memoryAfter.TotalAlloc-memoryBefore.TotalAlloc) / float64(n), AllocationsPerRequest: float64(memoryAfter.Mallocs-memoryBefore.Mallocs) / float64(n), AppRSSKiB: rssKiB(), AppPeakRSSKiB: peak, RedisMemoryBytes: redisMemory, RedisCPUUSPerRequest: (redisAfter - redisBefore) / float64(n)}
+					row := reportRow{
+						Roles:                 roles,
+						Surface:               surface,
+						Mode:                  mode,
+						Concurrency:           concurrency,
+						Samples:               n,
+						P50MS:                 percentile(durations, .50),
+						P95MS:                 percentile(durations, .95),
+						P99MS:                 percentile(durations, .99),
+						ThroughputPerSecond:   float64(n) / elapsed.Seconds(),
+						QueriesPerRequest:     float64(queryCount) / float64(n),
+						AppCPUUSPerRequest:    (cpuAfter - cpuBefore) / float64(n),
+						AllocBytesPerRequest:  float64(memoryAfter.TotalAlloc-memoryBefore.TotalAlloc) / float64(n),
+						AllocationsPerRequest: float64(memoryAfter.Mallocs-memoryBefore.Mallocs) / float64(n),
+						AppRSSKiB:             rssKiB(),
+						AppPeakRSSKiB:         peak,
+						RedisMemoryBytes:      redisMemory,
+						RedisCPUUSPerRequest:  (redisAfter - redisBefore) / float64(n),
+					}
 					measured.mu.Lock()
 					row.RedisReadBytesPerRequest = float64(measured.read) / float64(n)
 					row.RedisWriteBytesPerRequest = float64(measured.written) / float64(n)
@@ -381,7 +446,17 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 						t.Fatalf("unexpected query budget: %+v", row)
 					}
 					report.Rows = append(report.Rows, row)
-					t.Logf("roles=%d %-13s %-10s c=%d p50=%.3fms p95=%.3fms queries=%.2f alloc=%.0fB", roles, surface, mode, concurrency, row.P50MS, row.P95MS, row.QueriesPerRequest, row.AllocBytesPerRequest)
+					t.Logf(
+						"roles=%d %-13s %-10s c=%d p50=%.3fms p95=%.3fms queries=%.2f alloc=%.0fB",
+						roles,
+						surface,
+						mode,
+						concurrency,
+						row.P50MS,
+						row.P95MS,
+						row.QueriesPerRequest,
+						row.AllocBytesPerRequest,
+					)
 				}
 			}
 		}
@@ -394,8 +469,14 @@ func TestAuthorizationPerformanceReport(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		if _, e = tx.Exec("DELETE FROM role_permissions WHERE role_code LIKE 'bench_role_%' AND permission_code='catalog.products:update'"); e != nil {
-			tx.Rollback()
+		if _, e = tx.Exec(
+			`DELETE FROM role_permissions 
+       				WHERE role_code LIKE 'bench_role_%' AND permission_code='catalog.products:update'`,
+		); e != nil {
+			err := tx.Rollback()
+			if err != nil {
+				return
+			}
 			t.Fatal(e)
 		}
 		if e = tx.Commit(); e != nil {

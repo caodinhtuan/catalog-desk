@@ -20,13 +20,24 @@ func TestThemeAndLocalePersistForGuestsAndAccounts(t *testing.T) {
 		}
 	}
 	w = b.request("POST", "/login", nil, 422)
-	if !strings.Contains(w.Body.String(), "validation-summary") || !strings.Contains(w.Body.String(), "Vui lòng nhập địa chỉ email.") {
+	if !strings.Contains(w.Body.String(), "validation-summary") || !strings.Contains(
+		w.Body.String(),
+		"Vui lòng nhập địa chỉ email.",
+	) {
 		t.Fatal("localized server validation missing")
 	}
 	account := authenticatedBrowser(t, db, "viewer")
-	account.request("POST", "/preferences", url.Values{"locale": {"vi"}, "theme": {"dark"}, "return_to": {"/products"}}, 303)
+	account.request(
+		"POST",
+		"/preferences",
+		url.Values{"locale": {"vi"}, "theme": {"dark"}, "return_to": {"/products"}},
+		303,
+	)
 	var locale, theme string
-	if err := db.QueryRow("SELECT locale,theme FROM users WHERE role='viewer'").Scan(&locale, &theme); err != nil || locale != "vi" || theme != "dark" {
+	if err := db.QueryRow("SELECT locale,theme FROM users WHERE role='viewer'").Scan(
+		&locale,
+		&theme,
+	); err != nil || locale != "vi" || theme != "dark" {
 		t.Fatalf("preferences not saved: %s %s %v", locale, theme, err)
 	}
 	// A session on another browser must load the account's stored preferences.
@@ -36,7 +47,12 @@ func TestThemeAndLocalePersistForGuestsAndAccounts(t *testing.T) {
 		t.Fatal("account preferences not applied")
 	}
 	account.request("POST", "/preferences", url.Values{"locale": {"unsupported"}, "theme": {"dark"}}, 400)
-	w = account.request("POST", "/preferences", url.Values{"locale": {"en"}, "theme": {"light"}, "return_to": {"//outside.example"}}, 303)
+	w = account.request(
+		"POST",
+		"/preferences",
+		url.Values{"locale": {"en"}, "theme": {"light"}, "return_to": {"//outside.example"}},
+		303,
+	)
 	if w.Header().Get("Location") != "/" {
 		t.Fatal("unsafe preference redirect accepted")
 	}
@@ -48,7 +64,10 @@ func TestBusinessFormsUseSharedInlineValidation(t *testing.T) {
 	b := authenticatedBrowser(t, db, "manager")
 	for _, path := range []string{"/orders", "/inventory"} {
 		w := b.request("POST", path, nil, 422)
-		if !strings.Contains(w.Body.String(), `aria-invalid="true"`) || !strings.Contains(w.Body.String(), "validation-summary") {
+		if !strings.Contains(w.Body.String(), `aria-invalid="true"`) || !strings.Contains(
+			w.Body.String(),
+			"validation-summary",
+		) {
 			t.Fatalf("missing validation on %s", path)
 		}
 	}
@@ -60,12 +79,23 @@ func TestPreferenceFormThemeValuesAreNormalized(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `value="dark"`) {
 		t.Fatal("theme button must submit a plain value")
 	}
-	for _, text := range []string{`data-theme-toggle`, `data-theme-icon="dark"`, `data-theme-icon="light"`, `data-dark-label=`, `data-light-label=`} {
+	for _, text := range []string{
+		`data-theme-toggle`,
+		`data-theme-icon="dark"`,
+		`data-theme-icon="light"`,
+		`data-dark-label=`,
+		`data-light-label=`,
+	} {
 		if !strings.Contains(w.Body.String(), text) {
 			t.Fatalf("theme toggle is missing %s", text)
 		}
 	}
-	b.request("POST", "/preferences", url.Values{"locale": {" en\n"}, "theme": {"\n dark \n"}, "return_to": {"/login"}}, 303)
+	b.request(
+		"POST",
+		"/preferences",
+		url.Values{"locale": {" en\n"}, "theme": {"\n dark \n"}, "return_to": {"/login"}},
+		303,
+	)
 	if b.preferences["catalog_theme"].Value != "dark" {
 		t.Fatal("theme whitespace was not normalized")
 	}

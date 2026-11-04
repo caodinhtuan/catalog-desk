@@ -17,8 +17,9 @@ import (
 )
 
 type Base struct {
-	DB     *sql.DB
-	Logger *slog.Logger
+	DB          *sql.DB
+	Logger      *slog.Logger
+	ErrorLogger *slog.Logger
 }
 
 func (a *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
@@ -26,7 +27,10 @@ func (a *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 	RenderError(w, r, http.StatusInternalServerError)
 }
 func (a *Base) logError(r *http.Request, message string, err error) {
-	log := a.Logger
+	log := a.ErrorLogger
+	if log == nil {
+		log = a.Logger
+	}
 	if log == nil {
 		log = slog.Default()
 	}

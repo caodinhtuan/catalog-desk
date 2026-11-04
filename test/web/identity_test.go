@@ -20,7 +20,12 @@ func TestLoginProfileSessionAndLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	var id int64
-	if err = db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Test Admin','admin@example.test',$1,'admin') RETURNING id", hash).Scan(&id); err != nil {
+	if err = db.QueryRow(
+		`INSERT INTO users(full_name,email,password_hash,role) 
+				VALUES('Test Admin','admin@example.test',$1,'admin') 
+				RETURNING id`,
+		hash,
+	).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	b := &browser{t: t, h: newHandler(db)}
@@ -38,17 +43,45 @@ func TestLoginProfileSessionAndLogout(t *testing.T) {
 	if stored == b.session.Value || stored != security.Digest(b.session.Value) {
 		t.Fatal("raw session persisted")
 	}
-	for _, path := range []string{"/", "/profile", "/settings", "/users", "/users/new", "/users/" + strconv.FormatInt(id, 10)} {
+	for _, path := range []string{
+		"/",
+		"/profile",
+		"/settings",
+		"/users",
+		"/users/new",
+		"/users/" + strconv.FormatInt(id, 10),
+	} {
 		b.request("GET", path, nil, 200)
 	}
-	b.request("POST", "/profile", url.Values{"full_name": {"Updated Admin"}, "email": {"admin@example.test"}, "job_title": {"Director"}, "role": {"viewer"}}, 303)
+	b.request(
+		"POST",
+		"/profile",
+		url.Values{
+			"full_name": {"Updated Admin"},
+			"email":     {"admin@example.test"},
+			"job_title": {"Director"},
+			"role":      {"viewer"},
+		},
+		303,
+	)
 	var role string
 	if err = db.QueryRow("SELECT role FROM users WHERE id=$1", id).Scan(&role); err != nil || role != "admin" {
 		t.Fatal("profile allowed role change")
 	}
 	b.request("POST", "/profile", url.Values{"full_name": {"Updated Admin"}, "email": {"new@example.test"}}, 422)
 	raw := b.session.Value
-	b.request("POST", "/profile", url.Values{"full_name": {"Updated Admin"}, "email": {"new@example.test"}, "current_password": {testPassword}, "new_password": {"New@Password2026!"}, "confirm_password": {"New@Password2026!"}}, 303)
+	b.request(
+		"POST",
+		"/profile",
+		url.Values{
+			"full_name":        {"Updated Admin"},
+			"email":            {"new@example.test"},
+			"current_password": {testPassword},
+			"new_password":     {"New@Password2026!"},
+			"confirm_password": {"New@Password2026!"},
+		},
+		303,
+	)
 	if _, err = (identity.Identity{DB: db}).Session(testutil.SystemContext(), raw); err == nil {
 		t.Fatal("password change left session usable")
 	}
@@ -66,16 +99,42 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
 	viewer := authenticatedBrowser(t, db, "viewer")
-	for _, path := range []string{"/", "/products", "/products/" + strconv.FormatInt(f.Product, 10), "/inventory", "/orders", "/profile"} {
+	for _, path := range []string{
+		"/",
+		"/products",
+		"/products/" + strconv.FormatInt(f.Product, 10),
+		"/inventory",
+		"/orders",
+		"/profile",
+	} {
 		w := viewer.request("GET", path, nil, 200)
-		if path != "/profile" && (strings.Contains(w.Body.String(), `data-inventory-adjust`) || strings.Contains(w.Body.String(), `href="/products/new"`)) {
+		if path != "/profile" && (strings.Contains(
+			w.Body.String(),
+			`data-inventory-adjust`,
+		) || strings.Contains(w.Body.String(), `href="/products/new"`)) {
 			t.Fatalf("viewer sees write controls on %s", path)
 		}
 	}
-	for _, path := range []string{"/products/new", "/products/1/edit", "/orders/new", "/settings", "/users", "/users/new"} {
+	for _, path := range []string{
+		"/products/new",
+		"/products/1/edit",
+		"/orders/new",
+		"/settings",
+		"/users",
+		"/users/new",
+	} {
 		viewer.request("GET", path, nil, 403)
 	}
-	for _, path := range []string{"/products", "/products/1", "/products/1/delete", "/inventory", "/orders", "/orders/1/confirm", "/settings", "/users"} {
+	for _, path := range []string{
+		"/products",
+		"/products/1",
+		"/products/1/delete",
+		"/inventory",
+		"/orders",
+		"/orders/1/confirm",
+		"/settings",
+		"/users",
+	} {
 		viewer.request("POST", path, nil, 403)
 	}
 	manager := authenticatedBrowser(t, db, "manager")
@@ -86,9 +145,29 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	}
 	manager.request("POST", "/users", nil, 403)
 	admin := authenticatedBrowser(t, db, "admin")
-	admin.request("POST", "/settings", url.Values{"name": {"Northstar Supply"}, "contact_email": {"support@example.test"}, "low_stock_threshold": {"10"}}, 303)
+	admin.request(
+		"POST",
+		"/settings",
+		url.Values{
+			"name":                {"Northstar Supply"},
+			"contact_email":       {"support@example.test"},
+			"low_stock_threshold": {"10"},
+		},
+		303,
+	)
 	w := admin.request("GET", "/", nil, 200)
-	for _, component := range []string{`<aside`, `<header`, `<details`, `<main`, `<h1>`, `<footer`, `aria-label='Main navigation'`, `aria-label='Mobile navigation'`, `href="/users"`, `action="/logout"`} {
+	for _, component := range []string{
+		`<aside`,
+		`<header`,
+		`<details`,
+		`<main`,
+		`<h1>`,
+		`<footer`,
+		`aria-label='Main navigation'`,
+		`aria-label='Mobile navigation'`,
+		`href="/users"`,
+		`action="/logout"`,
+	} {
 		if !strings.Contains(w.Body.String(), component) {
 			t.Fatalf("workspace shell missing %s", component)
 		}
@@ -96,7 +175,18 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "Northstar Supply") {
 		t.Fatal("settings not reflected in shell")
 	}
-	admin.request("POST", "/users", url.Values{"full_name": {"New Teammate"}, "email": {"new@example.test"}, "role": {"manager"}, "status": {"active"}, "password": {testPassword}}, 303)
+	admin.request(
+		"POST",
+		"/users",
+		url.Values{
+			"full_name": {"New Teammate"},
+			"email":     {"new@example.test"},
+			"role":      {"manager"},
+			"status":    {"active"},
+			"password":  {testPassword},
+		},
+		303,
+	)
 	var id int64
 	if err := db.QueryRow("SELECT id FROM users WHERE email='new@example.test'").Scan(&id); err != nil {
 		t.Fatal(err)
@@ -105,7 +195,17 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin.request("POST", "/users/"+strconv.FormatInt(id, 10), url.Values{"full_name": {"New Teammate"}, "email": {"new@example.test"}, "role": {"viewer"}, "status": {"inactive"}}, 303)
+	admin.request(
+		"POST",
+		"/users/"+strconv.FormatInt(id, 10),
+		url.Values{
+			"full_name": {"New Teammate"},
+			"email":     {"new@example.test"},
+			"role":      {"viewer"},
+			"status":    {"inactive"},
+		},
+		303,
+	)
 	if _, err = (identity.Identity{DB: db}).Session(testutil.SystemContext(), raw); err == nil {
 		t.Fatal("disabled user retained session")
 	}
@@ -113,7 +213,12 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	if err = db.QueryRow("SELECT id FROM users WHERE email='admin@example.test'").Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
-	admin.request("POST", "/users/"+strconv.FormatInt(adminID, 10), url.Values{"full_name": {"Admin"}, "email": {"admin@example.test"}, "role": {"viewer"}, "status": {"active"}}, 422)
+	admin.request(
+		"POST",
+		"/users/"+strconv.FormatInt(adminID, 10),
+		url.Values{"full_name": {"Admin"}, "email": {"admin@example.test"}, "role": {"viewer"}, "status": {"active"}},
+		422,
+	)
 }
 
 func TestExpiredSessionsAndLoginThrottle(t *testing.T) {

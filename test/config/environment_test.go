@@ -31,7 +31,13 @@ func project(t *testing.T, dotenv string) string {
 	return root
 }
 func TestDotEnvLiteralPasswordAndPackageDirectory(t *testing.T) {
-	root := project(t, "DEMO_PASSWORD='P@ssWord@!@#$'\nDATABASE_URL='postgresql://example/test'\nTEST_DATABASE_URL='postgresql://example/integration'\nHTTP_ADDR=127.0.0.1:8088\n")
+	root := project(
+		t,
+		`DEMO_PASSWORD='P@ssWord@!@#$'
+				DATABASE_URL='postgresql://example/test'
+				TEST_DATABASE_URL='postgresql://example/integration'
+				HTTP_ADDR=127.0.0.1:8088`,
+	)
 	for _, key := range []string{"DEMO_PASSWORD", "DATABASE_URL", "TEST_DATABASE_URL", "HTTP_ADDR"} {
 		unset(t, key)
 	}
@@ -47,12 +53,17 @@ func TestDotEnvLiteralPasswordAndPackageDirectory(t *testing.T) {
 	if got := os.Getenv("DEMO_PASSWORD"); got != "P@ssWord@!@#$" || len(got) != 13 {
 		t.Fatal("literal password changed during dotenv load")
 	}
-	if cfg.Database.URL != "postgresql://example/test" || cfg.HTTP.Addr != "127.0.0.1:8088" || os.Getenv("TEST_DATABASE_URL") != "postgresql://example/integration" {
+	if cfg.Database.URL != "postgresql://example/test" || cfg.HTTP.Addr != "127.0.0.1:8088" ||
+		os.Getenv("TEST_DATABASE_URL") != "postgresql://example/integration" {
 		t.Fatal("package directory did not load root configuration")
 	}
 }
 func TestDotEnvPreservesProcessOverridesIncludingEmpty(t *testing.T) {
-	project(t, "DATABASE_URL=from-file\nHTTP_ADDR=127.0.0.1:8088\nDEMO_PASSWORD='from-file-password'\n")
+	project(
+		t, `DATABASE_URL=from-file
+						HTTP_ADDR=127.0.0.1:8088
+						DEMO_PASSWORD='from-file-password'`,
+	)
 	t.Setenv("DATABASE_URL", "from-process")
 	t.Setenv("HTTP_ADDR", "127.0.0.1:9090")
 	t.Setenv("DEMO_PASSWORD", "")
@@ -82,10 +93,16 @@ func TestMissingDotEnvUsesProcessAndStopsAtModuleRoot(t *testing.T) {
 	}
 }
 func TestInvalidDotEnvDoesNotLeakValuesOrApplyPartialConfig(t *testing.T) {
-	project(t, "CONFIG_TEST_FIRST=value\nDEMO_PASSWORD='never-print-this-secret\n")
+	project(
+		t, `CONFIG_TEST_FIRST=value
+					DEMO_PASSWORD='never-print-this-secret`,
+	)
 	unset(t, "CONFIG_TEST_FIRST")
 	err := config.LoadEnv()
-	if err == nil || !strings.Contains(err.Error(), "invalid dotenv syntax") || strings.Contains(err.Error(), "never-print-this-secret") {
+	if err == nil || !strings.Contains(err.Error(), "invalid dotenv syntax") || strings.Contains(
+		err.Error(),
+		"never-print-this-secret",
+	) {
 		t.Fatal("expected a sanitized dotenv syntax error")
 	}
 	if _, exists := os.LookupEnv("CONFIG_TEST_FIRST"); exists {

@@ -24,7 +24,10 @@ func TestPasswordsAndPermissionDefaults(t *testing.T) {
 			t.Fatal("invalid hash accepted")
 		}
 	}
-	if (&model.User{Role: "admin", Active: false}).Can("admin") || (&model.User{Role: "unexpected", Active: true}).Can("read") || (&model.User{Role: "admin", Active: true}).Can("unknown") {
+	if (&model.User{Role: "admin", Active: false}).Can("admin") || (&model.User{
+		Role:   "unexpected",
+		Active: true,
+	}).Can("read") || (&model.User{Role: "admin", Active: true}).Can("unknown") {
 		t.Fatal("access must default to deny")
 	}
 }

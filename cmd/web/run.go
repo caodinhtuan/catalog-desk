@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"os"
 
 	"catalog-desk/internal/authorization"
 	"catalog-desk/internal/config"
@@ -21,10 +21,15 @@ func run(ctx context.Context, migrate bool) (result error) {
 	if err != nil {
 		return err
 	}
-	log, err := logger.New(cfg.Logging, os.Stderr)
+	log, err := logger.New(cfg.Logging)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if err := log.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close log files: %w", err))
+		}
+	}()
 	if cfg.LocalesDir != "" {
 		if err := i18n.LoadDirectory(cfg.LocalesDir); err != nil {
 			return fmt.Errorf("locale configuration: %w", err)
@@ -38,7 +43,7 @@ func run(ctx context.Context, migrate bool) (result error) {
 	}
 	defer func() {
 		if err := db.Close(); err != nil {
-			log.Error("database close failed")
+			log.Error.Error("database close failed")
 			if result == nil {
 				result = err
 			}
@@ -50,7 +55,7 @@ func run(ctx context.Context, migrate bool) (result error) {
 		if err := migrations.Apply(migrationCtx, db); err != nil {
 			return err
 		}
-		log.Info("Database migrations applied")
+		log.App.Info("Database migrations applied")
 		return nil
 	}
 	limiter, err := middleware.NewRateLimiter(cfg.RateLimit, cfg.Redis)
@@ -77,7 +82,7 @@ func run(ctx context.Context, migrate bool) (result error) {
 		err = store.Ping(probe)
 		stop()
 		if err != nil {
-			log.Warn("Authorization Redis unavailable; using bounded database fallback")
+			log.App.Warn("Authorization Redis unavailable; using bounded database fallback")
 		}
 		resolver, err = authorization.New(repository.SessionRepository{DB: db}, store, cfg.Redis)
 		if err != nil {
@@ -89,9 +94,12 @@ func run(ctx context.Context, migrate bool) (result error) {
 		cfg.HTTP,
 		server.NewHandler(
 			cfg.HTTP,
-			server.Dependencies{RateLimiter: limiter, DB: db, Logger: log, Authorization: resolver},
+			server.Dependencies{
+				RateLimiter: limiter, DB: db, Logger: log.App, ErrorLogger: log.Error,
+				AccessLogger: log.Access, Authorization: resolver,
+			},
 		),
-		log,
+		log.App,
 	)
 	if err != nil {
 		return err

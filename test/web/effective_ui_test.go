@@ -15,21 +15,40 @@ import (
 func TestEffectiveCatalogButtonsUsePermissionForAllRecords(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
-	for _, stmt := range []string{"INSERT INTO roles(code,name) VALUES('product_editor','Product editor')", "INSERT INTO role_permissions(role_code,permission_code) VALUES('product_editor','catalog.products:read'),('product_editor','catalog.products:update')"} {
+	for _, stmt := range []string{
+		"INSERT INTO roles(code,name) VALUES('product_editor','Product editor')",
+		`INSERT INTO role_permissions(role_code,permission_code) 
+			VALUES('product_editor','catalog.products:read'),
+			      ('product_editor','catalog.products:update')`,
+	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
 	b, _ := permissionBrowser(t, db, "scoped-ui@example.test", "product_editor")
 	var other int64
-	if err := db.QueryRow("INSERT INTO products(category_id,sku,name,price_vnd,status) VALUES($1,'OTHER-UI','Other product',10,'active') RETURNING id", f.Category).Scan(&other); err != nil {
+	if err := db.QueryRow(
+		`INSERT INTO products(category_id,sku,name,price_vnd,status)
+				VALUES($1,'OTHER-UI','Other product',10,'active') 
+				RETURNING id`,
+		f.Category,
+	).Scan(&other); err != nil {
 		t.Fatal(err)
 	}
 	body := b.request("GET", "/products", nil, 200).Body.String()
-	if !strings.Contains(body, fmt.Sprintf(`href="/products/%d/edit"`, f.Product)) || !strings.Contains(body, fmt.Sprintf(`href="/products/%d/edit"`, other)) {
+	if !strings.Contains(body, fmt.Sprintf(`href="/products/%d/edit"`, f.Product)) || !strings.Contains(
+		body,
+		fmt.Sprintf(`href="/products/%d/edit"`, other),
+	) {
 		t.Fatal("read-all widened update-own UI or own edit hidden")
 	}
-	for _, link := range []string{`href="/products/new"`, `href="/orders"`, `href="/inventory"`, `href="/profile"`, `href="/users"`} {
+	for _, link := range []string{
+		`href="/products/new"`,
+		`href="/orders"`,
+		`href="/inventory"`,
+		`href="/profile"`,
+		`href="/users"`,
+	} {
 		if strings.Contains(body, link) {
 			t.Fatalf("unauthorized link %s", link)
 		}
@@ -45,14 +64,22 @@ func TestEffectiveCatalogButtonsUsePermissionForAllRecords(t *testing.T) {
 func TestOrderActionsSeparateCapabilities(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
-	for _, stmt := range []string{"INSERT INTO roles(code,name) VALUES('order_reviewer','Order reviewer')", "INSERT INTO role_permissions(role_code,permission_code) VALUES('order_reviewer','sales.orders:read'),('order_reviewer','sales.orders:confirm')"} {
+	for _, stmt := range []string{
+		`INSERT INTO roles(code,name) VALUES('order_reviewer','Order reviewer')`,
+		`INSERT INTO role_permissions(role_code,permission_code) 
+			VALUES('order_reviewer','sales.orders:read'),
+				('order_reviewer','sales.orders:confirm')`,
+	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
 	b, _ := permissionBrowser(t, db, "order-review-ui@example.test", "order_reviewer")
 	service := orders.Service{DB: db}
-	order, err := service.CreateDraft(testutil.SystemContext(), model.Draft{CustomerID: f.Customer, WarehouseID: f.Warehouse, AddressID: f.Address})
+	order, err := service.CreateDraft(
+		testutil.SystemContext(),
+		model.Draft{CustomerID: f.Customer, WarehouseID: f.Warehouse, AddressID: f.Address},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +89,10 @@ func TestOrderActionsSeparateCapabilities(t *testing.T) {
 	path := "/orders/" + strconv.FormatInt(order, 10)
 	body := b.request("GET", path, nil, 200).Body.String()
 	body = b.request("GET", path, nil, 200).Body.String()
-	if !strings.Contains(body, `action="`+path+`/confirm"`) || strings.Contains(body, `action="`+path+`/cancel"`) || strings.Contains(body, `data-order-quantity`) {
+	if !strings.Contains(body, `action="`+path+`/confirm"`) || strings.Contains(
+		body,
+		`action="`+path+`/cancel"`,
+	) || strings.Contains(body, `data-order-quantity`) {
 		t.Fatal("confirm-only UI not independent")
 	}
 }
@@ -90,10 +120,17 @@ func TestAuthenticatedLandingHandlesMissingDashboardAndNoGrants(t *testing.T) {
 
 func TestRoleEditorExplainsWildcardEffectiveActions(t *testing.T) {
 	db := testutil.Database(t)
-	if _, err := db.Exec("INSERT INTO permissions(code,name,group_name) VALUES('catalog.products:*','All product actions','Products') ON CONFLICT DO NOTHING"); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO permissions(code,name,group_name) 
+				VALUES('catalog.products:*','All product actions','Products')
+			 	ON CONFLICT DO NOTHING`,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO roles(code,name) VALUES('wildcard_preview','Wildcard preview'); INSERT INTO role_permissions(role_code,permission_code) VALUES('wildcard_preview','catalog.products:*')"); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO roles(code,name) VALUES('wildcard_preview','Wildcard preview'); 
+				INSERT INTO role_permissions(role_code,permission_code) VALUES('wildcard_preview','catalog.products:*')`,
+	); err != nil {
 		t.Fatal(err)
 	}
 	admin := authenticatedBrowser(t, db, "admin")
@@ -103,7 +140,12 @@ func TestRoleEditorExplainsWildcardEffectiveActions(t *testing.T) {
 		t.Fatal("effective action projection missing")
 	}
 	projection = strings.SplitN(projection, "</details>", 2)[0]
-	for _, marker := range []string{"catalog.products:read", "catalog.products:update", "catalog.products:delete", "catalog.products:*"} {
+	for _, marker := range []string{
+		"catalog.products:read",
+		"catalog.products:update",
+		"catalog.products:delete",
+		"catalog.products:*",
+	} {
 		if !strings.Contains(projection, marker) {
 			t.Fatalf("wildcard projection missing %s", marker)
 		}

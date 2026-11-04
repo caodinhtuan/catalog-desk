@@ -15,13 +15,19 @@ func TestFreshBaselineAndRepeat(t *testing.T) {
 	db := testutil.Database(t)
 	var version string
 	var versions, roles, permissions, grants int
-	if err := db.QueryRow("SELECT count(*),min(version) FROM schema_migrations").Scan(&versions, &version); err != nil {
+	if err := db.QueryRow("SELECT count(*),min(version) FROM schema_migrations").
+		Scan(&versions, &version); err != nil {
 		t.Fatal(err)
 	}
 	if versions != 7 || version != "0001_initial_schema.sql" {
 		t.Fatalf("unexpected initial history: %d %s", versions, version)
 	}
-	if err := db.QueryRow("SELECT (SELECT count(*) FROM roles),(SELECT count(*) FROM permissions),(SELECT count(*) FROM role_permissions)").Scan(&roles, &permissions, &grants); err != nil {
+	if err := db.QueryRow(
+		`SELECT (SELECT count(*) FROM roles),
+					   (SELECT count(*) FROM permissions),
+					   (SELECT count(*) FROM role_permissions)`,
+	).
+		Scan(&roles, &permissions, &grants); err != nil {
 		t.Fatal(err)
 	}
 	if roles != 3 || permissions != 78 || grants != 29 {
@@ -30,7 +36,10 @@ func TestFreshBaselineAndRepeat(t *testing.T) {
 	if err := migrations.Apply(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO users(full_name,email,password_hash,role,locale,theme) VALUES('Tester','test@example.test','unused','viewer','ja','dark')"); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO users(full_name,email,password_hash,role,locale,theme) 
+				VALUES('Tester','test@example.test','unused','viewer','ja','dark')`,
+	); err != nil {
 		t.Fatalf("extensible preferences not included: %v", err)
 	}
 }
@@ -39,29 +48,40 @@ func TestUnavailableHistoryIsRejectedWithoutModifyingData(t *testing.T) {
 		{"0001_catalog_schema.sql"},
 		{"0001_initial_schema.sql", "0002_unavailable.sql"},
 	} {
-		t.Run(strings.Join(versions, ","), func(t *testing.T) {
-			db := testutil.Database(t)
-			if _, err := db.Exec("INSERT INTO categories(name) VALUES('Keep this record')"); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.Exec("DELETE FROM schema_migrations"); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.Exec("INSERT INTO schema_migrations(version) SELECT unnest($1::text[])", versions); err != nil {
-				t.Fatal(err)
-			}
-			err := migrations.Apply(context.Background(), db)
-			if err == nil || !strings.Contains(err.Error(), "unavailable version") {
-				t.Fatalf("unavailable history was accepted: %v", err)
-			}
-			var history, records int
-			if err := db.QueryRow("SELECT (SELECT count(*) FROM schema_migrations),(SELECT count(*) FROM categories WHERE name='Keep this record')").Scan(&history, &records); err != nil {
-				t.Fatal(err)
-			}
-			if history != len(versions) || records != 1 {
-				t.Fatalf("failed migration changed history/data: %d %d", history, records)
-			}
-		})
+		t.Run(
+			strings.Join(versions, ","), func(t *testing.T) {
+				db := testutil.Database(t)
+				if _, err := db.Exec("INSERT INTO categories(name) VALUES('Keep this record')"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Exec("DELETE FROM schema_migrations"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Exec(
+					"INSERT INTO schema_migrations(version) SELECT unnest($1::text[])",
+					versions,
+				); err != nil {
+					t.Fatal(err)
+				}
+				err := migrations.Apply(context.Background(), db)
+				if err == nil || !strings.Contains(err.Error(), "unavailable version") {
+					t.Fatalf("unavailable history was accepted: %v", err)
+				}
+				var history, records int
+				if err := db.QueryRow(
+					`SELECT (SELECT count(*) FROM schema_migrations),
+								   (SELECT count(*) 
+									FROM categories 
+									WHERE name='Keep this record')`,
+				).
+					Scan(&history, &records); err != nil {
+					t.Fatal(err)
+				}
+				if history != len(versions) || records != 1 {
+					t.Fatalf("failed migration changed history/data: %d %d", history, records)
+				}
+			},
+		)
 	}
 }
 
@@ -94,13 +114,26 @@ func TestResourceCatalogUpgradePreservesGrantsAndLabels(t *testing.T) {
 	}
 	var after, versions, permissions int
 	var name, group string
-	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM schema_migrations),(SELECT count(*) FROM permissions)").Scan(&after, &versions, &permissions); err != nil {
+	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM schema_migrations),(SELECT count(*) FROM permissions)").Scan(
+		&after,
+		&versions,
+		&permissions,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if after != before || versions != 7 || permissions != 78 {
-		t.Fatalf("upgrade changed grants or duplicated data: %d/%d versions=%d catalog=%d", before, after, versions, permissions)
+		t.Fatalf(
+			"upgrade changed grants or duplicated data: %d/%d versions=%d catalog=%d",
+			before,
+			after,
+			versions,
+			permissions,
+		)
 	}
-	if err := db.QueryRow("SELECT name,group_name FROM permissions WHERE code='catalog.products:read'").Scan(&name, &group); err != nil {
+	if err := db.QueryRow("SELECT name,group_name FROM permissions WHERE code='catalog.products:read'").Scan(
+		&name,
+		&group,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if name != "Custom product access" || group != "Custom group" {
@@ -128,9 +161,11 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 		}
 	}
 	var users, assignments, missing, versions int
-	if err := db.QueryRow(`SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM user_roles),
+	if err := db.QueryRow(
+		`SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM user_roles),
  (SELECT count(*) FROM users u WHERE NOT EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_code=u.role)),
- (SELECT count(*) FROM schema_migrations)`).Scan(&users, &assignments, &missing, &versions); err != nil {
+ (SELECT count(*) FROM schema_migrations)`,
+	).Scan(&users, &assignments, &missing, &versions); err != nil {
 		t.Fatal(err)
 	}
 	if users != 2 || assignments != 2 || missing != 0 || versions != 7 {
@@ -141,7 +176,13 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T) {
 	db := testutil.Database(t)
 	// Remove the later cache layer before reconstructing the actual pre-0005 schema.
-	for _, name := range []string{"bump_user_authorization_version", "bump_user_roles_version", "bump_all_user_authorization_versions", "bump_rbac_authorization_version", "bump_policy_authorization_version"} {
+	for _, name := range []string{
+		"bump_user_authorization_version",
+		"bump_user_roles_version",
+		"bump_all_user_authorization_versions",
+		"bump_rbac_authorization_version",
+		"bump_policy_authorization_version",
+	} {
 		if _, err := db.Exec("DROP FUNCTION " + name + "() CASCADE"); err != nil {
 			t.Fatal(err)
 		}
@@ -154,13 +195,21 @@ func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T)
 	}
 	recreateRecordScopeForUpgrade(t, db)
 	// Recreate 0004 in an isolated schema to check a populated upgrade.
-	for _, stmt := range []string{"DROP FUNCTION rbac_role_allows(TEXT,TEXT)", "DROP TABLE resource_permissions,authorization_policy", "DELETE FROM schema_migrations WHERE version='0005_granular_authorization.sql'", "INSERT INTO users(full_name,email,password_hash,role) VALUES('Existing viewer','granular-upgrade@example.test','unused','viewer')"} {
+	for _, stmt := range []string{
+		"DROP FUNCTION rbac_role_allows(TEXT,TEXT)",
+		"DROP TABLE resource_permissions,authorization_policy",
+		"DELETE FROM schema_migrations WHERE version='0005_granular_authorization.sql'",
+		"INSERT INTO users(full_name,email,password_hash,role) VALUES('Existing viewer','granular-upgrade@example.test','unused','viewer')",
+	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var grants, users int
-	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users)").Scan(&grants, &users); err != nil {
+	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users)").Scan(
+		&grants,
+		&users,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := migrations.Apply(context.Background(), db); err != nil {
@@ -172,7 +221,11 @@ func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T)
 	}
 	var mode string
 	var gotGrants, gotUsers int
-	if err := db.QueryRow("SELECT mode,(SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users) FROM authorization_policy").Scan(&mode, &gotGrants, &gotUsers); err != nil {
+	if err := db.QueryRow("SELECT mode,(SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users) FROM authorization_policy").Scan(
+		&mode,
+		&gotGrants,
+		&gotUsers,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if mode != "compatibility" || grants != gotGrants || users != gotUsers || len(bindings) != len(model.RegisteredActions()) {

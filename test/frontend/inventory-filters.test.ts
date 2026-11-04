@@ -4,7 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
 import vm from 'node:vm';
 
-const source = (await transform(await readFile(new URL('../../frontend/src/components/inventory-filters.ts', import.meta.url), 'utf8'), {
+const source = (await transform(
+    await readFile(
+        new URL('../../frontend/src/components/inventory-filters.ts', import.meta.url), 'utf8'), {
     loader: 'ts', format: 'iife', globalName: 'Inventory'
 })).code;
 
@@ -13,8 +15,12 @@ class Select {
     _autocompleteInput = {value: ''};
     selectedOptions = [{textContent: 'Selected option'}];
     name: string;
-    constructor(name: string) { this.name = name; }
+
+    constructor(name: string) {
+        this.name = name;
+    }
 }
+
 class Form extends EventTarget {
     action = 'http://localhost/inventory';
     controls = new Map(['warehouse_id', 'product_id'].map(name => [name, new Select(name)]));
@@ -22,26 +28,52 @@ class Form extends EventTarget {
     extra = {delta: '-5', key: 'unchanged-retry-key'};
     error = {hidden: true};
     clear = new EventTarget();
-    querySelector(selector: string) { return selector.includes('error') ? this.error : this.clear; }
+
+    querySelector(selector: string) {
+        return selector.includes('error') ? this.error : this.clear;
+    }
 }
+
 function fixture() {
     const filters = new Form(), adjust = new Form();
-    const results = {hidden: false, innerHTML: 'initial', setAttribute() {}, removeAttribute() {}};
+    const results = {
+        hidden: false, innerHTML: 'initial', setAttribute() {
+        }, removeAttribute() {
+        }
+    };
     const loading = {hidden: true};
-    const requests: Array<{url: URL; signal: AbortSignal; finish: (value: unknown) => void}> = [];
+    const requests: Array<{ url: URL; signal: AbortSignal; finish: (value: unknown) => void }> = [];
     let location = '';
     const context = vm.createContext({
         URL, AbortController, HTMLSelectElement: Select,
-        location: {href: 'http://localhost/inventory', assign() {}},
-        history: {state: {}, replaceState(_state: unknown, _unused: string, url: string) { location = url; }},
-        document: {querySelector(selector: string) {
-            if (selector.includes('filter-loading')) return loading;
-            if (selector.includes('inventory-adjust')) return adjust;
-            if (selector.includes('inventory-results')) return results;
-            return filters;
-        }},
-        DOMParser: class { parseFromString(html: string) { return {querySelector: () => ({innerHTML: html})}; } },
-        fetch: (url: URL, options: {signal: AbortSignal}) => new Promise(resolve => requests.push({url, signal: options.signal, finish: resolve}))
+        location: {
+            href: 'http://localhost/inventory', assign() {
+            }
+        },
+        history: {
+            state: {}, replaceState(_state: unknown, _unused: string, url: string) {
+                location = url;
+            }
+        },
+        document: {
+            querySelector(selector: string) {
+                if (selector.includes('filter-loading')) return loading;
+                if (selector.includes('inventory-adjust')) return adjust;
+                if (selector.includes('inventory-results')) return results;
+                return filters;
+            }
+        },
+        DOMParser: class {
+            parseFromString(html: string) {
+                return {querySelector: () => ({innerHTML: html})};
+            }
+        },
+        fetch: (url: URL, options: { signal: AbortSignal }) =>
+            new Promise(resolve => requests.push({
+            url,
+            signal: options.signal,
+            finish: resolve
+        }))
     });
     vm.runInContext(source, context);
     const controller = new AbortController();

@@ -14,7 +14,14 @@ func TestRegisterValidationAndViewerLogin(t *testing.T) {
 	db := testutil.Database(t)
 	b := browser{t: t, h: newHandler(db)}
 	w := b.request("GET", "/register", nil, 200)
-	for _, text := range []string{`action="/register"`, `name="full_name"`, `name="new_password"`, `name="confirm_password"`, "Viewer access", `href="/login"`} {
+	for _, text := range []string{
+		`action="/register"`,
+		`name="full_name"`,
+		`name="new_password"`,
+		`name="confirm_password"`,
+		"Viewer access",
+		`href="/login"`,
+	} {
 		if !strings.Contains(w.Body.String(), text) {
 			t.Fatalf("register missing %s", text)
 		}
@@ -27,9 +34,19 @@ func TestRegisterValidationAndViewerLogin(t *testing.T) {
 	if rec.Code != 403 {
 		t.Fatalf("register without csrf=%d", rec.Code)
 	}
-	values := url.Values{"full_name": {"  New Viewer  "}, "email": {"  NEW@example.test  "}, "new_password": {"safe-password-123"}, "confirm_password": {"different"}, "role": {"admin"}, "status": {"inactive"}}
+	values := url.Values{
+		"full_name":        {"  New Viewer  "},
+		"email":            {"  NEW@example.test  "},
+		"new_password":     {"safe-password-123"},
+		"confirm_password": {"different"},
+		"role":             {"admin"},
+		"status":           {"inactive"},
+	}
 	w = b.request("POST", "/register", values, 422)
-	if !strings.Contains(w.Body.String(), "Passwords do not match.") || strings.Contains(w.Body.String(), "safe-password-123") {
+	if !strings.Contains(w.Body.String(), "Passwords do not match.") || strings.Contains(
+		w.Body.String(),
+		"safe-password-123",
+	) {
 		t.Fatal("confirmation error missing or password reflected")
 	}
 	var count int
@@ -46,10 +63,19 @@ func TestRegisterValidationAndViewerLogin(t *testing.T) {
 	}
 	var name, email, role, hash string
 	var active bool
-	if err := db.QueryRow("SELECT full_name,email,role,is_active,password_hash FROM users").Scan(&name, &email, &role, &active, &hash); err != nil {
+	if err := db.QueryRow("SELECT full_name,email,role,is_active,password_hash FROM users").Scan(
+		&name,
+		&email,
+		&role,
+		&active,
+		&hash,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if name != "New Viewer" || email != "new@example.test" || role != "viewer" || !active || !security.CheckPassword(hash, "safe-password-123") {
+	if name != "New Viewer" || email != "new@example.test" || role != "viewer" || !active || !security.CheckPassword(
+		hash,
+		"safe-password-123",
+	) {
 		t.Fatalf("invalid registration account: %s %s %s %v", name, email, role, active)
 	}
 	w = b.request("GET", "/login?notice=registered", nil, 200)
@@ -74,15 +100,28 @@ func TestRegisterInvalidFieldsAndThrottle(t *testing.T) {
 	for _, values := range []url.Values{
 		{},
 		{"full_name": {"Someone"}, "email": {"bad-email"}, "new_password": {"short"}, "confirm_password": {"short"}},
-		{"full_name": {strings.Repeat("a", 121)}, "email": {"valid@example.test"}, "new_password": {strings.Repeat("x", 1025)}, "confirm_password": {strings.Repeat("x", 1025)}},
+		{
+			"full_name":        {strings.Repeat("a", 121)},
+			"email":            {"valid@example.test"},
+			"new_password":     {strings.Repeat("x", 1025)},
+			"confirm_password": {strings.Repeat("x", 1025)},
+		},
 	} {
 		b.request("POST", "/register", values, 422)
 	}
 	// Pre-fill the persistent throttle without spending time hashing passwords.
-	if _, err := db.Exec("INSERT INTO login_attempts(key_hash,attempts) VALUES($1,5)", security.Digest("register-ip:192.0.2.1")); err != nil {
+	if _, err := db.Exec(
+		"INSERT INTO login_attempts(key_hash,attempts) VALUES($1,5)",
+		security.Digest("register-ip:192.0.2.1"),
+	); err != nil {
 		t.Fatal(err)
 	}
-	values := url.Values{"full_name": {"Someone"}, "email": {"valid@example.test"}, "new_password": {"safe-password-123"}, "confirm_password": {"safe-password-123"}}
+	values := url.Values{
+		"full_name":        {"Someone"},
+		"email":            {"valid@example.test"},
+		"new_password":     {"safe-password-123"},
+		"confirm_password": {"safe-password-123"},
+	}
 	w := b.request("POST", "/register", values, 429)
 	if w.Header().Get("Retry-After") != "900" || !strings.Contains(w.Body.String(), "Too many registration attempts.") {
 		t.Fatal("registration throttle feedback missing")

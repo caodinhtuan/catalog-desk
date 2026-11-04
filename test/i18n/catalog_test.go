@@ -10,7 +10,11 @@ import (
 
 func TestExternalLocalePacksAreDiscoveredWithoutCodeChanges(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "ja.json"), []byte(`{"name":"日本語","direction":"ltr","messages":{"Products":"商品","Use at most {max} characters.":"{max}文字以内で入力してください。"}}`), 0600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(dir, "ja.json"),
+		[]byte(`{"name":"日本語","direction":"ltr","messages":{"Products":"商品","Use at most {max} characters.":"{max}文字以内で入力してください。"}}`),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := i18n.LoadDirectory(dir); err != nil {
@@ -28,7 +32,11 @@ func TestExternalLocalePacksAreDiscoveredWithoutCodeChanges(t *testing.T) {
 	if !i18n.Supported("vi") || !i18n.Supported("en") {
 		t.Fatal("external packs removed embedded defaults")
 	}
-	for _, test := range []struct{ name, content string }{{"bad_code.json", `{"name":"Bad"}`}, {"ja.json", `{"name":"日本語","direction":"invalid"}`}, {"ru.json", `{invalid`}} {
+	for _, test := range []struct{ name, content string }{
+		{"bad_code.json", `{"name":"Bad"}`},
+		{"ja.json", `{"name":"日本語","direction":"invalid"}`},
+		{"ru.json", `{invalid`},
+	} {
 		invalidDir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(invalidDir, test.name), []byte(test.content), 0600); err != nil {
 			t.Fatal(err)

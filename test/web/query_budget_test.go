@@ -52,7 +52,14 @@ func TestProductsRequestQueryBudget(t *testing.T) {
 	browser.request("GET", "/products?page_size=10", nil, 200)
 	after := traced.Stats()
 	queries := counter.count.Load()
-	t.Logf("products queries=%d; max connections=%d; in use after=%d; waits=%d; wait duration=%s", queries, after.MaxOpenConnections, after.InUse, after.WaitCount-before.WaitCount, after.WaitDuration-before.WaitDuration)
+	t.Logf(
+		"products queries=%d; max connections=%d; in use after=%d; waits=%d; wait duration=%s",
+		queries,
+		after.MaxOpenConnections,
+		after.InUse,
+		after.WaitCount-before.WaitCount,
+		after.WaitDuration-before.WaitDuration,
+	)
 	if queries < 1 || queries > 6 {
 		t.Fatalf("product request exceeded query budget: %d", queries)
 	}
@@ -71,7 +78,10 @@ func TestIdentityRequestQueryBudgets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := setup.Exec("INSERT INTO users(full_name,email,password_hash,role) VALUES('Budget Admin','budget-admin@example.test',$1,'admin')", hash); err != nil {
+	if _, err := setup.Exec(
+		"INSERT INTO users(full_name,email,password_hash,role) VALUES('Budget Admin','budget-admin@example.test',$1,'admin')",
+		hash,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,10 +103,12 @@ func TestIdentityRequestQueryBudgets(t *testing.T) {
 	b := &browser{t: t, h: newHandler(traced)}
 	b.request("GET", "/login", nil, 200)
 	counter.count.Store(0)
-	b.request("POST", "/login", url.Values{
-		"email":    {"budget-admin@example.test"},
-		"password": {"Query-budget-identity-password"},
-	}, 303)
+	b.request(
+		"POST", "/login", url.Values{
+			"email":    {"budget-admin@example.test"},
+			"password": {"Query-budget-identity-password"},
+		}, 303,
+	)
 	if got := counter.count.Load(); got != 10 {
 		t.Fatalf("login queries=%d, want 10", got)
 	}
@@ -132,12 +144,23 @@ func TestMultiRoleRequestDoesNotAddQueriesPerRole(t *testing.T) {
 	counter := &queryCounter{}
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
-	defer traced.Close()
+	defer func(traced *sql.DB) {
+		err := traced.Close()
+		if err != nil {
+		}
+	}(traced)
 	browser := authenticatedBrowser(t, traced, "manager")
 	for _, statement := range []string{
 		"INSERT INTO roles(code,name) SELECT 'budget_role_'||n,'Budget role '||n FROM generate_series(1,16) n",
-		"INSERT INTO role_permissions(role_code,permission_code) SELECT code,'catalog.products:read' FROM roles WHERE code LIKE 'budget_role_%'",
-		"INSERT INTO user_roles(user_id,role_code) SELECT u.id,r.code FROM users u CROSS JOIN roles r WHERE u.email='manager@example.test' AND r.code LIKE 'budget_role_%'",
+		`INSERT INTO role_permissions(role_code,permission_code) 
+			SELECT code,'catalog.products:read' 
+			FROM roles 
+			WHERE code LIKE 'budget_role_%'`,
+		`INSERT INTO user_roles(user_id,role_code) 
+			SELECT u.id,r.code 
+			FROM users u 
+			    CROSS JOIN roles r 
+			WHERE u.email='manager@example.test' AND r.code LIKE 'budget_role_%'`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -166,9 +189,18 @@ func TestPermissionButtonsHaveConstantQueryBudget(t *testing.T) {
 	counter := &queryCounter{}
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
-	defer traced.Close()
+	defer func(traced *sql.DB) {
+		err := traced.Close()
+		if err != nil {
+		}
+	}(traced)
 	browser := authenticatedBrowser(t, traced, "manager")
-	if _, err := db.Exec("INSERT INTO products(category_id,sku,name,price_vnd,status) SELECT $1,'BUDGET-'||n,'Budget product '||n,100,'active' FROM generate_series(1,110) n", f.Category); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO products(category_id,sku,name,price_vnd,status) 
+				SELECT $1,'BUDGET-'||n,'Budget product '||n,100,'active' 
+				FROM generate_series(1,110) n`,
+		f.Category,
+	); err != nil {
 		t.Fatal(err)
 	}
 	var previous int64

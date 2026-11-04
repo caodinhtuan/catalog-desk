@@ -14,6 +14,16 @@ import (
 // Observe owns recovery and status logging outside security/session middleware.
 // It never records request bodies, query strings, cookies, or panic payloads.
 func Observe(log *slog.Logger, next http.Handler) http.Handler {
+	return ObserveWithErrorLogger(log, log, next)
+}
+
+func ObserveWithErrorLogger(accessLog, errorLog *slog.Logger, next http.Handler) http.Handler {
+	if accessLog == nil {
+		accessLog = slog.Default()
+	}
+	if errorLog == nil {
+		errorLog = accessLog
+	}
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			id := shared.Token()
@@ -28,7 +38,7 @@ func Observe(log *slog.Logger, next http.Handler) http.Handler {
 					if recovered == http.ErrAbortHandler {
 						abort = true
 					} else {
-						log.Error("request panicked", "request_id", id)
+						errorLog.Error("request panicked", "request_id", id)
 						if recorder.status == 0 {
 							shared.RenderError(recorder, r, http.StatusInternalServerError)
 						} else {
@@ -40,7 +50,7 @@ func Observe(log *slog.Logger, next http.Handler) http.Handler {
 				if status == 0 {
 					status = http.StatusOK
 				}
-				log.Info(
+				accessLog.Info(
 					"HTTP request",
 					"request_id",
 					id,

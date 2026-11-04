@@ -18,7 +18,16 @@ func TestPageSizeOptionsAndSearchLinks(t *testing.T) {
 	for _, test := range []struct {
 		size string
 		want int
-	}{{"", 10}, {"10", 10}, {"20", 20}, {"50", 50}, {"100", 100}, {"10000", 10}, {"-1", 10}, {"oops", 10}} {
+	}{
+		{"", 10},
+		{"10", 10},
+		{"20", 20},
+		{"50", 50},
+		{"100", 100},
+		{"10000", 10},
+		{"-1", 10},
+		{"oops", 10},
+	} {
 		path := "/categories?q=Coffee&page_size=" + url.QueryEscape(test.size)
 		w := b.request("GET", path, nil, 200)
 		body := w.Body.String()
@@ -30,7 +39,10 @@ func TestPageSizeOptionsAndSearchLinks(t *testing.T) {
 		}
 	}
 	w := b.request("GET", "/categories?q=Coffee&page=2&page_size=20", nil, 200)
-	if !strings.Contains(w.Body.String(), ">#105</td>") || !strings.Contains(w.Body.String(), "page=1&amp;page_size=20&amp;q=Coffee") {
+	if !strings.Contains(w.Body.String(), ">#105</td>") || !strings.Contains(
+		w.Body.String(),
+		"page=1&amp;page_size=20&amp;q=Coffee",
+	) {
 		t.Fatal("offset or previous/search link incorrect")
 	}
 	w = b.request("GET", "/orders?page_size=50", nil, 200)

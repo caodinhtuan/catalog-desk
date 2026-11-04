@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"testing"
@@ -35,7 +36,11 @@ func TestPostgresConfiguredPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func(db *sql.DB) {
+		err := db.Close()
+		if err != nil {
+		}
+	}(db)
 	if db.Stats().MaxOpenConnections != 3 {
 		t.Fatal("pool config not applied")
 	}

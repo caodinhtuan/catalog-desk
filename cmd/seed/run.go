@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	"os"
+	"errors"
+	"fmt"
 	"time"
 
 	"catalog-desk/internal/config"
@@ -16,10 +17,15 @@ func run(ctx context.Context, reset bool) (result error) {
 	if err != nil {
 		return err
 	}
-	log, err := logger.New(cfg.Logging, os.Stderr)
+	log, err := logger.New(cfg.Logging)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if err := log.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close log files: %w", err))
+		}
+	}()
 	startup, cancel := context.WithTimeout(ctx, cfg.HTTP.StartupTimeout)
 	db, err := database.NewPostgres(startup, cfg.Database)
 	cancel()
@@ -28,7 +34,7 @@ func run(ctx context.Context, reset bool) (result error) {
 	}
 	defer func() {
 		if err := db.Close(); err != nil {
-			log.Error("database close failed")
+			log.Error.Error("database close failed")
 			if result == nil {
 				result = err
 			}
@@ -40,12 +46,12 @@ func run(ctx context.Context, reset bool) (result error) {
 		if err := seed.ResetAndRun(seedCtx, db); err != nil {
 			return err
 		}
-		log.Info("Application tables reset, migrations applied and demo data recreated.")
+		log.App.Info("Application tables reset, migrations applied and demo data recreated.")
 	} else {
 		if err := seed.Run(seedCtx, db); err != nil {
 			return err
 		}
-		log.Info("Demo data ready: 72 categories, 32 brands, 36 tags, 180 products, 84 customers, 168 addresses, 24 warehouses and 84 orders. Existing demo records preserved.")
+		log.App.Info("Demo data ready: 72 categories, 32 brands, 36 tags, 180 products, 84 customers, 168 addresses, 24 warehouses and 84 orders. Existing demo records preserved.")
 	}
 	return nil
 }

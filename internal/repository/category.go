@@ -38,7 +38,7 @@ func (r CategoryRepository) List(ctx context.Context, q string, page, size int) 
 		r.DB,
 		`SELECT id,name,description,created_at,updated_at 
 				FROM categories 
-                WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND`+
+                WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND `+
 			ResourcePredicate(
 				ctx,
 				"catalog.categories",

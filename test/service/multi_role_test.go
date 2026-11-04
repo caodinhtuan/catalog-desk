@@ -16,15 +16,23 @@ func TestSessionUsesAllAssignedRolesAndKeepsGrantProvenance(t *testing.T) {
 	db := testutil.Database(t)
 	ctx := testutil.SystemContext()
 	for _, statement := range []string{
-		"INSERT INTO roles(code,name) VALUES('product_reader','Product reader'),('product_editor','Product editor')",
-		"INSERT INTO role_permissions(role_code,permission_code) VALUES('product_reader','catalog.products:read'),('product_reader','profile'),('product_editor','catalog.products:update'),('product_editor','profile')",
+		`INSERT INTO roles(code,name) VALUES('product_reader','Product reader'),('product_editor','Product editor')`,
+		`INSERT INTO role_permissions(role_code,permission_code) 
+			VALUES('product_reader','catalog.products:read'),
+			      ('product_reader','profile'),
+			      ('product_editor','catalog.products:update'),
+			      ('product_editor','profile')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var id int64
-	if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Multi user','multi@example.test','unused','product_reader') RETURNING id").Scan(&id); err != nil {
+	if err := db.QueryRow(
+		`INSERT INTO users(full_name,email,password_hash,role) 
+				VALUES('Multi user','multi@example.test','unused','product_reader') 
+				RETURNING id`,
+	).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'product_editor')", id); err != nil {
@@ -39,7 +47,8 @@ func TestSessionUsesAllAssignedRolesAndKeepsGrantProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !u.Can("catalog.products:read") || !u.Can("catalog.products:update") || !u.Can("profile") || len(u.Permissions) != 3 || len(u.Roles) != 2 {
+	if !u.Can("catalog.products:read") || !u.Can("catalog.products:update") ||
+		!u.Can("profile") || len(u.Permissions) != 3 || len(u.Roles) != 2 {
 		t.Fatalf("unexpected effective snapshot: %+v", u)
 	}
 	if !slices.Equal(u.RoleCodes, []string{"product_editor", "product_reader"}) {
@@ -82,27 +91,47 @@ func TestSecondaryAdminGrantGuardsRoleMutationsAndLastAdmin(t *testing.T) {
 		}
 	}
 	var actor int64
-	if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Access operator','access@example.test','unused','viewer') RETURNING id").Scan(&actor); err != nil {
+	if err := db.QueryRow(
+		`INSERT INTO users(full_name,email,password_hash,role) 
+				VALUES('Access operator','access@example.test','unused','viewer') 
+				RETURNING id`,
+	).
+		Scan(&actor); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'access_operator')", actor); err != nil {
 		t.Fatal(err)
 	}
 	rbac := identity.RBAC{DB: db}
-	if err := rbac.SaveRole(ctx, actor, model.Role{Code: "new_role", Name: "New role", Permissions: []string{"profile"}}, true); err != nil {
+	if err := rbac.SaveRole(
+		ctx,
+		actor,
+		model.Role{Code: "new_role", Name: "New role", Permissions: []string{"profile"}},
+		true,
+	); err != nil {
 		t.Fatalf("secondary admin grant rejected by transaction guard: %v", err)
 	}
 	if err := rbac.DeleteRole(ctx, actor, "access_operator"); !errors.Is(err, identity.ErrRoleInUse) {
 		t.Fatalf("secondary role considered unused: %v", err)
 	}
-	if err := rbac.SaveRole(ctx, actor, model.Role{Code: "access_operator", Name: "Demoted", Permissions: []string{"profile"}}, false); !errors.Is(err, identity.ErrRoleProtected) {
+	if err := rbac.SaveRole(
+		ctx,
+		actor,
+		model.Role{Code: "access_operator", Name: "Demoted", Permissions: []string{"profile"}},
+		false,
+	); !errors.Is(err, identity.ErrRoleProtected) {
 		t.Fatalf("last effective admin grant removed: %v", err)
 	}
 	role, err := (repository.RoleRepository{DB: db}).Get(ctx, "access_operator")
 	if err != nil || !role.Can("admin") || role.Name != "Access operator" {
 		t.Fatal("failed role change did not roll back")
 	}
-	if err := (identity.Accounts{DB: db}).SaveUser(ctx, actor, actor, model.UserInput{Name: "Access operator", Email: "access@example.test", Roles: []string{"viewer"}, Active: true}); !errors.Is(err, identity.ErrLastAdmin) {
+	if err := (identity.Accounts{DB: db}).SaveUser(
+		ctx,
+		actor,
+		actor,
+		model.UserInput{Name: "Access operator", Email: "access@example.test", Roles: []string{"viewer"}, Active: true},
+	); !errors.Is(err, identity.ErrLastAdmin) {
 		t.Fatalf("self demotion allowed: %v", err)
 	}
 }
@@ -119,10 +148,16 @@ func TestConcurrentSecondaryAdminChangesKeepEffectiveAdmin(t *testing.T) {
 	emails := []string{"secondary-a@example.test", "secondary-b@example.test"}
 	ids := make([]int64, 2)
 	for i, email := range emails {
-		if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Operator',$1,'unused','viewer') RETURNING id", email).Scan(&ids[i]); err != nil {
+		if err := db.QueryRow(
+			"INSERT INTO users(full_name,email,password_hash,role) VALUES('Operator',$1,'unused','viewer') RETURNING id",
+			email,
+		).Scan(&ids[i]); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'access_operator')", ids[i]); err != nil {
+		if _, err := db.Exec(
+			"INSERT INTO user_roles(user_id,role_code) VALUES($1,'access_operator')",
+			ids[i],
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -135,7 +170,12 @@ func TestConcurrentSecondaryAdminChangesKeepEffectiveAdmin(t *testing.T) {
 			defer wg.Done()
 			<-start
 			other := 1 - i
-			results <- (identity.Accounts{DB: db}).SaveUser(ctx, ids[i], ids[other], model.UserInput{Name: "Operator", Email: emails[other], Roles: []string{"viewer"}, Active: true})
+			results <- (identity.Accounts{DB: db}).SaveUser(
+				ctx,
+				ids[i],
+				ids[other],
+				model.UserInput{Name: "Operator", Email: emails[other], Roles: []string{"viewer"}, Active: true},
+			)
 		}(i)
 	}
 	close(start)

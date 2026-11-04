@@ -15,7 +15,12 @@ func TestConcurrentAdminChangesKeepAnActiveAdministrator(t *testing.T) {
 	ctx := testutil.SystemContext()
 	ids := make([]int64, 2)
 	for i, email := range []string{"admin-a@example.test", "admin-b@example.test"} {
-		if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Admin',$1,'unused','admin') RETURNING id", email).Scan(&ids[i]); err != nil {
+		if err := db.QueryRow(
+			`INSERT INTO users(full_name,email,password_hash,role) 
+					VALUES('Admin',$1,'unused','admin') 
+					RETURNING id`,
+			email,
+		).Scan(&ids[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,7 +42,17 @@ func TestConcurrentAdminChangesKeepAnActiveAdministrator(t *testing.T) {
 			defer wg.Done()
 			<-start
 			other := 1 - i
-			results <- (identity.Accounts{DB: db}).SaveUser(ctx, ids[i], ids[other], model.UserInput{Name: "Admin", Email: []string{"admin-a@example.test", "admin-b@example.test"}[other], Role: "viewer", Active: true})
+			results <- (identity.Accounts{DB: db}).SaveUser(
+				ctx,
+				ids[i],
+				ids[other],
+				model.UserInput{
+					Name:   "Admin",
+					Email:  []string{"admin-a@example.test", "admin-b@example.test"}[other],
+					Role:   "viewer",
+					Active: true,
+				},
+			)
 		}(i)
 	}
 	close(start)

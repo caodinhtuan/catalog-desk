@@ -45,11 +45,8 @@ func TestMissingPrincipalDeniesAndPermissionPredicate(t *testing.T) {
 	}
 	u := permissionWriter(t, db)
 	ctx := model.WithAuthorization(context.Background(), u, "catalog.products:update")
-	if repository.ResourcePredicate(ctx, "catalog.products", false) != "TRUE" || repository.ResourcePredicate(
-		ctx,
-		"catalog.unknown",
-		false,
-	) != "FALSE" {
+	if repository.ResourcePredicate(ctx, "catalog.products", false) != "TRUE" ||
+		repository.ResourcePredicate(ctx, "catalog.unknown", false) != "FALSE" {
 		t.Fatal("permission predicate incorrect")
 	}
 	if _, _, system := model.Authorization(
@@ -96,7 +93,11 @@ func TestGranularMutationRechecksCurrentBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec("UPDATE resource_permissions SET permission_code='identity.rbac:manage' WHERE resource_key='catalog.products' AND action_key='update'"); err != nil {
+	if _, err = db.Exec(
+		`UPDATE resource_permissions 
+				SET permission_code='identity.rbac:manage' 
+				WHERE resource_key='catalog.products' AND action_key='update'`,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = (repository.ProductRepository{DB: db}).Save(

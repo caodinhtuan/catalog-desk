@@ -20,12 +20,22 @@ func must(t *testing.T, err error) {
 func balance(t *testing.T, db *sql.DB, f testutil.Fixture) int64 {
 	t.Helper()
 	var n int64
-	must(t, db.QueryRow("SELECT quantity FROM inventory_balances WHERE warehouse_id=$1 AND product_id=$2", f.Warehouse, f.Product).Scan(&n))
+	must(
+		t,
+		db.QueryRow(
+			"SELECT quantity FROM inventory_balances WHERE warehouse_id=$1 AND product_id=$2",
+			f.Warehouse,
+			f.Product,
+		).Scan(&n),
+	)
 	return n
 }
 func draft(t *testing.T, s orders.Service, f testutil.Fixture) int64 {
 	t.Helper()
-	id, err := s.CreateDraft(testutil.SystemContext(), model.Draft{CustomerID: f.Customer, WarehouseID: f.Warehouse, AddressID: f.Address})
+	id, err := s.CreateDraft(
+		testutil.SystemContext(),
+		model.Draft{CustomerID: f.Customer, WarehouseID: f.Warehouse, AddressID: f.Address},
+	)
 	must(t, err)
 	return id
 }
@@ -56,7 +66,10 @@ func TestOrderLifecycle(t *testing.T) {
 	var total, price int64
 	var name string
 	must(t, db.QueryRow("SELECT total_vnd FROM orders WHERE id=$1", id).Scan(&total))
-	must(t, db.QueryRow("SELECT unit_price_vnd,name_snapshot FROM order_items WHERE order_id=$1", id).Scan(&price, &name))
+	must(
+		t,
+		db.QueryRow("SELECT unit_price_vnd,name_snapshot FROM order_items WHERE order_id=$1", id).Scan(&price, &name),
+	)
 	if total != 360000 || price != 120000 || name != "Coffee beans" {
 		t.Fatalf("snapshot changed: %d %d %s", total, price, name)
 	}
@@ -159,8 +172,19 @@ func TestAddressOwnershipAndDraftCancellation(t *testing.T) {
 	s := orders.Service{DB: db}
 	ctx := testutil.SystemContext()
 	var other int64
-	must(t, db.QueryRow("INSERT INTO customers(email,full_name,status) VALUES('other@example.com','Other','active') RETURNING id").Scan(&other))
-	if _, err := s.CreateDraft(ctx, model.Draft{CustomerID: other, WarehouseID: f.Warehouse, AddressID: f.Address}); err == nil {
+	must(
+		t,
+		db.QueryRow(
+			`INSERT INTO customers(email,full_name,status) 
+					VALUES('other@example.com','Other','active') 
+					RETURNING id`,
+		).
+			Scan(&other),
+	)
+	if _, err := s.CreateDraft(
+		ctx,
+		model.Draft{CustomerID: other, WarehouseID: f.Warehouse, AddressID: f.Address},
+	); err == nil {
 		t.Fatal("foreign address accepted")
 	}
 	id := draft(t, s, f)
@@ -178,9 +202,17 @@ func TestConcurrentAdjustmentRetry(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
 	for range 8 {
-		wg.Go(func() {
-			errs <- (inventory.Service{DB: db}).Adjust(testutil.SystemContext(), f.Warehouse, f.Product, 10, "concurrent-retry-key")
-		})
+		wg.Go(
+			func() {
+				errs <- (inventory.Service{DB: db}).Adjust(
+					testutil.SystemContext(),
+					f.Warehouse,
+					f.Product,
+					10,
+					"concurrent-retry-key",
+				)
+			},
+		)
 	}
 	wg.Wait()
 	close(errs)

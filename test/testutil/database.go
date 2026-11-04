@@ -40,19 +40,21 @@ func Database(t *testing.T) *sql.DB {
 	cfg.RuntimeParams["search_path"] = schema
 	db := stdlib.OpenDB(*cfg)
 	db.SetMaxOpenConns(10)
-	t.Cleanup(func() {
-		err := db.Close()
-		if err != nil {
-			return
-		}
-		if _, err := admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
-			t.Error(err)
-		}
-		err = admin.Close()
-		if err != nil {
-			return
-		}
-	})
+	t.Cleanup(
+		func() {
+			err := db.Close()
+			if err != nil {
+				return
+			}
+			if _, err := admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+				t.Error(err)
+			}
+			err = admin.Close()
+			if err != nil {
+				return
+			}
+		},
+	)
 	if err = migrations.Apply(ctx, db); err != nil {
 		t.Fatal(err)
 	}
@@ -74,11 +76,35 @@ func Seed(t *testing.T, db *sql.DB) Fixture {
 		}
 	}
 	insert(&f.Category, "INSERT INTO categories(name) VALUES('Coffee') RETURNING id")
-	insert(&f.Product, "INSERT INTO products(category_id,sku,name,price_vnd,status) VALUES($1,'COF-001','Coffee beans',120000,'active') RETURNING id", f.Category)
-	insert(&f.Product2, "INSERT INTO products(category_id,sku,name,price_vnd,status) VALUES($1,'COF-002','Ground coffee',80000,'active') RETURNING id", f.Category)
-	insert(&f.Customer, "INSERT INTO customers(email,full_name,status) VALUES('tuan@example.com','Tuan','active') RETURNING id")
-	insert(&f.Address, "INSERT INTO customer_addresses(customer_id,recipient_name,phone,address_line,city) VALUES($1,'Tuan','0901234567','12 Nguyen Hue','Ho Chi Minh City') RETURNING id", f.Customer)
-	insert(&f.Warehouse, "INSERT INTO warehouses(code,name,status) VALUES('HCM','Main warehouse','active') RETURNING id")
+	insert(
+		&f.Product,
+		`INSERT INTO products(category_id,sku,name,price_vnd,status) 
+				VALUES($1,'COF-001','Coffee beans',120000,'active') 
+				RETURNING id`,
+		f.Category,
+	)
+	insert(
+		&f.Product2,
+		`INSERT INTO products(category_id,sku,name,price_vnd,status) 
+				VALUES($1,'COF-002','Ground coffee',80000,'active') 
+				RETURNING id`,
+		f.Category,
+	)
+	insert(
+		&f.Customer,
+		"INSERT INTO customers(email,full_name,status) VALUES('tuan@example.com','Tuan','active') RETURNING id",
+	)
+	insert(
+		&f.Address,
+		`INSERT INTO customer_addresses(customer_id,recipient_name,phone,address_line,city)
+				VALUES($1,'Tuan','0901234567','12 Nguyen Hue','Ho Chi Minh City')
+			 	RETURNING id`,
+		f.Customer,
+	)
+	insert(
+		&f.Warehouse,
+		"INSERT INTO warehouses(code,name,status) VALUES('HCM','Main warehouse','active') RETURNING id",
+	)
 	return f
 }
 

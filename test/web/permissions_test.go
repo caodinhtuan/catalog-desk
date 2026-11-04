@@ -24,8 +24,18 @@ func TestPermissionCRUDAndRBACAssignments(t *testing.T) {
 	}
 	admin.request("GET", "/permissions", nil, 200)
 	admin.request("GET", "/permissions/new", nil, 200)
-	admin.request("POST", "/permissions", url.Values{"slug": {"bad code"}, "name": {"Bad"}, "group_name": {"Reports"}}, 422)
-	values := url.Values{"slug": {"reports:export"}, "name": {"Export reports"}, "group_name": {"Reports"}, "description": {"Export workspace reports"}}
+	admin.request(
+		"POST",
+		"/permissions",
+		url.Values{"slug": {"bad code"}, "name": {"Bad"}, "group_name": {"Reports"}},
+		422,
+	)
+	values := url.Values{
+		"slug":        {"reports:export"},
+		"name":        {"Export reports"},
+		"group_name":  {"Reports"},
+		"description": {"Export workspace reports"},
+	}
 	admin.request("POST", "/permissions", values, 303)
 	admin.request("POST", "/permissions", values, 422)
 	admin.request("GET", "/permissions/reports:export/edit", nil, 200)
@@ -39,10 +49,19 @@ func TestPermissionCRUDAndRBACAssignments(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `value="reports:export"`) {
 		t.Fatal("custom permission missing from role form")
 	}
-	roleValues := url.Values{"slug": {"reporter"}, "name": {"Reporter"}, "permissions": {"read", "profile", "reports:export"}}
+	roleValues := url.Values{
+		"slug":        {"reporter"},
+		"name":        {"Reporter"},
+		"permissions": {"read", "profile", "reports:export"},
+	}
 	admin.request("POST", "/roles", roleValues, 303)
 	var id int64
-	if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Reporter','reporter@example.test','unused','reporter') RETURNING id").Scan(&id); err != nil {
+	if err := db.QueryRow(
+		`INSERT INTO users(full_name,email,password_hash,role) 
+				VALUES('Reporter','reporter@example.test','unused','reporter')
+				RETURNING id`,
+	).
+		Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	store := identity.Identity{DB: db}
@@ -57,7 +76,12 @@ func TestPermissionCRUDAndRBACAssignments(t *testing.T) {
 	if !u.Can("reports:export") || u.Can("admin") || u.Can("unregistered") {
 		t.Fatal("RBAC grants did not match role assignments")
 	}
-	if err = (identity.RBAC{DB: db}).SavePermission(testutil.SystemContext(), id, model.Permission{Code: "tests:forbidden", Name: "Forbidden", Group: "Tests"}, true); !errors.Is(err, identity.ErrForbidden) {
+	if err = (identity.RBAC{DB: db}).SavePermission(
+		testutil.SystemContext(),
+		id,
+		model.Permission{Code: "tests:forbidden", Name: "Forbidden", Group: "Tests"},
+		true,
+	); !errors.Is(err, identity.ErrForbidden) {
 		t.Fatalf("non-admin permission mutation allowed: %v", err)
 	}
 	admin.request("POST", "/permissions/reports:export/delete", nil, 409)
@@ -109,7 +133,12 @@ func TestNamespacedPoliciesAndDisplayNames(t *testing.T) {
 		t.Fatal("migration escalated viewer's permissions")
 	}
 	// Rename a display label without changing the code used for grants and checks.
-	b.request("POST", "/permissions/tasks:create", url.Values{"name": {"Create a work item"}, "group_name": {"Tasks"}}, 303)
+	b.request(
+		"POST",
+		"/permissions/tasks:create",
+		url.Values{"name": {"Create a work item"}, "group_name": {"Tasks"}},
+		303,
+	)
 	w = b.request("GET", "/users", nil, 200)
 	if !regexp.MustCompile(`title="tasks:create">\s*Create a work item\s*</span>`).MatchString(w.Body.String()) {
 		t.Fatal("role badges did not map code to catalog name")
@@ -120,5 +149,10 @@ func TestNamespacedPoliciesAndDisplayNames(t *testing.T) {
 	}
 	// Preserve editing of the four legacy permissions while new codes use resource:action.
 	b.request("POST", "/permissions/read", url.Values{"name": {"Read catalog"}, "group_name": {"Operations"}}, 303)
-	b.request("POST", "/permissions", url.Values{"slug": {"missing_namespace"}, "name": {"Invalid"}, "group_name": {"Tests"}}, 422)
+	b.request(
+		"POST",
+		"/permissions",
+		url.Values{"slug": {"missing_namespace"}, "name": {"Invalid"}, "group_name": {"Tests"}},
+		422,
+	)
 }

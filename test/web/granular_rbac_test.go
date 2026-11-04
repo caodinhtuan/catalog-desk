@@ -1,7 +1,6 @@
 package web_test
 
 import (
-	"catalog-desk/internal/modules/identity"
 	"context"
 	"database/sql"
 	"net/url"
@@ -9,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"catalog-desk/internal/modules/identity"
 
 	"catalog-desk/internal/model"
 
@@ -33,36 +34,105 @@ func TestGranularCutoverRevocationAndBindings(t *testing.T) {
 	}
 	manager := authenticatedBrowser(t, db, "manager")
 	f := testutil.Seed(t, db)
-	if _, err := db.Exec("DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='catalog.products:delete'"); err != nil {
+	if _, err := db.Exec(
+		"DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='catalog.products:delete'",
+	); err != nil {
 		t.Fatal(err)
 	}
 	manager.request("GET", "/products", nil, 200)
-	manager.request("POST", "/products/"+strconv.FormatInt(f.Product, 10)+"/delete?authorization_mode=compatibility", url.Values{}, 403)
+	manager.request(
+		"POST",
+		"/products/"+strconv.FormatInt(f.Product, 10)+"/delete?authorization_mode=compatibility",
+		url.Values{},
+		403,
+	)
 	// A custom permission is effective only through its registered action binding.
-	admin.request("POST", "/permissions", url.Values{"slug": {"business.stock:edit_product"}, "name": {"Edit stock product"}, "group_name": {"Stock"}}, 303)
-	admin.request("POST", "/authorization/bindings", url.Values{"confirm_binding": {"true"}, "resource": {"catalog.products"}, "action": {"update"}, "permission": {"business.stock:edit_product"}}, 303)
-	if _, err := db.Exec("INSERT INTO role_permissions(role_code,permission_code) VALUES('manager','business.stock:edit_product')"); err != nil {
+	admin.request(
+		"POST",
+		"/permissions",
+		url.Values{"slug": {"business.stock:edit_product"}, "name": {"Edit stock product"}, "group_name": {"Stock"}},
+		303,
+	)
+	admin.request(
+		"POST",
+		"/authorization/bindings",
+		url.Values{
+			"confirm_binding": {"true"},
+			"resource":        {"catalog.products"},
+			"action":          {"update"},
+			"permission":      {"business.stock:edit_product"},
+		},
+		303,
+	)
+	if _, err := db.Exec(
+		"INSERT INTO role_permissions(role_code,permission_code) VALUES('manager','business.stock:edit_product')",
+	); err != nil {
 		t.Fatal(err)
 	}
-	u, err := (repository.SessionRepository{DB: db}).Authorization(context.Background(), browserUserID(t, db, "manager"))
+	u, err := (repository.SessionRepository{DB: db}).Authorization(
+		context.Background(),
+		browserUserID(t, db, "manager"),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !u.Allows("catalog.products:update") || u.Allows("business.stock:edit_product") || u.Allows("catalog.products:invented") {
+	if !u.Allows("catalog.products:update") || u.Allows("business.stock:edit_product") ||
+		u.Allows("catalog.products:invented") {
 		t.Fatal("binding did not constrain registered actions")
 	}
-	admin.request("POST", "/permissions", url.Values{"slug": {"governance.custom:manage"}, "name": {"Unassigned governance"}, "group_name": {"Governance"}}, 303)
+	admin.request(
+		"POST",
+		"/permissions",
+		url.Values{
+			"slug":       {"governance.custom:manage"},
+			"name":       {"Unassigned governance"},
+			"group_name": {"Governance"},
+		},
+		303,
+	)
 	// Last effective governance administrator must survive a rebind.
-	admin.request("POST", "/authorization/bindings", url.Values{"confirm_binding": {"true"}, "resource": {"identity.rbac"}, "action": {"manage"}, "permission": {"governance.custom:manage"}}, 422)
+	admin.request(
+		"POST",
+		"/authorization/bindings",
+		url.Values{
+			"confirm_binding": {"true"},
+			"resource":        {"identity.rbac"},
+			"action":          {"manage"},
+			"permission":      {"governance.custom:manage"},
+		},
+		422,
+	)
 	// Wildcards cannot be targets or cross resource boundaries.
-	admin.request("POST", "/permissions", url.Values{"slug": {"catalog.products:*"}, "name": {"All product actions"}, "group_name": {"Products"}}, 303)
-	admin.request("POST", "/permissions", url.Values{"slug": {"catalog.products_archive:*"}, "name": {"Unknown wildcard"}, "group_name": {"Products"}}, 422)
-	admin.request("POST", "/authorization/bindings", url.Values{"confirm_binding": {"true"}, "resource": {"catalog.products"}, "action": {"read"}, "permission": {"catalog.products:*"}}, 422)
+	admin.request(
+		"POST",
+		"/permissions",
+		url.Values{"slug": {"catalog.products:*"}, "name": {"All product actions"}, "group_name": {"Products"}},
+		303,
+	)
+	admin.request(
+		"POST",
+		"/permissions",
+		url.Values{"slug": {"catalog.products_archive:*"}, "name": {"Unknown wildcard"}, "group_name": {"Products"}},
+		422,
+	)
+	admin.request(
+		"POST",
+		"/authorization/bindings",
+		url.Values{
+			"confirm_binding": {"true"},
+			"resource":        {"catalog.products"},
+			"action":          {"read"},
+			"permission":      {"catalog.products:*"},
+		},
+		422,
+	)
 	viewer := authenticatedBrowser(t, db, "viewer")
 	viewer.request("GET", "/authorization", nil, 403)
 	viewer.request("POST", "/authorization/cutover", url.Values{"confirmation": {"CUTOVER"}}, 403)
 	var audits int
-	if err := db.QueryRow("SELECT count(*) FROM authorization_audit WHERE action IN ('policy.cutover','policy.binding.update')").Scan(&audits); err != nil || audits != 2 {
+	if err := db.QueryRow(
+		"SELECT count(*) FROM authorization_audit WHERE action IN ('policy.cutover','policy.binding.update')",
+	).Scan(&audits); err != nil || audits != 2 {
 		t.Fatalf("audit=%d err=%v", audits, err)
 	}
 }
@@ -71,7 +141,11 @@ func TestWildcardAndMissingBindingFailClosed(t *testing.T) {
 	db := testutil.Database(t)
 	admin := authenticatedBrowser(t, db, "admin")
 	admin.request("POST", "/authorization/cutover", url.Values{"confirmation": {"CUTOVER"}}, 303)
-	for _, stmt := range []string{"INSERT INTO permissions(code,name,group_name) VALUES('catalog.products:*','Full products','Products')", "INSERT INTO roles(code,name) VALUES('product_wild','Product wildcard')", "INSERT INTO role_permissions(role_code,permission_code) VALUES('product_wild','catalog.products:*')"} {
+	for _, stmt := range []string{
+		"INSERT INTO permissions(code,name,group_name) VALUES('catalog.products:*','Full products','Products')",
+		"INSERT INTO roles(code,name) VALUES('product_wild','Product wildcard')",
+		"INSERT INTO role_permissions(role_code,permission_code) VALUES('product_wild','catalog.products:*')",
+	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +167,11 @@ func TestWildcardAndMissingBindingFailClosed(t *testing.T) {
 	}
 	a.request("GET", "/products", nil, 403)
 	// A stale request snapshot is rechecked before a write after binding revoke.
-	if _, err := db.Exec("UPDATE resource_permissions SET permission_code='identity.rbac:manage' WHERE resource_key='catalog.products' AND action_key='update'"); err != nil {
+	if _, err := db.Exec(
+		`UPDATE resource_permissions 
+				SET permission_code='identity.rbac:manage'
+				WHERE resource_key='catalog.products' AND action_key='update'`,
+	); err != nil {
 		t.Fatal(err)
 	}
 	// Wildcard remains valid for every product after an action rebind.
@@ -101,7 +179,13 @@ func TestWildcardAndMissingBindingFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = (repository.ProductRepository{DB: db}).Save(model.WithAuthorization(context.Background(), u, "catalog.products:update"), p, nil)
+	_, err = (repository.ProductRepository{DB: db}).Save(
+		model.WithAuthorization(
+			context.Background(),
+			u,
+			"catalog.products:update",
+		), p, nil,
+	)
 	if err != nil {
 		t.Fatal("wildcard permission unexpectedly denied record", err)
 	}
@@ -132,7 +216,11 @@ func TestConcurrentProfileWritesDoNotUpgradeSharedUserLocks(t *testing.T) {
 	for range 2 {
 		go func() {
 			<-start
-			_, err := (identity.Accounts{DB: db}).UpdateProfile(ctx, id, model.ProfileInput{Name: "Concurrent profile", Email: u.Email})
+			_, err := (identity.Accounts{DB: db}).UpdateProfile(
+				ctx,
+				id,
+				model.ProfileInput{Name: "Concurrent profile", Email: u.Email},
+			)
 			results <- err
 		}()
 	}
@@ -147,7 +235,9 @@ func TestConcurrentProfileWritesDoNotUpgradeSharedUserLocks(t *testing.T) {
 func TestCutoverPreflightReportsMissingBindingWithoutChangingGrants(t *testing.T) {
 	db := testutil.Database(t)
 	admin := authenticatedBrowser(t, db, "admin")
-	if _, err := db.Exec("DELETE FROM resource_permissions WHERE resource_key='catalog.products' AND action_key='update'"); err != nil {
+	if _, err := db.Exec(
+		"DELETE FROM resource_permissions WHERE resource_key='catalog.products' AND action_key='update'",
+	); err != nil {
 		t.Fatal(err)
 	}
 	var before int
@@ -155,13 +245,25 @@ func TestCutoverPreflightReportsMissingBindingWithoutChangingGrants(t *testing.T
 		t.Fatal(err)
 	}
 	w := admin.request("GET", "/authorization", nil, 200)
-	if !strings.Contains(w.Body.String(), "Missing action bindings") || !strings.Contains(w.Body.String(), "catalog.products:update") || !strings.Contains(w.Body.String(), `class="btn" disabled`) {
+	if !strings.Contains(w.Body.String(), "Missing action bindings") || !strings.Contains(
+		w.Body.String(),
+		"catalog.products:update",
+	) || !strings.Contains(w.Body.String(), `class="btn" disabled`) {
 		t.Fatal("missing binding not shown or cutover still enabled")
 	}
 	admin.request("POST", "/authorization/cutover", url.Values{"confirmation": {"CUTOVER"}}, 422)
 	var after, audits int
 	var mode string
-	if err := db.QueryRow("SELECT mode,(SELECT count(*) FROM role_permissions),(SELECT count(*) FROM authorization_audit WHERE action='policy.cutover') FROM authorization_policy").Scan(&mode, &after, &audits); err != nil {
+	if err := db.QueryRow(
+		`SELECT mode,
+					(SELECT count(*) FROM role_permissions),
+					(SELECT count(*) FROM authorization_audit WHERE action='policy.cutover') 
+				FROM authorization_policy`,
+	).Scan(
+		&mode,
+		&after,
+		&audits,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if mode != "compatibility" || before != after || audits != 0 {

@@ -16,8 +16,14 @@ func TestMultiRoleAccountFormPersistsAssignmentsAndRevokesSessions(t *testing.T)
 	db := testutil.Database(t)
 	admin := authenticatedBrowser(t, db, "admin")
 	for _, statement := range []string{
-		"INSERT INTO roles(code,name) VALUES('product_reader','Product reader'),('product_editor','Product editor')",
-		"INSERT INTO role_permissions(role_code,permission_code) VALUES('product_reader','catalog.products:read'),('product_reader','profile'),('product_editor','catalog.products:update'),('product_editor','profile')",
+		`INSERT INTO roles(code,name) 
+			VALUES('product_reader','Product reader'),
+			      ('product_editor','Product editor')`,
+		`INSERT INTO role_permissions(role_code,permission_code) 
+			VALUES('product_reader','catalog.products:read'),
+			      ('product_reader','profile'),
+			      ('product_editor','catalog.products:update'),
+			      ('product_editor','profile')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -27,7 +33,13 @@ func TestMultiRoleAccountFormPersistsAssignmentsAndRevokesSessions(t *testing.T)
 	if !strings.Contains(body, `name="roles"`) || strings.Contains(body, `<select id="role"`) {
 		t.Fatal("multi-role controls missing")
 	}
-	values := url.Values{"full_name": {"Multi user"}, "email": {"multi-ui@example.test"}, "roles": {"product_reader", "product_editor", "product_reader"}, "status": {"active"}, "password": {testPassword}}
+	values := url.Values{
+		"full_name": {"Multi user"},
+		"email":     {"multi-ui@example.test"},
+		"roles":     {"product_reader", "product_editor", "product_reader"},
+		"status":    {"active"},
+		"password":  {testPassword},
+	}
 	admin.request("POST", "/users", values, 303)
 	var id int64
 	if err := db.QueryRow("SELECT id FROM users WHERE email='multi-ui@example.test'").Scan(&id); err != nil {
@@ -83,7 +95,12 @@ func TestCustomRoleFormDoesNotInjectLegacyReadGrants(t *testing.T) {
 	if regexp.MustCompile(`type="hidden" name="permissions" value="(?:read|profile)"`).MatchString(body) {
 		t.Fatal("new role form silently grants global read/profile")
 	}
-	admin.request("POST", "/roles", url.Values{"slug": {"narrow_products"}, "name": {"Products only"}, "permissions": {"catalog.products:read"}}, 303)
+	admin.request(
+		"POST",
+		"/roles",
+		url.Values{"slug": {"narrow_products"}, "name": {"Products only"}, "permissions": {"catalog.products:read"}},
+		303,
+	)
 	role, err := (repository.RoleRepository{DB: db}).Get(testutil.SystemContext(), "narrow_products")
 	if err != nil || len(role.Permissions) != 1 || !role.Can("catalog.products:read") {
 		t.Fatalf("narrow role changed: %+v %v", role, err)

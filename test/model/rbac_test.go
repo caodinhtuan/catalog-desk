@@ -17,9 +17,9 @@ func TestPermissionIndexPreservesMutableProjectionSemantics(t *testing.T) {
 	if !role.Can("products:read") || role.Can("products:delete") {
 		t.Fatal("incorrect exact grant lookup")
 	}
-	copy := role
-	copy.SetPermissions([]string{"products:delete"})
-	if role.Can("products:delete") || !copy.Can("products:delete") {
+	_copy := role
+	_copy.SetPermissions([]string{"products:delete"})
+	if role.Can("products:delete") || !_copy.Can("products:delete") {
 		t.Fatal("value copy changed original index")
 	}
 	role.Permissions[1] = "products:delete"
@@ -37,12 +37,14 @@ func TestPermissionIndexPreservesMutableProjectionSemantics(t *testing.T) {
 }
 
 func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
-	u := model.User{ID: 1, Active: true, AuthorizationMode: "granular", Bindings: map[string]model.ResourcePermission{
-		"catalog.products:update": {Resource: "catalog.products", Action: "update", Permission: "custom:edit"},
-	}, Roles: []model.Role{
-		{Code: "editor", Name: "Editor", Permissions: []string{"custom:edit"}},
-		{Code: "reader", Name: "Reader", Permissions: []string{"catalog.products:*"}},
-	}}
+	u := model.User{
+		ID: 1, Active: true, AuthorizationMode: "granular", Bindings: map[string]model.ResourcePermission{
+			"catalog.products:update": {Resource: "catalog.products", Action: "update", Permission: "custom:edit"},
+		}, Roles: []model.Role{
+			{Code: "editor", Name: "Editor", Permissions: []string{"custom:edit"}},
+			{Code: "reader", Name: "Reader", Permissions: []string{"catalog.products:*"}},
+		},
+	}
 	for range 2 {
 		u.RebuildAuthorization()
 	}
@@ -66,13 +68,15 @@ func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
 	decoded.RebuildAuthorization()
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Go(func() {
-			for range 1000 {
-				if !decoded.Allows("catalog.products:update") {
-					t.Error("concurrent read denied")
+		wg.Go(
+			func() {
+				for range 1000 {
+					if !decoded.Allows("catalog.products:update") {
+						t.Error("concurrent read denied")
+					}
 				}
-			}
-		})
+			},
+		)
 	}
 	wg.Wait()
 	decoded.Active = false
@@ -99,21 +103,25 @@ func BenchmarkRolePermissionLookup(b *testing.B) {
 			}
 			for _, requested := range []string{codes[size-1], "missing:permission"} {
 				name := fmt.Sprintf("grants=%d/indexed=%t/hit=%t", size, indexed, requested != "missing:permission")
-				b.Run(name, func(b *testing.B) {
-					b.ReportAllocs()
-					for b.Loop() {
-						_ = role.Can(requested)
-					}
-				})
+				b.Run(
+					name, func(b *testing.B) {
+						b.ReportAllocs()
+						for b.Loop() {
+							_ = role.Can(requested)
+						}
+					},
+				)
 			}
 		}
 	}
 }
 
 func TestPublicPermissionGateResolvesBindingWildcardAndCustomCodes(t *testing.T) {
-	u := model.User{ID: 1, Active: true, AuthorizationMode: "granular", Bindings: map[string]model.ResourcePermission{
-		"catalog.products:delete": {Resource: "catalog.products", Action: "delete", Permission: "custom:remove"},
-	}, Roles: []model.Role{{Permissions: []string{"catalog.products:*", "custom:export"}}}}
+	u := model.User{
+		ID: 1, Active: true, AuthorizationMode: "granular", Bindings: map[string]model.ResourcePermission{
+			"catalog.products:delete": {Resource: "catalog.products", Action: "delete", Permission: "custom:remove"},
+		}, Roles: []model.Role{{Permissions: []string{"catalog.products:*", "custom:export"}}},
+	}
 	u.RebuildAuthorization()
 	if !u.HasPermission("catalog.products:delete") || !u.HasPermission("custom:export") || u.HasPermission("catalog.categories:delete") {
 		t.Fatal("public gate mismatch")

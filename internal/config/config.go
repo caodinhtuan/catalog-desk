@@ -30,7 +30,10 @@ func Load() (Config, error) {
 	c.Database.URL = os.Getenv("DATABASE_URL")
 	c.LocalesDir = os.Getenv("LOCALES_DIR")
 	c.Logging.Level = env("LOG_LEVEL", c.Logging.Level)
+	c.Logging.AccessLevel = os.Getenv("LOG_ACCESS_LEVEL")
 	c.Logging.Format = env("LOG_FORMAT", c.Logging.Format)
+	c.Logging.Path = env("LOG_PATH", c.Logging.Path)
+	c.Logging.Timezone = env("LOG_TIMEZONE", c.Logging.Timezone)
 	durations := []struct {
 		key   string
 		value *time.Duration
@@ -91,7 +94,12 @@ func Defaults() Config {
 		Redis:     DefaultRedis(),
 		HTTP:      DefaultHTTP(),
 		Database:  DefaultDatabase(),
-		Logging:   LogConfig{Level: "INFO", Format: "text"},
+		Logging: LogConfig{
+			Level:    "INFO",
+			Format:   "text",
+			Path:     "./logs",
+			Timezone: "Asia/Ho_Chi_Minh",
+		},
 	}
 }
 func (c Config) Validate() error {

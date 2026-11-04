@@ -33,10 +33,10 @@ func (a *Controller) Identify(next http.Handler) http.Handler {
 				} else if errors.Is(err, authorization.ErrBusy) {
 					shared.RenderError(w, r, http.StatusServiceUnavailable)
 					return
+				} else {
+					a.Fail(w, r, err)
+					return
 				}
-
-				a.Fail(w, r, err)
-				return
 			}
 			if shared.CurrentUser(r) != nil {
 				settings, err := (repository.WorkspaceRepository{DB: a.DB}).Get(r.Context())
