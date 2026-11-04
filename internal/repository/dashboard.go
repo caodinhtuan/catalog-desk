@@ -26,19 +26,15 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 		},
 		{
 			"SELECT COALESCE(sum(quantity),0) FROM inventory_balances WHERE " +
-				PermissionPredicate(
-					ctx,
-					"inventory.stock:read",
-				), &d.Units,
+				PermissionPredicate(ctx, "inventory.stock:read"),
+			&d.Units,
 		},
 		{
 			`SELECT count(*) 
 				FROM inventory_balances 
                 WHERE quantity<=(SELECT low_stock_threshold FROM workspace_settings WHERE id=1) AND ` +
-				PermissionPredicate(
-					ctx,
-					"inventory.stock:read",
-				), &d.Low,
+				PermissionPredicate(ctx, "inventory.stock:read"),
+			&d.Low,
 		},
 	} {
 		if err := RecordQueryRow(ctx, r.DB, q.sql).Scan(q.out); err != nil {
@@ -52,10 +48,8 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 				FROM orders o 
 					JOIN customers c ON c.id=o.customer_id
 				WHERE `+
-			PermissionPredicate(
-				ctx,
-				"sales.orders:read",
-			)+` ORDER BY o.id DESC LIMIT 6`,
+			PermissionPredicate(ctx, "sales.orders:read")+
+			` ORDER BY o.id DESC LIMIT 6`,
 	)
 	if err != nil {
 		return d, err
@@ -72,10 +66,8 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 					JOIN products p ON p.id=b.product_id 
 					JOIN warehouses w ON w.id=b.warehouse_id 
 				WHERE `+
-			PermissionPredicate(
-				ctx,
-				"inventory.stock:read",
-			)+` ORDER BY b.quantity,p.id LIMIT 5`,
+			PermissionPredicate(ctx, "inventory.stock:read")+
+			` ORDER BY b.quantity,p.id LIMIT 5`,
 	)
 	if err != nil {
 		return d, err

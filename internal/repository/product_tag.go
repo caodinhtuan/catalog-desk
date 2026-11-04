@@ -28,11 +28,10 @@ func (r ProductRepository) Tags(ctx context.Context, id int64) ([]Option, error)
 		ctx,
 		r.DB,
 		"SELECT t.id::text,t.name FROM tags t JOIN product_tags pt ON pt.tag_id=t.id WHERE pt.product_id=$1 AND "+
-			ResourcePredicate(
-				ctx,
-				"catalog.products",
-				false,
-			)+" AND "+ResourcePredicate(ctx, "catalog.tags", true)+" ORDER BY t.name",
+			ResourcePredicate(ctx, "catalog.products", false)+
+			" AND "+
+			ResourcePredicate(ctx, "catalog.tags", true)+
+			" ORDER BY t.name",
 		id,
 	)
 	if err != nil {

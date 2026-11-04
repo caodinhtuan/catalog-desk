@@ -21,11 +21,7 @@ func (r WarehouseRepository) Get(ctx context.Context, id int64) (model.Warehouse
 			ctx,
 			r.DB,
 			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.warehouses",
-					false,
-				),
+				ResourcePredicate(ctx, "catalog.warehouses", false),
 			id,
 		),
 	)
@@ -39,11 +35,8 @@ func (r WarehouseRepository) List(ctx context.Context, q string, page, size int)
 		`SELECT id,code,name,status,created_at,updated_at 
 				FROM warehouses 
 				WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.warehouses",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.warehouses", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -61,11 +54,7 @@ func (r WarehouseRepository) Count(ctx context.Context, q string) (int, error) {
 		`SELECT count(*) 
 		FROM warehouses 
 		WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.warehouses",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.warehouses", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -103,11 +92,9 @@ func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64
 		err = RecordQueryRow(
 			ctx,
 			tx,
-			"UPDATE warehouses SET code=$1,name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+ResourcePredicate(
-				ctx,
-				"catalog.warehouses",
-				false,
-			)+" RETURNING id",
+			"UPDATE warehouses SET code=$1,name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+
+				ResourcePredicate(ctx, "catalog.warehouses", false)+
+				" RETURNING id",
 			v.Code,
 			v.Name,
 			v.Status,
@@ -153,11 +140,8 @@ func (r Transaction) WarehouseForShare(ctx context.Context, id int64) (model.War
 			ctx,
 			r.Tx,
 			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.warehouses",
-					true,
-				)+" FOR SHARE",
+				ResourcePredicate(ctx, "catalog.warehouses", true)+
+				" FOR SHARE",
 			id,
 		),
 	)

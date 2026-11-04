@@ -75,7 +75,7 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	if _, err = tx.ExecContext(ctx, "DROP TABLE IF EXISTS "+strings.Join(qualified, ",")); err != nil {
 		return fmt.Errorf("reset application tables: %w", err)
 	}
-	// Dropping users removes its trigger, but the app-owned trigger function remains.
+	// Dropping users removes it's trigger, but the app-owned trigger function remains.
 	// Keep RESTRICT semantics so unrelated dependencies still prevent a reset.
 	if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+".sync_legacy_user_role()"); err != nil {
 		return fmt.Errorf("reset application trigger function: %w", err)

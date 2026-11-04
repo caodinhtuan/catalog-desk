@@ -21,11 +21,7 @@ func (r BrandRepository) Get(ctx context.Context, id int64) (model.Brand, error)
 			ctx,
 			r.DB,
 			"SELECT id,name,created_at,updated_at FROM brands WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.brands",
-					false,
-				),
+				ResourcePredicate(ctx, "catalog.brands", false),
 			id,
 		),
 	)
@@ -39,11 +35,8 @@ func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]
 		`SELECT id,name,created_at,updated_at
 				FROM brands 
 				WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.brands",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.brands", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -61,11 +54,7 @@ func (r BrandRepository) Count(ctx context.Context, q string) (int, error) {
 		`SELECT count(*) 
 			FROM brands 
 			WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.brands",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.brands", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -97,11 +86,8 @@ func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error)
 			ctx,
 			tx,
 			"UPDATE brands SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.brands",
-					false,
-				)+" RETURNING id",
+				ResourcePredicate(ctx, "catalog.brands", false)+
+				" RETURNING id",
 			v.Name,
 			v.ID,
 		).Scan(&id)

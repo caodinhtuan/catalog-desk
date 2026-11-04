@@ -32,11 +32,7 @@ func (r CustomerAddressRepository) Get(ctx context.Context, id int64) (model.Cus
 			`SELECT id,customer_id,recipient_name,phone,address_line,city,created_at,updated_at 
 			FROM customer_addresses
 			WHERE id=$1 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.customer_addresses",
-					false,
-				),
+				ResourcePredicate(ctx, "catalog.customer_addresses", false),
 			id,
 		),
 	)
@@ -54,11 +50,8 @@ func (r CustomerAddressRepository) List(ctx context.Context, q string, page, siz
 				FROM customer_addresses 
 				WHERE strpos(lower(concat_ws(' ',customer_id::text,recipient_name::text,
 						phone::text,address_line::text,city::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.customer_addresses",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.customer_addresses", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -77,11 +70,7 @@ func (r CustomerAddressRepository) Count(ctx context.Context, q string) (int, er
 			FROM customer_addresses 
 			WHERE strpos(lower(concat_ws(' ',customer_id::text,recipient_name::text,
 				phone::text,address_line::text,city::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.customer_addresses",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.customer_addresses", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -123,14 +112,16 @@ func (r CustomerAddressRepository) Save(ctx context.Context, v model.CustomerAdd
 		err = RecordQueryRow(
 			ctx,
 			tx,
-			`UPDATE customer_addresses SET customer_id=$1,recipient_name=$2,phone=$3,address_line=$4,city=$5,
-							updated_at=`+TimestampSQL+` 
+			`UPDATE customer_addresses 
+					SET customer_id=$1,
+					    recipient_name=$2,
+					    phone=$3,
+					    address_line=$4,
+					    city=$5,
+						updated_at=`+TimestampSQL+` 
 				WHERE id=$6 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.customer_addresses",
-					false,
-				)+" RETURNING id",
+				ResourcePredicate(ctx, "catalog.customer_addresses", false)+
+				" RETURNING id",
 			v.CustomerID,
 			v.RecipientName,
 			v.Phone,

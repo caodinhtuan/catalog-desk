@@ -39,11 +39,8 @@ func (r TagRepository) List(ctx context.Context, q string, page, size int) ([]mo
 		`SELECT id,name,created_at,updated_at 
 				FROM tags 
 				WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.tags",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.tags", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -59,11 +56,7 @@ func (r TagRepository) Count(ctx context.Context, q string) (int, error) {
 		ctx,
 		r.DB,
 		"SELECT count(*) FROM tags WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND "+
-			ResourcePredicate(
-				ctx,
-				"catalog.tags",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.tags", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -95,11 +88,8 @@ func (r TagRepository) Save(ctx context.Context, v model.Tag) (int64, error) {
 			ctx,
 			tx,
 			"UPDATE tags SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.tags",
-					false,
-				)+" RETURNING id",
+				ResourcePredicate(ctx, "catalog.tags", false)+
+				" RETURNING id",
 			v.Name,
 			v.ID,
 		).Scan(&id)

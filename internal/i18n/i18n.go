@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"maps"
 	"os"
 	"regexp"
 	"sort"
@@ -92,12 +93,8 @@ func LoadDirectory(dir string) error {
 		return err
 	}
 	merged := catalog{}
-	for code, p := range *active.Load() {
-		merged[code] = p
-	}
-	for code, p := range values {
-		merged[code] = p
-	}
+	maps.Copy(merged, *active.Load())
+	maps.Copy(merged, values)
 	active.Store(&merged)
 	return nil
 }

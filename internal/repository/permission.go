@@ -9,8 +9,14 @@ import (
 
 type PermissionRepository struct{ DB DBTX }
 
-const permissionSelect = `SELECT p.code,p.name,p.description,p.group_name,p.system,
-									(SELECT count(*) FROM role_permissions rp WHERE rp.permission_code=p.code) 
+const permissionSelect = `SELECT p.code,
+								p.name,
+								p.description,
+								p.group_name,
+								p.system,
+								(SELECT count(*) 
+								 FROM role_permissions rp 
+								 WHERE rp.permission_code=p.code) 
 						FROM permissions p`
 
 func scanPermission(row Scanner) (model.Permission, error) {

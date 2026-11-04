@@ -164,9 +164,12 @@
         </section>
     {{end}}
     {{if .HasLineActions}}
-        <dialog class="product-status-dialog w-[calc(100%-2rem)] max-w-lg" data-product-status-dialog
-                data-edit-id="{{index .Values "edit_product_id"}}" data-edit-status="{{index .Values "edit_status"}}"
-                data-edit-quantity="{{index .Values "edit_quantity"}}" aria-labelledby="edit-product-status-title">
+        <dialog class="product-status-dialog w-[calc(100%-2rem)] max-w-lg"
+                data-product-status-dialog
+                data-edit-id="{{index .Values "edit_product_id"}}"
+                data-edit-status="{{index .Values "edit_status"}}"
+                data-edit-quantity="{{index .Values "edit_quantity"}}"
+                aria-labelledby="edit-product-status-title">
             <form action="/products/0/status" method="post" class="p-5 sm:p-6" data-product-edit-form>
                 <input name="csrf" type="hidden" value="{{.CSRF}}">
                 <input name="order_id" type="hidden" value="{{.Order.ID}}">
@@ -208,8 +211,8 @@
                             <input id="modal-item-quantity" name="quantity" type="number" min="1" max="10000" step="1"
                                    required data-product-edit-quantity>
                         </div>
-                        <small id="modal-item-quantity-error" class="field-error" data-product-quantity-error
-                               role="alert" hidden></small>
+                        <small id="modal-item-quantity-error" class="field-error"
+                               data-product-quantity-error role="alert" hidden></small>
                         <p class="mt-2 mb-0 text-xs text-slate-500 dark:text-slate-400">
                             {{$.T "Quantity applies only to this order item."}}
                         </p>

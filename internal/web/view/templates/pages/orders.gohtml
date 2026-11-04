@@ -23,7 +23,9 @@
                 <tbody>
                 {{range .Rows}}
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
-                        <td><a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a></td>
+                        <td>
+                            <a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a>
+                        </td>
                         <td class="font-medium text-slate-800 dark:text-slate-200">{{index .Cells 0}}</td>
                         <td class="text-xs">{{index .Cells 1}}</td>
                         <td>{{template "status" ($.Status (index .Cells 2))}}</td>

@@ -39,7 +39,9 @@ export function initializeSidebar(signal: AbortSignal): void {
 }
 ```
 
-Không sửa trực tiếp `internal/web/view/static/app.js`: đây là artifact do build sinh ra để trình duyệt chạy. Go tiếp tục embed artifact này, nên URL/script tag và hợp đồng HTTP không thay đổi. Source và tests frontend không còn file `.js`/`.mjs`.
+Không sửa trực tiếp `internal/web/view/static/app.js`: đây là artifact do build sinh ra để trình duyệt chạy. Go tiếp tục
+embed artifact này, nên URL/script tag và hợp đồng HTTP không thay đổi. Source và tests frontend không còn file `.js`/
+`.mjs`.
 
 ## Lệnh sử dụng
 
@@ -53,8 +55,13 @@ npm run build
 make run
 ```
 
-`tsconfig.json` bật strict và kiểm tra cả source, build script lẫn frontend tests. Build dừng nếu sai kiểu; không dùng `any` hoặc `@ts-ignore` để bỏ qua lỗi của ứng dụng. `build.ts` dùng esbuild bundle/minify source thành một artifact; Tailwind build CSS riêng.
+`tsconfig.json` bật strict và kiểm tra cả source, build script lẫn frontend tests. Build dừng nếu sai kiểu; không dùng
+`any` hoặc `@ts-ignore` để bỏ qua lỗi của ứng dụng. `build.ts` dùng esbuild bundle/minify source thành một artifact;
+Tailwind build CSS riêng.
 
-`test/frontend` chứa tests `.test.ts`, chạy bằng Node và kiểm tra kiểu trước. Khi đổi source/assets, build và restart process Go để nhận bản embed mới.
+`test/frontend` chứa tests `.test.ts`, chạy bằng Node và kiểm tra kiểu trước. Khi đổi source/assets, build và restart
+process Go để nhận bản embed mới.
 
-Khi GoLand mở từ desktop, Make runner dùng PATH của IDE, không tự đọc `~/.zshrc`. Nếu terminal chạy npm được nhưng Make báo `npm: No such file or directory`, kiểm tra PATH của IDE và launcher local. Load NVM trước khi khởi động IDE, rồi đóng/mở lại toàn bộ GoLand; Node interpreter trong Settings không tự thay đổi PATH của Make.
+Khi GoLand mở từ desktop, Make runner dùng PATH của IDE, không tự đọc `~/.zshrc`. Nếu terminal chạy npm được nhưng Make
+báo `npm: No such file or directory`, kiểm tra PATH của IDE và launcher local. Load NVM trước khi khởi động IDE, rồi
+đóng/mở lại toàn bộ GoLand; Node interpreter trong Settings không tự thay đổi PATH của Make.

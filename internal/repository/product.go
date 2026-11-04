@@ -32,13 +32,9 @@ func (r ProductRepository) Get(ctx context.Context, id int64) (model.Product, er
 			ctx,
 			r.DB,
 			`SELECT id,category_id,brand_id,sku,name,price_vnd,status,created_at,updated_at 
-			FROM products 
-			WHERE id=$1 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.products",
-					false,
-				),
+				FROM products 
+				WHERE id=$1 AND `+
+				ResourcePredicate(ctx, "catalog.products", false),
 			id,
 		),
 	)
@@ -53,11 +49,8 @@ func (r ProductRepository) List(ctx context.Context, q string, page, size int) (
 				FROM products 
                	WHERE strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,
                		name::text,price_vnd::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.products",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.products", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -76,11 +69,7 @@ func (r ProductRepository) Count(ctx context.Context, q string) (int, error) {
 			FROM products
 			WHERE strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,
 						name::text,price_vnd::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.products",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.products", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -132,11 +121,8 @@ func (r ProductRepository) Save(ctx context.Context, v model.Product, tags []int
 					    status=$6,
 					    updated_at=`+TimestampSQL+
 				` WHERE id=$7 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.products",
-					false,
-				)+" RETURNING id",
+				ResourcePredicate(ctx, "catalog.products", false)+
+				" RETURNING id",
 			v.CategoryID,
 			v.BrandID,
 			v.SKU,
@@ -190,11 +176,8 @@ func (r Transaction) ProductForShare(ctx context.Context, id int64) (model.Produ
 			`SELECT id,category_id,brand_id,sku,name,price_vnd,status,created_at,updated_at 
 					FROM products 
 					WHERE id=$1 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.products",
-					true,
-				)+" FOR SHARE",
+				ResourcePredicate(ctx, "catalog.products", true)+
+				" FOR SHARE",
 			id,
 		),
 	)
@@ -212,12 +195,9 @@ func (r Transaction) SetOrderProductStatus(ctx context.Context, id, order int64,
 			WHERE id=$2 AND EXISTS (
 									SELECT 1 
 									FROM order_items 
-									WHERE order_id=$3 AND product_id=$2) AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.products",
-				false,
-			),
+									WHERE order_id=$3 AND product_id=$2) 
+					AND `+
+			ResourcePredicate(ctx, "catalog.products", false),
 		status,
 		id,
 		order,

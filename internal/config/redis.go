@@ -29,7 +29,8 @@ func (c RedisConfig) Validate() error {
 	if c.Timeout <= 0 || c.LoadTimeout <= 0 || c.TTL < time.Second || c.TTL > 24*time.Hour {
 		return fmt.Errorf("redis timeouts must be positive and TTL between 1s and 24h")
 	}
-	if c.PoolSize < 1 || c.PoolSize > 100 || c.MaxLoads < 1 || c.MaxLoads > 100 || c.MaxSnapshotBytes < 1024 || c.MaxSnapshotBytes > 16<<20 {
+	if c.PoolSize < 1 || c.PoolSize > 100 || c.MaxLoads < 1 || c.MaxLoads > 100 || c.MaxSnapshotBytes < 1024 ||
+		c.MaxSnapshotBytes > 16<<20 {
 		return fmt.Errorf("invalid Redis pool/load/snapshot limits")
 	}
 	if c.Prefix == "" || strings.ContainsAny(c.Prefix, " \t\r\n*?[]") {
@@ -37,7 +38,8 @@ func (c RedisConfig) Validate() error {
 	}
 	if c.URL != "" {
 		u, e := url.Parse(c.URL)
-		if e != nil || (u.Scheme != "redis" && u.Scheme != "rediss") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		if e != nil || (u.Scheme != "redis" && u.Scheme != "rediss") || u.Host == "" || u.RawQuery != "" ||
+			u.Fragment != "" {
 			return fmt.Errorf("REDIS_URL must be a redis:// or rediss:// URL without query parameters")
 		}
 	}

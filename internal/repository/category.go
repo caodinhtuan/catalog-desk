@@ -21,11 +21,7 @@ func (r CategoryRepository) Get(ctx context.Context, id int64) (model.Category, 
 			ctx,
 			r.DB,
 			"SELECT id,name,description,created_at,updated_at FROM categories WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.categories",
-					false,
-				),
+				ResourcePredicate(ctx, "catalog.categories", false),
 			id,
 		),
 	)
@@ -39,11 +35,8 @@ func (r CategoryRepository) List(ctx context.Context, q string, page, size int) 
 		`SELECT id,name,description,created_at,updated_at 
 				FROM categories 
                 WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.categories",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.categories", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -59,11 +52,7 @@ func (r CategoryRepository) Count(ctx context.Context, q string) (int, error) {
 		ctx,
 		r.DB,
 		`SELECT count(*) FROM categories WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.categories",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.categories", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -100,12 +89,9 @@ func (r CategoryRepository) Save(ctx context.Context, v model.Category) (int64, 
 		err = RecordQueryRow(
 			ctx,
 			tx,
-			`UPDATE categories SET name=$1,description=$2,updated_at="+TimestampSQL+" WHERE id=$3 AND `+
-				ResourcePredicate(
-					ctx,
-					"catalog.categories",
-					false,
-				)+" RETURNING id",
+			`UPDATE categories SET name=$1,description=$2,updated_at=`+TimestampSQL+` WHERE id=$3 AND `+
+				ResourcePredicate(ctx, "catalog.categories", false)+
+				" RETURNING id",
 			v.Name,
 			v.Description,
 			v.ID,
@@ -135,7 +121,8 @@ func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
 	result, err := RecordExec(
 		ctx,
 		tx,
-		"DELETE FROM categories WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.categories", false),
+		"DELETE FROM categories WHERE id=$1 AND "+
+			ResourcePredicate(ctx, "catalog.categories", false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"catalog-desk/internal/model"
+	"catalog-desk/internal/repository"
 )
 
 // Transaction uses a caller-owned SQL transaction; it never begins or commits one.
@@ -37,7 +38,7 @@ func (r Transaction) ChangeBalance(ctx context.Context, warehouse, product, delt
 	_, err := r.Tx.ExecContext(
 		ctx,
 		`UPDATE inventory_balances 
-				SET quantity=quantity+$3,updated_at="+repository.TimestampSQL+" 
+				SET quantity=quantity+$3,updated_at=`+repository.TimestampSQL+`
 				WHERE warehouse_id=$1 AND product_id=$2`,
 		warehouse,
 		product,

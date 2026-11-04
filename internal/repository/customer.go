@@ -21,11 +21,7 @@ func (r CustomerRepository) Get(ctx context.Context, id int64) (model.Customer, 
 			ctx,
 			r.DB,
 			"SELECT id,email,full_name,status,created_at,updated_at FROM customers WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.customers",
-					false,
-				),
+				ResourcePredicate(ctx, "catalog.customers", false),
 			id,
 		),
 	)
@@ -39,11 +35,8 @@ func (r CustomerRepository) List(ctx context.Context, q string, page, size int) 
 		`SELECT id,email,full_name,status,created_at,updated_at
 				FROM customers 
 				WHERE strpos(lower(concat_ws(' ',email::text,full_name::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.customers",
-				false,
-			)+" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			ResourcePredicate(ctx, "catalog.customers", false)+
+			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -61,11 +54,7 @@ func (r CustomerRepository) Count(ctx context.Context, q string) (int, error) {
 		`SELECT count(*) 
 			FROM customers
 			WHERE strpos(lower(concat_ws(' ',email::text,full_name::text,status::text)),lower($1))>0 AND `+
-			ResourcePredicate(
-				ctx,
-				"catalog.customers",
-				false,
-			),
+			ResourcePredicate(ctx, "catalog.customers", false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -104,11 +93,8 @@ func (r CustomerRepository) Save(ctx context.Context, v model.Customer) (int64, 
 			ctx,
 			tx,
 			"UPDATE customers SET email=$1,full_name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.customers",
-					false,
-				)+" RETURNING id",
+				ResourcePredicate(ctx, "catalog.customers", false)+
+				" RETURNING id",
 			v.Email,
 			v.FullName,
 			v.Status,
@@ -139,7 +125,8 @@ func (r CustomerRepository) Delete(ctx context.Context, id int64) error {
 	result, err := RecordExec(
 		ctx,
 		tx,
-		"DELETE FROM customers WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.customers", false),
+		"DELETE FROM customers WHERE id=$1 AND "+
+			ResourcePredicate(ctx, "catalog.customers", false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -154,11 +141,8 @@ func (r Transaction) CustomerForShare(ctx context.Context, id int64) (model.Cust
 			ctx,
 			r.Tx,
 			"SELECT id,email,full_name,status,created_at,updated_at FROM customers WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.customers",
-					true,
-				)+" FOR SHARE",
+				ResourcePredicate(ctx, "catalog.customers", true)+
+				" FOR SHARE",
 			id,
 		),
 	)
