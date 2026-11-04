@@ -23,7 +23,7 @@ func (r UserRepository) Users(ctx context.Context, q string) ([]model.User, erro
        			COALESCE(to_char(last_login_at,'DD Mon YYYY · HH24:MI'),'Never signed in'),
        			COALESCE((SELECT string_agg(r.name,', ' ORDER BY r.code) 
        			          FROM user_roles ur 
-       			          OIN roles r ON r.code=ur.role_code 
+                              JOIN roles r ON r.code=ur.role_code
        			          WHERE ur.user_id=users.id),'') 
 			FROM users 
 			WHERE strpos(lower(full_name||' '||email||' '||role||' '||
