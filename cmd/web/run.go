@@ -69,51 +69,95 @@ func run(ctx context.Context, migrate bool) (result error) {
 		}
 	}(limiter)
 	var resolver *authorization.Resolver
+	// Authorization Redis
 	if cfg.Redis.URL != "" {
 		store, err := authorization.NewRedis(cfg.Redis)
 		if err != nil {
-			return err
+			return fmt.Errorf("initialize authorization Redis: %w", err)
 		}
-		defer func(store *authorization.RedisStore) {
-			err := store.Close()
-			if err != nil {
+
+		defer func() {
+			if err := store.Close(); err != nil {
+				log.App.Error(
+					"Failed to close authorization Redis",
+					"error", err,
+				)
 			}
-		}(store)
+		}()
+
 		probe, stop := context.WithTimeout(ctx, cfg.Redis.Timeout)
 		err = store.Ping(probe)
 		stop()
+
 		if err != nil {
-			log.App.Warn("Authorization Redis unavailable; using bounded database fallback")
+			log.App.Warn(
+				"Authorization Redis unavailable; using bounded database fallback",
+				"error", err,
+			)
 		}
-		resolver, err = authorization.New(repository.SessionRepository{DB: db}, store, cfg.Redis)
+
+		resolver, err = authorization.New(
+			repository.SessionRepository{
+				DB: db,
+			},
+			store,
+			cfg.Redis,
+		)
 		if err != nil {
-			return err
+			return fmt.Errorf("initialize authorization resolver: %w", err)
 		}
+
 		defer resolver.Close()
 	}
-	businessCache, err := cache.New(cfg.DBCache, cfg.Redis, log.App)
+
+	// Business cache
+	businessCache, err := cache.New(
+		cfg.DBCache,
+		cfg.Redis,
+		log.App,
+	)
 	if err != nil {
-		return err
+		return fmt.Errorf("initialize business cache: %w", err)
 	}
-	defer businessCache.Close()
+
 	if businessCache != nil {
-		outbox := repository.CacheInvalidationRepository{DB: db, Cache: businessCache}
+		defer func() {
+			if err := businessCache.Close(); err != nil {
+				log.App.Error(
+					"Failed to close business cache",
+					"error", err,
+				)
+			}
+		}()
+
+		outbox := repository.CacheInvalidationRepository{
+			DB:    db,
+			Cache: businessCache,
+		}
+
 		businessCache.Start(ctx, outbox.Drain)
 	}
+
+	// HTTP server
 	srv, err := server.New(
 		cfg.HTTP,
 		server.NewHandler(
 			cfg.HTTP,
 			server.Dependencies{
-				Cache:       businessCache,
-				RateLimiter: limiter, DB: db, Logger: log.App, ErrorLogger: log.Error,
-				AccessLogger: log.Access, Authorization: resolver,
+				Cache:         businessCache,
+				RateLimiter:   limiter,
+				DB:            db,
+				Logger:        log.App,
+				ErrorLogger:   log.Error,
+				AccessLogger:  log.Access,
+				Authorization: resolver,
 			},
 		),
 		log.App,
 	)
 	if err != nil {
-		return err
+		return fmt.Errorf("initialize HTTP server: %w", err)
 	}
+
 	return srv.Run(ctx)
 }
