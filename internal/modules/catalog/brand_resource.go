@@ -14,7 +14,7 @@ func decodeBrand(id int64, values map[string]string) (model.Brand, error) {
 	return v, nil
 }
 func (c *Controller) brandResource() resourceStore {
-	repo := repository.BrandRepository{DB: c.DB}
+	repo := repository.BrandRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Brand]{
 		repo:     repo,
 		encode:   brandValues,

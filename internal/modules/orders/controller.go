@@ -106,7 +106,7 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		p.Values["edit_status"] = r.PostForm.Get("status")
 		p.Values["edit_quantity"] = r.PostForm.Get("quantity")
 	}
-	opts, err := (repository.CatalogOptions{DB: c.DB}).ActiveProducts(
+	opts, err := (repository.CatalogOptions{DB: c.DB, Cache: c.Cache}).ActiveProducts(
 		repository.WithRecordPermission(
 			r.Context(),
 			"sales.orders:update",

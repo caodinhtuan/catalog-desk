@@ -40,7 +40,7 @@ func (c *Controller) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	if res.Name == "products" {
 		var e error
-		p.Tags, e = (repository.ProductRepository{DB: c.DB}).Tags(r.Context(), id)
+		p.Tags, e = (repository.ProductRepository{DB: c.DB, Cache: c.Cache}).Tags(r.Context(), id)
 		if e != nil {
 			c.Fail(w, r, e)
 			return

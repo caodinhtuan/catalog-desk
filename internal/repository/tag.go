@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // TagRepository owns persistence for tags.
-type TagRepository struct{ DB *sql.DB }
+type TagRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanTag(row Scanner) (model.Tag, error) {
 	var v model.Tag
@@ -98,7 +102,7 @@ func (r TagRepository) Save(ctx context.Context, v model.Tag) (int64, error) {
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "tags")
 }
 
 func (r TagRepository) Delete(ctx context.Context, id int64) error {
@@ -124,5 +128,5 @@ func (r TagRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "tags")
 }

@@ -16,10 +16,11 @@ func TestMVCLayerBoundaries(t *testing.T) {
 	root := filepath.Join("..", "..", "internal")
 	allowed := map[string]map[string]bool{
 		"config": {}, "logger": {"config": true}, "database": {"config": true},
-		"server":        {"config": true, "web": true, "modules": true, "authorization": true},
+		"server":        {"config": true, "web": true, "modules": true, "authorization": true, "cache": true},
 		"authorization": {"config": true, "model": true, "repository": true},
 		"model":         {}, "security": {},
-		"repository": {"model": true, "security": true},
+		"cache":      {"config": true},
+		"repository": {"model": true, "security": true, "cache": true},
 		"modules":    {"model": true, "repository": true, "security": true, "i18n": true, "web": true, "modules": true},
 	}
 	for _, layer := range []string{
@@ -28,6 +29,7 @@ func TestMVCLayerBoundaries(t *testing.T) {
 		"logger",
 		"server",
 		"authorization",
+		"cache",
 		"model",
 		"security",
 		"repository",

@@ -40,6 +40,7 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	}
 
 	tables := []string{
+		"cache_invalidation_outbox",
 		"authorization_policy",
 		"resource_permissions",
 		"authorization_audit",
@@ -90,6 +91,7 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	for _, name := range []string{
+		"enqueue_business_cache_invalidation",
 		"bump_user_authorization_version",
 		"bump_user_roles_version",
 		"bump_all_user_authorization_versions",

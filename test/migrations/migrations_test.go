@@ -19,7 +19,7 @@ func TestFreshBaselineAndRepeat(t *testing.T) {
 		Scan(&versions, &version); err != nil {
 		t.Fatal(err)
 	}
-	if versions != 7 || version != "0001_initial_schema.sql" {
+	if versions != 8 || version != "0001_initial_schema.sql" {
 		t.Fatalf("unexpected initial history: %d %s", versions, version)
 	}
 	if err := db.QueryRow(
@@ -121,7 +121,7 @@ func TestResourceCatalogUpgradePreservesGrantsAndLabels(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if after != before || versions != 7 || permissions != 78 {
+	if after != before || versions != 8 || permissions != 78 {
 		t.Fatalf(
 			"upgrade changed grants or duplicated data: %d/%d versions=%d catalog=%d",
 			before,
@@ -168,7 +168,7 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 	).Scan(&users, &assignments, &missing, &versions); err != nil {
 		t.Fatal(err)
 	}
-	if users != 2 || assignments != 2 || missing != 0 || versions != 7 {
+	if users != 2 || assignments != 2 || missing != 0 || versions != 8 {
 		t.Fatalf("backfill users=%d assignments=%d missing=%d versions=%d", users, assignments, missing, versions)
 	}
 }

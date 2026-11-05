@@ -17,7 +17,7 @@ func decodeCategory(id int64, values map[string]string) (model.Category, error) 
 	return v, nil
 }
 func (c *Controller) categoryResource() resourceStore {
-	repo := repository.CategoryRepository{DB: c.DB}
+	repo := repository.CategoryRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Category]{
 		repo:     repo,
 		encode:   categoryValues,

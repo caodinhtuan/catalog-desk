@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // CustomerAddressRepository owns persistence for customer_addresses.
-type CustomerAddressRepository struct{ DB *sql.DB }
+type CustomerAddressRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanCustomerAddress(row Scanner) (model.CustomerAddress, error) {
 	var v model.CustomerAddress
@@ -134,7 +138,7 @@ func (r CustomerAddressRepository) Save(ctx context.Context, v model.CustomerAdd
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "customer_addresses")
 }
 
 func (r CustomerAddressRepository) Delete(ctx context.Context, id int64) error {
@@ -161,5 +165,5 @@ func (r CustomerAddressRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "customer_addresses")
 }

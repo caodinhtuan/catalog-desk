@@ -17,11 +17,8 @@ func (r orderTx) OrderForUpdate(ctx context.Context, id int64) (model.Order, err
 		`SELECT id,customer_id,warehouse_id,status,total_vnd,recipient_name,phone,address_line,city,created_at,updated_at 
 				FROM orders 
 				WHERE id=$1 AND `+
-			repository.ResourcePredicate(
-				ctx,
-				"sales.orders",
-				false,
-			)+" FOR UPDATE",
+			repository.ResourcePredicate(ctx, "sales.orders", false)+
+			" FOR UPDATE",
 		id,
 	).Scan(
 		&o.ID,
@@ -47,11 +44,8 @@ func (r orderTx) CreateOrder(ctx context.Context, d model.Draft) (int64, error) 
 				SELECT $1,$2,'draft',0,recipient_name,phone,address_line,city 
 				FROM customer_addresses 
 				WHERE id=$3 AND customer_id=$1 AND `+
-			repository.ResourcePredicate(
-				ctx,
-				"catalog.customer_addresses",
-				true,
-			)+` RETURNING id`,
+			repository.ResourcePredicate(ctx, "catalog.customer_addresses", true)+
+			` RETURNING id`,
 		d.CustomerID,
 		d.WarehouseID,
 		d.AddressID,

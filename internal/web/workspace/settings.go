@@ -12,7 +12,11 @@ import (
 )
 
 func (a *Controller) Settings(w http.ResponseWriter, r *http.Request) {
-	s, err := (repository.WorkspaceRepository{DB: a.DB}).Get(r.Context())
+	s, ok := r.Context().Value(shared.WorkspaceKey{}).(model.WorkspaceSettings)
+	var err error
+	if !ok {
+		s, err = (repository.WorkspaceRepository{DB: a.DB, Cache: a.Cache}).Get(r.Context())
+	}
 	if err != nil {
 		a.Fail(w, r, err)
 		return
@@ -62,7 +66,7 @@ func (a *Controller) SettingsSave(w http.ResponseWriter, r *http.Request) {
 		a.Render(w, r, shared.Page{Title: "Workspace settings", Kind: "settings", Values: values, Errors: errs}, 422)
 		return
 	}
-	if err = (repository.WorkspaceRepository{DB: a.DB}).Save(
+	if err = (repository.WorkspaceRepository{DB: a.DB, Cache: a.Cache}).Save(
 		r.Context(),
 		model.WorkspaceSettings{Name: values["name"], ContactEmail: values["contact_email"], LowStock: n},
 	); err != nil {

@@ -16,7 +16,9 @@ type Service struct{ DB *sql.DB }
 // Adjust locks the balance before changing it and records a retry-safe movement.
 func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, key string) error {
 	if warehouse < 1 || product < 1 || delta == 0 || delta > 1000000000 || delta < -1000000000 || len(key) < 16 || len(key) > 128 {
-		return &model.RuleError{Message: "Choose a warehouse and product, a nonzero adjustment between -1,000,000,000 and 1,000,000,000, and a valid request key."}
+		return &model.RuleError{
+			Message: "Choose a warehouse and product, a nonzero adjustment between -1,000,000,000 and 1,000,000,000, and a valid request key.",
+		}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

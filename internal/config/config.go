@@ -9,6 +9,7 @@ import (
 )
 
 type Config struct {
+	DBCache    DBCacheConfig
 	RateLimit  RateLimitConfig
 	Redis      RedisConfig
 	HTTP       HTTPConfig
@@ -22,6 +23,14 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	c := Defaults()
+	if raw, ok := os.LookupEnv("DB_CACHE_ENABLED"); ok {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("DB_CACHE_ENABLED must be a boolean")
+		}
+		c.DBCache.Enabled = value
+	}
+	c.DBCache.Prefix = os.Getenv("DB_CACHE_KEY_PREFIX")
 	c.Redis.URL = os.Getenv("REDIS_URL")
 	c.Redis.Prefix = env("REDIS_KEY_PREFIX", c.Redis.Prefix)
 	c.HTTP.Addr = env("HTTP_ADDR", c.HTTP.Addr)
@@ -48,6 +57,10 @@ func Load() (Config, error) {
 		{"HTTP_REQUEST_TIMEOUT", &c.HTTP.RequestTimeout},
 		{"HTTP_HEALTH_TIMEOUT", &c.HTTP.HealthTimeout},
 		{"REDIS_TIMEOUT", &c.Redis.Timeout},
+		{"DB_CACHE_WORKSPACE_TTL", &c.DBCache.WorkspaceTTL},
+		{"DB_CACHE_OPTIONS_TTL", &c.DBCache.OptionsTTL},
+		{"DB_CACHE_LOAD_TIMEOUT", &c.DBCache.LoadTimeout},
+		{"DB_CACHE_INVALIDATION_INTERVAL", &c.DBCache.InvalidationInterval},
 		{"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout},
 		{"AUTHZ_CACHE_TTL", &c.Redis.TTL},
 		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime},
@@ -68,6 +81,8 @@ func Load() (Config, error) {
 	}{
 		{"RATE_LIMIT_REQUESTS", &c.RateLimit.Requests},
 		{"REDIS_POOL_SIZE", &c.Redis.PoolSize},
+		{"DB_CACHE_MAX_LOADS", &c.DBCache.MaxLoads},
+		{"DB_CACHE_MAX_BYTES", &c.DBCache.MaxBytes},
 		{"AUTHZ_MAX_LOADS", &c.Redis.MaxLoads},
 		{"AUTHZ_MAX_SNAPSHOT_BYTES", &c.Redis.MaxSnapshotBytes},
 		{"DB_MAX_OPEN_CONNS", &c.Database.MaxOpenConns},
@@ -90,6 +105,7 @@ func Load() (Config, error) {
 // Defaults preserves existing resource limits; deployments can tune them explicitly.
 func Defaults() Config {
 	return Config{
+		DBCache:   DefaultDBCache(),
 		RateLimit: RateLimitConfig{Window: time.Minute},
 		Redis:     DefaultRedis(),
 		HTTP:      DefaultHTTP(),
@@ -113,6 +129,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Redis.Validate(); err != nil {
+		return err
+	}
+	if err := c.DBCache.Validate(c.Redis); err != nil {
 		return err
 	}
 	return c.Logging.Validate()

@@ -64,6 +64,9 @@ func (m *Metrics) Handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }
 
+// Register adds an optional infrastructure collector to this router's private registry.
+func (m *Metrics) Register(c prometheus.Collector) { m.registry.MustRegister(c) }
+
 // Wrap measures the full middleware pipeline using bounded registered route labels.
 // Resolve the pattern explicitly: downstream WithContext copies do not propagate
 // ServeMux's r.Pattern back to the outer request.

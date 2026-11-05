@@ -14,7 +14,7 @@ func decodeTag(id int64, values map[string]string) (model.Tag, error) {
 	return v, nil
 }
 func (c *Controller) tagResource() resourceStore {
-	repo := repository.TagRepository{DB: c.DB}
+	repo := repository.TagRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Tag]{
 		repo:     repo,
 		encode:   tagValues,

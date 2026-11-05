@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"catalog-desk/internal/authorization"
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/modules/catalog"
 	"catalog-desk/internal/modules/inventory"
 	"catalog-desk/internal/modules/orders"
@@ -20,6 +21,7 @@ import (
 )
 
 type Dependencies struct {
+	Cache         *cache.Cache
 	RateLimiter   *middleware.RateLimiter
 	Authorization *authorization.Resolver
 	DB            *sql.DB
@@ -42,7 +44,7 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 	if accessLog == nil {
 		accessLog = log
 	}
-	base := &shared.Base{DB: deps.DB, Logger: log, ErrorLogger: errorLog}
+	base := &shared.Base{DB: deps.DB, Cache: deps.Cache, Logger: log, ErrorLogger: errorLog}
 	identityController := &identity.Controller{Base: base}
 	auth := middleware.Controller{
 		Base:           base,
@@ -58,6 +60,9 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 
 	// Metrics uses dedicated Basic Auth credentials, without a role permission gate.
 	metrics := middleware.NewMetrics("catalog_desk")
+	if deps.Cache != nil {
+		metrics.Register(deps.Cache)
+	}
 	mux.Handle("GET /metrics", middleware.BasicAuth(cfg.MetricsUsername, cfg.MetricsPassword, metrics.Handler()))
 
 	routes := shared.NewRoutes(mux, auth.Require)

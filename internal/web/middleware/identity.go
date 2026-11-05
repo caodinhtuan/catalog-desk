@@ -50,7 +50,8 @@ func (a *Controller) Identify(next http.Handler) http.Handler {
 			// Load workspace settings for authenticated users.
 			if shared.CurrentUser(r) != nil {
 				settings, err := (repository.WorkspaceRepository{
-					DB: a.DB,
+					DB:    a.DB,
+					Cache: a.Cache,
 				}).Get(r.Context())
 
 				if err != nil {

@@ -18,7 +18,7 @@ func decodeCustomer(id int64, values map[string]string) (model.Customer, error) 
 	return v, nil
 }
 func (c *Controller) customerResource() resourceStore {
-	repo := repository.CustomerRepository{DB: c.DB}
+	repo := repository.CustomerRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Customer]{
 		repo:     repo,
 		encode:   customerValues,

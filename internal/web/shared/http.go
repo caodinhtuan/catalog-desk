@@ -12,17 +12,23 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/repository"
 )
 
 type Base struct {
+	Cache       *cache.Cache
 	DB          *sql.DB
 	Logger      *slog.Logger
 	ErrorLogger *slog.Logger
 }
 
 func (a *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, cache.ErrBusy) {
+		RenderError(w, r, http.StatusServiceUnavailable)
+		return
+	}
 	a.logError(r, "request failed", err)
 	RenderError(w, r, http.StatusInternalServerError)
 }
@@ -85,5 +91,5 @@ func (a *Base) Options(ctx context.Context, name string) ([]Option, error) {
 	if name == "status" {
 		return []Option{{Value: "active", Label: "Active"}, {Value: "inactive", Label: "Inactive"}}, nil
 	}
-	return (repository.CatalogOptions{DB: a.DB}).List(ctx, name)
+	return (repository.CatalogOptions{DB: a.DB, Cache: a.Cache}).List(ctx, name)
 }

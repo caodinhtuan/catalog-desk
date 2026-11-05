@@ -41,7 +41,7 @@ func decodeProduct(id int64, values map[string]string) (model.Product, error) {
 	return v, nil
 }
 func (c *Controller) productResource() resourceStore {
-	repo := repository.ProductRepository{DB: c.DB}
+	repo := repository.ProductRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Product]{
 		repo:     repo,
 		encode:   productValues,

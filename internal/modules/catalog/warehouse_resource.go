@@ -18,7 +18,7 @@ func decodeWarehouse(id int64, values map[string]string) (model.Warehouse, error
 	return v, nil
 }
 func (c *Controller) warehouseResource() resourceStore {
-	repo := repository.WarehouseRepository{DB: c.DB}
+	repo := repository.WarehouseRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.Warehouse]{
 		repo:     repo,
 		encode:   warehouseValues,

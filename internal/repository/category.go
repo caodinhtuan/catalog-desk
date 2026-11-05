@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // CategoryRepository owns persistence for categories.
-type CategoryRepository struct{ DB *sql.DB }
+type CategoryRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanCategory(row Scanner) (model.Category, error) {
 	var v model.Category
@@ -101,7 +105,7 @@ func (r CategoryRepository) Save(ctx context.Context, v model.Category) (int64, 
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "categories")
 }
 
 func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
@@ -128,5 +132,5 @@ func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "categories")
 }

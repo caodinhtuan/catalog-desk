@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // BrandRepository owns persistence for brands.
-type BrandRepository struct{ DB *sql.DB }
+type BrandRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanBrand(row Scanner) (model.Brand, error) {
 	var v model.Brand
@@ -96,7 +100,7 @@ func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error)
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "brands")
 }
 
 func (r BrandRepository) Delete(ctx context.Context, id int64) error {
@@ -123,5 +127,5 @@ func (r BrandRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "brands")
 }

@@ -128,7 +128,7 @@ func (c *Controller) form(
 				c.Fail(w, r, err)
 				return
 			}
-			tags, err := (repository.ProductRepository{DB: c.DB}).Tags(r.Context(), productID)
+			tags, err := (repository.ProductRepository{DB: c.DB, Cache: c.Cache}).Tags(r.Context(), productID)
 			if err != nil {
 				c.Fail(w, r, err)
 				return

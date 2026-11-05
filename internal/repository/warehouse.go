@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // WarehouseRepository owns persistence for warehouses.
-type WarehouseRepository struct{ DB *sql.DB }
+type WarehouseRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanWarehouse(row Scanner) (model.Warehouse, error) {
 	var v model.Warehouse
@@ -105,7 +109,7 @@ func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "warehouses")
 }
 
 func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
@@ -131,7 +135,7 @@ func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "warehouses")
 }
 
 func (r Transaction) WarehouseForShare(ctx context.Context, id int64) (model.Warehouse, error) {

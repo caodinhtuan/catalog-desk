@@ -21,10 +21,8 @@ func (r Repository) List(ctx context.Context, page, pageSize int) ([]repository.
 				JOIN customers c ON c.id=o.customer_id 
 				JOIN warehouses w ON w.id=o.warehouse_id
 				WHERE `+
-			repository.PermissionPredicate(
-				ctx,
-				repository.RecordPermission(ctx, "sales.orders"),
-			)+` ORDER BY o.id DESC LIMIT $1 OFFSET $2`,
+			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))+
+			` ORDER BY o.id DESC LIMIT $1 OFFSET $2`,
 		pageSize+1,
 		(page-1)*pageSize,
 	)
@@ -44,10 +42,7 @@ func (r Repository) Get(ctx context.Context, id int64) (model.OrderDetail, error
 			    JOIN customers c ON c.id=o.customer_id 
 			    JOIN warehouses w ON w.id=o.warehouse_id 
 			WHERE o.id=$1 AND `+
-			repository.PermissionPredicate(
-				ctx,
-				repository.RecordPermission(ctx, "sales.orders"),
-			),
+			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders")),
 		id,
 	).Scan(
 		&o.ID,
@@ -74,10 +69,8 @@ func (r Repository) Items(ctx context.Context, id int64) ([]model.OrderLine, err
 				FROM order_items i 
 				JOIN products p ON p.id=i.product_id 
 				WHERE i.order_id=$1 AND `+
-			repository.PermissionPredicate(
-				ctx,
-				repository.RecordPermission(ctx, "sales.orders"),
-			)+` ORDER BY i.product_id`,
+			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))+
+			` ORDER BY i.product_id`,
 		id,
 	)
 	if err != nil {

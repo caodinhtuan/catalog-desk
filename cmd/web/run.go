@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"catalog-desk/internal/authorization"
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/config"
 	"catalog-desk/internal/database"
 	"catalog-desk/internal/i18n"
@@ -90,11 +91,21 @@ func run(ctx context.Context, migrate bool) (result error) {
 		}
 		defer resolver.Close()
 	}
+	businessCache, err := cache.New(cfg.DBCache, cfg.Redis, log.App)
+	if err != nil {
+		return err
+	}
+	defer businessCache.Close()
+	if businessCache != nil {
+		outbox := repository.CacheInvalidationRepository{DB: db, Cache: businessCache}
+		businessCache.Start(ctx, outbox.Drain)
+	}
 	srv, err := server.New(
 		cfg.HTTP,
 		server.NewHandler(
 			cfg.HTTP,
 			server.Dependencies{
+				Cache:       businessCache,
 				RateLimiter: limiter, DB: db, Logger: log.App, ErrorLogger: log.Error,
 				AccessLogger: log.Access, Authorization: resolver,
 			},

@@ -31,7 +31,7 @@ func decodeCustomerAddress(id int64, values map[string]string) (model.CustomerAd
 	return v, nil
 }
 func (c *Controller) customerAddressResource() resourceStore {
-	repo := repository.CustomerAddressRepository{DB: c.DB}
+	repo := repository.CustomerAddressRepository{DB: c.DB, Cache: c.Cache}
 	return resourceAdapter[model.CustomerAddress]{
 		repo:     repo,
 		encode:   customerAddressValues,

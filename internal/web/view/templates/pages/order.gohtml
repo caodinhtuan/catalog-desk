@@ -29,7 +29,7 @@
                 {{$.T "Warehouse:"}} {{.Order.Warehouse}}
             </p>
             <small class="text-[11px]">
-                {{$.T "Created"}} {{.Order.Created}}
+                {{$.T "Created"}} {{ datetime (.Order.Created) $.Locale}}
             </small>
         </section>
     </div>

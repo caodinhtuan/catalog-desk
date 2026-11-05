@@ -5,11 +5,15 @@ import (
 	"database/sql"
 	"fmt"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
 // ProductRepository owns persistence for products.
-type ProductRepository struct{ DB *sql.DB }
+type ProductRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func scanProduct(row Scanner) (model.Product, error) {
 	var v model.Product
@@ -139,7 +143,7 @@ func (r ProductRepository) Save(ctx context.Context, v model.Product, tags []int
 	if err = replaceProductTags(ctx, tx, id, tags); err != nil {
 		return 0, err
 	}
-	return id, tx.Commit()
+	return id, commitAndInvalidate(ctx, tx, r.Cache, "products")
 }
 
 func (r ProductRepository) Delete(ctx context.Context, id int64) error {
@@ -165,7 +169,7 @@ func (r ProductRepository) Delete(ctx context.Context, id int64) error {
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitAndInvalidate(ctx, tx, r.Cache, "products")
 }
 
 func (r Transaction) ProductForShare(ctx context.Context, id int64) (model.Product, error) {

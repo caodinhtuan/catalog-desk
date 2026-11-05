@@ -4,12 +4,19 @@ import (
 	"context"
 	"database/sql"
 
+	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
 )
 
-type WorkspaceRepository struct{ DB *sql.DB }
+type WorkspaceRepository struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 func (r WorkspaceRepository) Get(ctx context.Context) (model.WorkspaceSettings, error) {
+	return cache.Read(ctx, r.Cache, "workspace:settings", r.load)
+}
+func (r WorkspaceRepository) load(ctx context.Context) (model.WorkspaceSettings, error) {
 	var v model.WorkspaceSettings
 	err := r.DB.QueryRowContext(
 		ctx,
@@ -46,5 +53,9 @@ func (r WorkspaceRepository) Save(ctx context.Context, v model.WorkspaceSettings
 	if err = Affected(result, err); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	r.Cache.AfterCommit(ctx, "workspace_settings")
+	return nil
 }
