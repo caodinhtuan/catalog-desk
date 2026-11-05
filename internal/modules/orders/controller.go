@@ -3,6 +3,7 @@ package orders
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/repository"
@@ -11,12 +12,41 @@ import (
 
 func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	page, pageSize := shared.Pagination(r)
-	records, err := (Repository{DB: c.DB}).List(r.Context(), page, pageSize)
+	filters, errs := ParseFilters(r.URL.Query())
+	p := shared.Page{
+		Title:             "Orders",
+		Kind:              "orders",
+		PageNumber:        page,
+		PageSize:          pageSize,
+		Errors:            errs,
+		Values:            map[string]string{},
+		Options:           map[string][]shared.Option{},
+		PaginationFilters: map[string]string{},
+	}
+	for _, key := range []string{"status", "customer_id", "created_from", "created_to"} {
+		v := r.URL.Query().Get(key)
+		p.Values[key] = v
+		if v != "" {
+			p.PaginationFilters[key] = v
+		}
+	}
+	// Listing orders permits customer lookup for its filter, matching create-order dependencies.
+	options, err := c.Options(r.Context(), "customers")
 	if err != nil {
 		c.Fail(w, r, err)
 		return
 	}
-	p := shared.Page{Title: "Orders", Kind: "orders", Rows: records, PageNumber: page, PageSize: pageSize}
+	p.Options["customers"] = options
+	if len(errs) > 0 {
+		c.Render(w, r, p, http.StatusUnprocessableEntity)
+		return
+	}
+	records, err := (Repository{DB: c.DB}).List(r.Context(), page, pageSize, filters)
+	if err != nil {
+		c.Fail(w, r, err)
+		return
+	}
+	p.Rows = records
 	if page > 1 {
 		p.Previous = page - 1
 	}
@@ -27,13 +57,22 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	c.Render(w, r, p, 200)
 }
 func (c *Controller) New(w http.ResponseWriter, r *http.Request) { c.orderForm(w, r, "", 200) }
-func (c *Controller) orderForm(w http.ResponseWriter, r *http.Request, message string, status int) {
+func (c *Controller) orderForm(
+	w http.ResponseWriter,
+	r *http.Request,
+	message string,
+	status int,
+	errors ...map[string]string,
+) {
 	p := shared.Page{
 		Title:   "New order",
 		Kind:    "order-new",
 		Error:   message,
 		Options: map[string][]shared.Option{},
 		Values:  map[string]string{},
+	}
+	if len(errors) > 0 {
+		p.Errors = errors[0]
 	}
 	for _, name := range []string{"customers", "warehouses", "customer_addresses"} {
 		opts, err := c.Options(r.Context(), name)
@@ -43,20 +82,50 @@ func (c *Controller) orderForm(w http.ResponseWriter, r *http.Request, message s
 		}
 		p.Options[name] = opts
 	}
-	for _, key := range []string{"customer_id", "warehouse_id", "address_id"} {
+	if u := shared.CurrentUser(r); u != nil && u.HasPermission("catalog.customer_addresses:create") {
+		p.Options["customer_addresses"] = append(
+			p.Options["customer_addresses"],
+			shared.Option{Value: "new", Label: "+ Add a new address"},
+		)
+	}
+	for _, key := range []string{
+		"customer_id",
+		"warehouse_id",
+		"address_id",
+		"recipient_name",
+		"phone",
+		"address_line",
+		"city",
+	} {
 		p.Values[key] = r.PostForm.Get(key)
 	}
 	c.Render(w, r, p, status)
 }
 func (c *Controller) Create(w http.ResponseWriter, r *http.Request) {
-	id, err := (Service{DB: c.DB}).CreateDraft(
-		r.Context(),
-		model.Draft{
-			CustomerID:  shared.IntForm(r, "customer_id"),
-			WarehouseID: shared.IntForm(r, "warehouse_id"),
-			AddressID:   shared.IntForm(r, "address_id"),
-		},
-	)
+	d := model.Draft{
+		CustomerID:  shared.IntForm(r, "customer_id"),
+		WarehouseID: shared.IntForm(r, "warehouse_id"),
+		AddressID:   shared.IntForm(r, "address_id"),
+	}
+	if r.PostForm.Get("address_id") == "new" {
+		resource, _ := shared.ResourceByName("customer_addresses")
+		values := map[string]string{}
+		for _, key := range []string{"customer_id", "recipient_name", "phone", "address_line", "city"} {
+			values[key] = strings.TrimSpace(r.PostForm.Get(key))
+		}
+		errs := shared.ValidateFields(resource, values)
+		if len(errs) > 0 {
+			c.orderForm(w, r, "Check the fields below before continuing.", 422, errs)
+			return
+		}
+		d.NewAddress = &model.CustomerAddress{
+			RecipientName: values["recipient_name"],
+			Phone:         values["phone"],
+			AddressLine:   values["address_line"],
+			City:          values["city"],
+		}
+	}
+	id, err := (Service{DB: c.DB, Cache: c.Cache}).CreateDraft(r.Context(), d)
 	if shared.ScopedFailure(w, r, err) {
 		return
 	}

@@ -1,5 +1,7 @@
 import {app} from "./app/runtime.ts";
 import {startNavigation} from "./app/navigation.ts";
+import {initializeOrderFilters} from "./components/order-filters.ts";
+import {initializeOrderAddress} from "./components/order-address.ts";
 import {initializeAutocomplete} from "./components/autocomplete.ts";
 import {initializeTags} from "./components/tags.ts";
 import {initializeSidebar} from "./components/sidebar.ts";
@@ -13,6 +15,6 @@ import {initializePermissionGroups} from "./components/permission-groups.ts";
 import {initializeForms} from "./components/forms.ts";
 
 // Component order matters: validation uses autocomplete proxies and number formatting.
-app.initializers.push(initializeAutocomplete, initializeTags, initializeSidebar, initializeNumbers, initializeOrderItems, initializeOrderProductDialog, initializeForms, initializePermissionGroups, initializeInventoryFilters, initializePasswords, initializePagination);
+app.initializers.push(initializeOrderFilters, initializeOrderAddress, initializeAutocomplete, initializeTags, initializeSidebar, initializeNumbers, initializeOrderItems, initializeOrderProductDialog, initializeForms, initializePermissionGroups, initializeInventoryFilters, initializePasswords, initializePagination);
 window.CatalogDesk = app;
 startNavigation();

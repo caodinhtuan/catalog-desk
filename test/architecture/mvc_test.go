@@ -21,7 +21,7 @@ func TestMVCLayerBoundaries(t *testing.T) {
 		"model":         {}, "security": {},
 		"cache":      {"config": true},
 		"repository": {"model": true, "security": true, "cache": true},
-		"modules":    {"model": true, "repository": true, "security": true, "i18n": true, "web": true, "modules": true},
+		"modules":    {"cache": true, "model": true, "repository": true, "security": true, "i18n": true, "web": true, "modules": true},
 	}
 	for _, layer := range []string{
 		"config",

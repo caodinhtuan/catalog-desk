@@ -39,3 +39,8 @@ AUTHZ_BENCH_SAMPLES ?= 300
 .PHONY: benchmark-authz
 benchmark-authz:
 	AUTHZ_BENCH_REPORT="$(AUTHZ_BENCH_REPORT)" AUTHZ_BENCH_SAMPLES="$(AUTHZ_BENCH_SAMPLES)" go test ./test/authorization -run '^TestAuthorizationPerformanceReport$$' -count=1 -v
+
+DB_CACHE_BENCH_REPORT ?= /tmp/catalog-db-cache-benchmark.json
+.PHONY: benchmark-db-cache
+benchmark-db-cache:
+	DB_CACHE_BENCH_REPORT="$(DB_CACHE_BENCH_REPORT)" go test ./test/cache -run '^TestReadCachePerformanceReport$$' -count=1 -v

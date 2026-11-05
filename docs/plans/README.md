@@ -21,8 +21,8 @@ tests, deploy hoặc kiểm tra database. Kết quả `make check build` và ben
 ## Plan mới — 05/11/2026
 
 [08 — Database read cache](database_cache/plan-08-database-cache.md): đã thống nhất hướng giải pháp,
-chưa triển khai. Phạm vi workspace settings và catalog options; cache-aside, xóa sau commit,
-outbox retry, kiểm thử và benchmark giảm query DB. Tiến độ 08A–08D theo checklist trong plan.
+08A–08C đã triển khai; 08D local checks/benchmark pass, còn staging/production rollout. Phạm vi workspace
+settings và catalog options; cache-aside, xóa sau commit, outbox retry. Evidence theo checklist trong plan.
 
 ## Thứ tự tiếp tục
 

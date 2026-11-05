@@ -3,27 +3,8 @@
 @import "./layout.css";
 @import "./components.css";
 @import "./validation.css";
+@import "./theme.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @source "../../internal/web/view/templates";
-
-@layer utilities {
-  @variant dark {
-    .app-body .bg-white:not([class*="dark:bg-"]) { background-color: var(--color-slate-900); }
-    .app-body .bg-slate-50:not([class*="dark:bg-"]) { background-color: var(--color-slate-950); }
-    .app-body .bg-slate-100:not([class*="dark:bg-"]) { background-color: var(--color-slate-800); }
-
-    .app-body .text-slate-950:not([class*="dark:text-"]) { color: var(--color-slate-100); }
-    .app-body .text-slate-900:not([class*="dark:text-"]) { color: var(--color-slate-100); }
-    .app-body .text-slate-800:not([class*="dark:text-"]) { color: var(--color-slate-200); }
-    .app-body .text-slate-700:not([class*="dark:text-"]) { color: var(--color-slate-300); }
-    .app-body .text-slate-600:not([class*="dark:text-"]) { color: var(--color-slate-400); }
-    .app-body .text-slate-500:not([class*="dark:text-"]) { color: var(--color-slate-400); }
-    .app-body .text-slate-400:not([class*="dark:text-"]) { color: var(--color-slate-500); }
-
-    .app-body .border-slate-100:not([class*="dark:border-"]),
-    .app-body .border-slate-200:not([class*="dark:border-"]) { border-color: var(--color-slate-800); }
-    .app-body .border-slate-300:not([class*="dark:border-"]) { border-color: var(--color-slate-700); }
-  }
-}

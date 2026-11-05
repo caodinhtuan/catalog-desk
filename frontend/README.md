@@ -30,6 +30,16 @@ frontend/
   build.ts                     # Bundle TypeScript bằng esbuild, copy favicon
 ```
 
+CSS có một nơi quản lý cho mỗi nhóm: `app.css` chỉ import/khai báo Tailwind; `base.css` cho HTML defaults;
+`layout.css` cho app shell/sidebar/table layout; `components.css` cho component dùng chung;
+`validation.css` cho fields, lỗi và trạng thái validation; `theme.css` cho dark utility fallbacks.
+Không thêm lại `.field-error` hoặc `[aria-invalid]` vào base/components. Component hidden states được
+gom một chỗ; giữ specificity và thứ tự layers khi sửa. Sửa source rồi `npm run build`, không sửa CSS build.
+
+Orders dùng `components/order-address.ts` để chọn địa chỉ theo customer và bật fieldset tạo mới;
+`components/order-filters.ts` thu gọn bộ lọc trên mobile. Autocomplete đọc options hiện tại khi mở,
+nên các địa chỉ bị ẩn/disabled sau khi đổi customer không xuất hiện lại trong kết quả tìm kiếm.
+
 Ví dụ component:
 
 ```ts

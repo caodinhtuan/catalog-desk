@@ -42,6 +42,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <form class="flex items-center gap-2" method="get" data-page-size-form>
                 {{if .Query}}<input type="hidden" name="q" value="{{.Query}}">{{end}}
+                {{range $key,$value:=.PaginationFilters}}<input type="hidden" name="{{$key}}" value="{{$value}}">{{end}}
                 <label class="mb-0! text-xs font-normal! text-slate-500" for="page_size">
                     {{.T "Rows per page"}}
                 </label>
@@ -56,7 +57,7 @@
                 <button class="btn btn-secondary btn-small" data-page-size-apply>{{.T "Apply"}}</button>
             </form>
             {{if .Previous}}
-                <a class="btn btn-secondary btn-small" href="?page={{.Previous}}&amp;page_size={{.PageSize}}&amp;q={{.Query}}">
+                <a class="btn btn-secondary btn-small" href="{{.PageURL .Previous}}">
                     {{$.T "← Previous"}}
                 </a>
             {{else}}
@@ -66,7 +67,7 @@
                 </span>
             {{end}}
             {{if .Next}}
-                <a class="btn btn-secondary btn-small"  href="?page={{.Next}}&amp;page_size={{.PageSize}}&amp;q={{.Query}}">
+                <a class="btn btn-secondary btn-small"  href="{{.PageURL .Next}}">
                     {{$.T "Next →"}}
                 </a>
             {{else}}
@@ -98,9 +99,9 @@
                         {{.T "Select"}} {{.Label}}
                     </option>
                     {{range .Options}}
-                        <option value="{{.Value}}" data-status="{{.Status}}"
+                        <option value="{{.Value}}" data-status="{{.Status}}" {{if .ParentValue}}data-parent-value="{{.ParentValue}}"{{end}}
                             {{if eq .Value $field.Value}}selected{{end}}>
-                            {{.Label}}
+                            {{if eq .Value "new"}}{{$.T .Label}}{{else}}{{.Label}}{{end}}
                             {{if and .Status (not $.HideOptionStatus)}}· {{$.T .Status}}{{end}}
                         </option>
                     {{end}}

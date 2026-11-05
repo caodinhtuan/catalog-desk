@@ -3,6 +3,7 @@ package orders
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/repository"
@@ -10,9 +11,30 @@ import (
 
 type Repository struct{ DB *sql.DB }
 
-func (r Repository) List(ctx context.Context, page, pageSize int) ([]repository.Row, error) {
+func (r Repository) List(ctx context.Context, page, pageSize int, filters ...Filters) ([]repository.Row, error) {
 	pageSize = repository.PageSize(pageSize)
 	page = max(1, min(page, 1000000))
+	predicate := repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))
+	args := []any{pageSize + 1, (page - 1) * pageSize}
+	add := func(clause string, value any) {
+		args = append(args, value)
+		predicate += fmt.Sprintf(" AND "+clause, len(args))
+	}
+	if len(filters) > 0 {
+		f := filters[0]
+		if f.Status != "" {
+			add("o.status=$%d", f.Status)
+		}
+		if f.CustomerID > 0 {
+			add("o.customer_id=$%d", f.CustomerID)
+		}
+		if !f.CreatedFrom.IsZero() {
+			add("o.created_at >= $%d", f.CreatedFrom.UTC().Format("2006-01-02T15:04:05.000Z"))
+		}
+		if !f.CreatedBefore.IsZero() {
+			add("o.created_at < $%d", f.CreatedBefore.UTC().Format("2006-01-02T15:04:05.000Z"))
+		}
+	}
 	rows, err := repository.RecordQuery(
 		ctx,
 		r.DB,
@@ -21,10 +43,9 @@ func (r Repository) List(ctx context.Context, page, pageSize int) ([]repository.
 				JOIN customers c ON c.id=o.customer_id 
 				JOIN warehouses w ON w.id=o.warehouse_id
 				WHERE `+
-			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))+
+			predicate+
 			` ORDER BY o.id DESC LIMIT $1 OFFSET $2`,
-		pageSize+1,
-		(page-1)*pageSize,
+		args...,
 	)
 	if err != nil {
 		return nil, err

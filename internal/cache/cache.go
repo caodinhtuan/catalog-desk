@@ -146,7 +146,9 @@ func Entries(resource string) []string {
 		return []string{"workspace:settings"}
 	case "products":
 		return []string{"options:products:all", "options:products:active"}
-	case "categories", "brands", "tags", "customers", "customer_addresses", "warehouses":
+	case "customer_addresses":
+		return []string{"options:customer_addresses:all", "options:customer_addresses:v2:all"}
+	case "categories", "brands", "tags", "customers", "warehouses":
 		return []string{"options:" + resource + ":all"}
 	default:
 		return nil

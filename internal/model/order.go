@@ -14,4 +14,7 @@ type OrderDetail struct {
 }
 
 // Draft is a create command, not a database row.
-type Draft struct{ CustomerID, WarehouseID, AddressID int64 }
+type Draft struct {
+	CustomerID, WarehouseID, AddressID int64
+	NewAddress                         *CustomerAddress
+}

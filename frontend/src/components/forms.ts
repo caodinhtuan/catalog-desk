@@ -8,8 +8,8 @@ export function initializeForms(signal: AbortSignal): void {
     const t = (key: string, values: Record<string, string | number | bigint> = {}) => Object.entries(values).reduce(
         (message, [name, value]) => message.replaceAll(`{${name}}`, String(value)), dictionary[key] || key
     );
-    const controlsFor = (form: HTMLFormElement): FormControl[] => [...form.querySelectorAll<FormControl>(".field input:not([type=hidden]), .field select, .field textarea")]
-        .filter(control => !control.disabled && control.type !== "checkbox" && !control.hasAttribute("data-autocomplete-input"));
+    const controlsFor = (form: HTMLFormElement, includeDisabled = false): FormControl[] => [...form.querySelectorAll<FormControl>(".field input:not([type=hidden]), .field select, .field textarea")]
+        .filter(control => (includeDisabled || !control.matches(':disabled')) && control.type !== "checkbox" && !control.hasAttribute("data-autocomplete-input"));
     const fieldLabel = (control: FormControl) => (control._autocompleteInput || control).labels?.[0]?.textContent.replace(/\s*\*\s*$/, "").trim() || control.name;
 
     function messageFor(control: FormControl, form: HTMLFormElement): string {
@@ -119,7 +119,8 @@ export function initializeForms(signal: AbortSignal): void {
     }
 
     for (const form of document.querySelectorAll<HTMLFormElement>('form[method="post"]')) {
-        const controls = controlsFor(form);
+        // Bind controls that can be enabled later, including the inline delivery fieldset.
+        const controls = controlsFor(form, true);
         if (!controls.length) continue;
         form.noValidate = true;
         for (const control of controls) {
@@ -141,6 +142,7 @@ export function initializeForms(signal: AbortSignal): void {
                 control.dataset.serverMessage = feedbackFor(control).textContent.trim();
             }
             const validate = () => {
+                if (control.matches(':disabled')) return;
                 let message = messageFor(control, form);
                 if (!message && control.dataset.serverMessage && control.value === control.dataset.serverValue) message = control.dataset.serverMessage;
                 showFieldError(control, message);
@@ -154,7 +156,7 @@ export function initializeForms(signal: AbortSignal): void {
                 // Server errors can depend on several fields (for example email/password).
                 // Once input changes, clear that response's errors and recheck locally.
                 for (const other of controls) {
-                    if (other.dataset.serverMessage) {
+                    if (!other.matches(':disabled') && other.dataset.serverMessage) {
                         delete other.dataset.serverMessage;
                         showFieldError(other, messageFor(other, form));
                     }
@@ -169,11 +171,12 @@ export function initializeForms(signal: AbortSignal): void {
         }
         form.addEventListener("submit", event => {
             form.dataset.submitted = "true";
-            for (const control of controls) {
+            const enabled = controlsFor(form);
+            for (const control of enabled) {
                 const server = control.value === control.dataset.serverValue ? control.dataset.serverMessage : "";
                 showFieldError(control, messageFor(control, form) || server || "");
             }
-            const first = controls.find(control => control.getAttribute("aria-invalid") === "true");
+            const first = enabled.find(control => control.getAttribute("aria-invalid") === "true");
             updateSummary(form, true);
             if (first) {
                 event.preventDefault();

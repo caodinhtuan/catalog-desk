@@ -1,6 +1,6 @@
 # Plan 08 — Redis cache cho các truy vấn DB lặp lại
 
-Ngày lập: 05/11/2026. **Trạng thái: đã thống nhất hướng giải pháp, chưa triển khai.**
+Ngày lập: 05/11/2026. **Trạng thái: 08A–08C đã triển khai; 08D đã xác minh local, còn rollout staging/production.**
 
 ## 1. Mục tiêu và hiện trạng
 
@@ -153,11 +153,11 @@ Labels chỉ theo resource cố định, không dùng user ID/query/token. Bổ 
 
 ## 7. Các phase triển khai
 
-- [ ] **08A — Baseline và nền tảng:** đo query workspace/options; tạo cache package, config/lifecycle,
+- [x] **08A — Baseline và nền tảng:** đo query workspace/options; tạo cache package, config/lifecycle,
   token/Lua, singleflight, giới hạn fallback; kiểm thử hit/miss/concurrency/outage.
-- [ ] **08B — Workspace hoàn chỉnh:** migration/outbox/worker; cache `Get`, invalidation `Save`,
+- [x] **08B — Workspace hoàn chỉnh:** migration/outbox/worker; cache `Get`, invalidation `Save`,
   bỏ query lặp ở settings; kiểm thử commit/rollback, outage và crash-retry.
-- [ ] **08C — Options:** permission gate trước cache; inject dependencies tại catalog/order/inventory;
+- [x] **08C — Options:** permission gate trước cache; inject dependencies tại catalog/order/inventory;
   bao phủ Save/Delete, active products, cascade, seed/reset và direct SQL.
 - [ ] **08D — Verification và rollout:** checks/integration cô lập, benchmark DB-only/cache,
   README/runbook; bật staging, quan sát DB load/backlog rồi mới production.
@@ -198,5 +198,38 @@ feature tắt; trước khi bật lại hoặc sau restore, xoay namespace và x
 
 ## 10. Evidence hiện tại
 
-Chỉ lập tài liệu và liên kết mục lục. Chưa triển khai code/migration/config, chưa chạy benchmark hoặc
-tests của solution mới. Các checklist trên đều còn mở.
+Ngày 05/11/2026:
+
+- Đã có `internal/cache`, config, composition/lifecycle, workspace/options integration và migration
+  `0008_business_cache_outbox.sql`. Save/Delete xóa sau commit; worker retry event theo batch.
+- Trigger/outbox đã kiểm thử với direct SQL, rollback, TRUNCATE, cascade và seed reset.
+- Race tests bao phủ cache hit/TTL, corrupt/oversized payload, Redis lỗi, canceled waiter, giới hạn
+  loads, token chống stale fill, startup gate, hai cache clients và ack không xóa event đang locked.
+  Hai clients mô phỏng instances trong cùng process; chưa phải rehearsal hai OS processes.
+- HTTP tests xác minh settings tái dùng request context, cache capacity trả 503 và metrics vẫn Basic Auth.
+- `make check build` pass với PostgreSQL tạm riêng tại cổng 55441, schema cô lập theo test và Redis
+  process tạm. Benchmark opt-in được chạy riêng không dùng race instrumentation; skip mặc định của
+  benchmark trong full suite là có chủ ý, integration cache/migration/seed đã thực sự chạy.
+- [Benchmark JSON](benchmark-local-2026-11-05.json): 502 products, 1.000 requests, concurrency 8;
+  mỗi request gọi workspace + product options qua production repository API. pgx tracer ghi nhận
+  DB-only **2.000 SQL calls**, warm cache **0**; cả hai không có DB pool waits.
+- DB-only p50/p95 **0,629 / 1,029 ms**; cache **1,036 / 1,543 ms**. Redis/JSON làm latency tăng ở
+  workload local này; bằng chứng chứng minh giảm query, không chứng minh cải thiện latency.
+- Idle outbox poll trung bình **0,103 ms** trong 10 polls local, gồm Redis PING, hai SELECT và
+  transaction BEGIN/COMMIT; workload đo reads không chạy background worker song song.
+- Đã bổ sung `.env.example`, README/runbook, metrics và `make benchmark-db-cache`.
+
+Chưa bật feature trên DB ứng dụng hoặc deploy. 08D còn staging/production load/outage rehearsal,
+metrics alert wiring, browser với live cache và multi-process verification trên môi trường triển khai.
+Không đánh dấu toàn bộ Plan 08 hoàn tất trước khi có các evidence đó.
+
+### Bổ sung khi triển khai luồng orders
+
+`customer_addresses` options thêm `ParentValue` để frontend lọc theo customer. Projection mới dùng
+entry `options:customer_addresses:v2:all`; invalidation xóa cả entry cũ và mới để không đọc thiếu
+metadata từ payload release trước. Tạo địa chỉ trong draft transaction cũng invalidation sau commit,
+và có outbox retry như CRUD address. Không thay đổi permission-only authorization.
+
+Browser local đã chạy app thực với `DB_CACHE_ENABLED=true` trên PostgreSQL/Redis tạm: tự chọn địa chỉ,
+đổi customer, tạo địa chỉ mới cùng draft, filters và layout mobile light/dark pass. Staging/production
+rollout và multi-process outage rehearsal vẫn chưa được thực hiện.

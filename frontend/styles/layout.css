@@ -1,44 +1,163 @@
 @layer components {
-  html[data-navigating="true"]::before { content: ""; @apply fixed inset-x-0 top-0 z-50 h-0.5 bg-emerald-600; }
-  html:has(> body.app-body) { @apply h-dvh overflow-clip; }
-  .app-body { @apply h-dvh overflow-hidden; }
-  .app-shell { @apply flex h-dvh overflow-hidden; }
-  .app-workspace { @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-300; }
-  .app-workspace > header { @apply shrink-0; }
-  .mobile-navigation { @apply max-h-[45dvh] shrink-0 overflow-y-auto; }
-  .app-main { @apply mx-auto min-h-0 w-full max-w-400 flex-1 overflow-y-auto overscroll-contain px-4 py-6; }
-  .app-main--table { @apply flex flex-col overflow-hidden; }
-  .app-main--table > :not(.page-content) { @apply shrink-0; }
-  .page-content--table { @apply flex min-h-0 flex-1 flex-col; }
-  .data-table-card { @apply flex min-h-0 flex-1 flex-col; }
-  .data-table-card > :not(.table-container) { @apply shrink-0; }
-  .data-table-card > .table-container { @apply min-h-0 flex-1; max-height: none; }
-  .page-heading { @apply mb-6 gap-4; }
-  .app-footer { @apply mt-8; }
-  .app-main--table > .app-footer { @apply mt-4; }
-  .table-pagination { @apply flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4; }
-  .sidebar-top { @apply flex h-20 shrink-0 items-center gap-2 border-b border-slate-100 px-4 dark:border-slate-800; }
-  .sidebar-brand { @apply flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600; }
-  .sidebar-brand-mark { @apply flex size-8 shrink-0 items-center justify-center rounded-lg border border-emerald-700 bg-emerald-800 text-white shadow-xs dark:bg-emerald-700; }
-  .sidebar-brand-copy { @apply block min-w-0 flex-1; }
-  .sidebar-brand-title { @apply block truncate text-[13px] leading-5 font-semibold tracking-tight text-slate-900 dark:text-slate-100; }
-  .sidebar-brand-subtitle { @apply block truncate text-[10px] leading-4 font-medium text-slate-500 dark:text-slate-400; }
-  .sidebar-toggle { @apply flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 text-slate-600 shadow-xs hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700; }
-  .sidebar[data-collapsed="true"] .sidebar-top { @apply justify-center gap-0 px-0; }
-  .sidebar[data-collapsed="true"] [data-sidebar-collapse-icon],
-  .sidebar:not([data-collapsed="true"]) [data-sidebar-expand-icon] { display: none; }
+    html[data-navigating="true"]::before {
+        content: "";
+        @apply fixed inset-x-0 top-0 z-50 h-0.5 bg-emerald-600;
+    }
 
-  @media (max-width: 47.999rem) and (max-height: 44rem) {
-    .app-main--table { @apply py-3; }
-    .app-main--table > .page-heading { @apply mb-3 gap-2; }
-    .app-main--table > .app-footer,
-    .app-main--table > .page-heading p { display: none; }
-    .data-table-card > .card-heading { @apply px-3 py-3; }
-    .table-pagination { @apply gap-2 px-3 py-2; }
-  }
-}
+    html:has(> body.app-body) {
+        @apply h-dvh overflow-clip;
+    }
 
-html[data-theme="dark"] .app-workspace {
-  background-color: var(--color-slate-950);
-  color: var(--color-slate-300);
+    .app-body {
+        @apply h-dvh overflow-hidden;
+    }
+
+    .app-shell {
+        @apply flex h-dvh overflow-hidden;
+    }
+
+    .app-workspace {
+        @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-300;
+    }
+
+    .app-workspace > header {
+        @apply shrink-0;
+    }
+
+    .mobile-navigation {
+        @apply max-h-[45dvh] shrink-0 overflow-y-auto;
+    }
+
+    .app-main {
+        @apply mx-auto min-h-0 w-full max-w-400 flex-1 overflow-y-auto overscroll-contain px-4 py-6;
+    }
+
+    .app-main--table {
+        @apply flex flex-col overflow-hidden;
+    }
+
+    .page-content--table,
+    .data-table-card {
+        @apply flex min-h-0 flex-1 flex-col;
+    }
+
+    .app-main--table > :not(.page-content),
+    .data-table-card > :not(.table-container) {
+        @apply shrink-0;
+    }
+
+    .data-table-card > .table-container {
+        @apply min-h-0 flex-1;
+        max-height: none;
+    }
+
+    .page-heading {
+        @apply mb-6 gap-4;
+    }
+
+    .app-footer {
+        @apply mt-8;
+    }
+
+    .app-main--table > .app-footer {
+        @apply mt-4;
+    }
+
+    .table-pagination {
+        @apply flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4;
+    }
+
+    .sidebar {
+        @apply w-60;
+        transition: width 180ms ease;
+    }
+
+    .sidebar[data-collapsed="true"] {
+        @apply md:w-18;
+    }
+
+    .sidebar[data-collapsed="true"] [data-sidebar-label] {
+        @apply md:hidden;
+    }
+
+    .sidebar[data-collapsed="true"] nav {
+        @apply px-2;
+    }
+
+    .sidebar[data-collapsed="true"] .nav-link {
+        @apply justify-center px-2.5;
+    }
+
+    .sidebar[data-collapsed="true"] .sidebar-account {
+        @apply px-2;
+    }
+
+    .sidebar[data-collapsed="true"] .sidebar-account a {
+        @apply justify-center px-1;
+    }
+
+    .sidebar[data-collapsed="true"] .sidebar-account button {
+        @apply justify-center px-2;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sidebar {
+            transition: none;
+        }
+    }
+
+    .sidebar-top {
+        @apply flex h-20 shrink-0 items-center gap-2 border-b border-slate-100 px-4 dark:border-slate-800;
+    }
+
+    .sidebar-brand {
+        @apply flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600;
+    }
+
+    .sidebar-brand-mark {
+        @apply flex size-8 shrink-0 items-center justify-center rounded-lg border border-emerald-700 bg-emerald-800 text-white shadow-xs dark:bg-emerald-700;
+    }
+
+    .sidebar-brand-copy {
+        @apply block min-w-0 flex-1;
+    }
+
+    .sidebar-brand-title {
+        @apply block truncate text-[13px] leading-5 font-semibold tracking-tight text-slate-900 dark:text-slate-100;
+    }
+
+    .sidebar-brand-subtitle {
+        @apply block truncate text-[10px] leading-4 font-medium text-slate-500 dark:text-slate-400;
+    }
+
+    .sidebar-toggle {
+        @apply flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 text-slate-600 shadow-xs hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700;
+    }
+
+    .sidebar[data-collapsed="true"] .sidebar-top {
+        @apply justify-center gap-0 px-0;
+    }
+
+    @media (max-width: 47.999rem) and (max-height: 44rem) {
+        .app-main--table {
+            @apply py-3;
+        }
+
+        .app-main--table > .page-heading {
+            @apply mb-3 gap-2;
+        }
+
+        .app-main--table > .app-footer,
+        .app-main--table > .page-heading p {
+            display: none;
+        }
+
+        .data-table-card > .card-heading {
+            @apply px-3 py-3;
+        }
+
+        .table-pagination {
+            @apply gap-2 px-3 py-2;
+        }
+    }
 }

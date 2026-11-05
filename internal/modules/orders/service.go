@@ -6,6 +6,10 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"catalog-desk/internal/cache"
 
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/modules/inventory"
@@ -13,11 +17,14 @@ import (
 )
 
 // Service owns order transactions and coordinates inventory/product repositories.
-type Service struct{ DB *sql.DB }
+type Service struct {
+	DB    *sql.DB
+	Cache *cache.Cache
+}
 
 // CreateDraft copies the selected customer's address into the order snapshot.
 func (s Service) CreateDraft(ctx context.Context, d model.Draft) (int64, error) {
-	if d.CustomerID < 1 || d.WarehouseID < 1 || d.AddressID < 1 {
+	if d.CustomerID < 1 || d.WarehouseID < 1 || (d.AddressID < 1 && d.NewAddress == nil) {
 		return 0, &model.RuleError{Message: "Choose a customer, warehouse and delivery address."}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -34,6 +41,27 @@ func (s Service) CreateDraft(ctx context.Context, d model.Draft) (int64, error) 
 		return 0, err
 	}
 
+	if d.NewAddress != nil {
+		user, _, system := model.Authorization(ctx)
+		if !system && (user == nil || !user.HasPermission("catalog.customer_addresses:create")) {
+			return 0, model.ErrForbidden
+		}
+		if d.AddressID > 0 {
+			return 0, &model.RuleError{Message: "Choose an existing address or create a new address."}
+		}
+		a := *d.NewAddress
+		for _, f := range []struct {
+			value *string
+			max   int
+		}{{&a.RecipientName, 200}, {&a.Phone, 32}, {&a.AddressLine, 500}, {&a.City, 100}} {
+			*f.value = strings.TrimSpace(*f.value)
+			if *f.value == "" || utf8.RuneCountInString(*f.value) > f.max {
+				return 0, &model.RuleError{Message: "Enter valid recipient, phone, address and city for the new delivery address."}
+			}
+		}
+		a.CustomerID = d.CustomerID
+		d.NewAddress = &a
+	}
 	store := orderTx{repository.Transaction{Tx: tx}}
 	c, err := store.CustomerForShare(ctx, d.CustomerID)
 	if err != nil {
@@ -49,6 +77,12 @@ func (s Service) CreateDraft(ctx context.Context, d model.Draft) (int64, error) 
 	if w.Status != "active" {
 		return 0, &model.RuleError{Message: "Choose an active warehouse."}
 	}
+	if d.NewAddress != nil {
+		d.AddressID, err = store.CreateDeliveryAddress(ctx, *d.NewAddress)
+		if err != nil {
+			return 0, err
+		}
+	}
 	id, err := store.CreateOrder(ctx, d)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, &model.RuleError{Message: "Choose a delivery address belonging to the selected customer."}
@@ -57,7 +91,13 @@ func (s Service) CreateDraft(ctx context.Context, d model.Draft) (int64, error) 
 		return 0, err
 	}
 
-	return id, tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	if d.NewAddress != nil {
+		s.Cache.AfterCommit(ctx, "customer_addresses")
+	}
+	return id, nil
 }
 func total(ctx context.Context, tx *sql.Tx, id int64) error {
 	store := orderTx{repository.Transaction{Tx: tx}}

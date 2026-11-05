@@ -11,7 +11,7 @@ hướng
 SPA.
 
 Stack: **Go 1.26.0 + net/http + html/template → database/sql/pgx → PostgreSQL host**;
-frontend **TypeScript 7 + Tailwind 4 + esbuild**, build bằng **Node 24+**. Redis là authorization cache tùy chọn,
+frontend **TypeScript 7 + Tailwind 4 + esbuild**, build bằng **Node 24+**. Redis là authorization/business read cache tùy chọn,
 PostgreSQL luôn là nguồn grants/session/business data.
 Xem [stack và dependency versions](architecture/README.md#tech-stack).
 

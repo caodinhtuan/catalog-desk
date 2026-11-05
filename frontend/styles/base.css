@@ -1,70 +1,69 @@
 @layer base {
-  body {
-    @apply m-0 bg-slate-50 font-sans text-sm leading-relaxed text-slate-700 antialiased dark:bg-slate-950 dark:text-slate-300;
-  }
+    body {
+        @apply m-0 bg-slate-50 font-sans text-sm leading-relaxed text-slate-700 antialiased dark:bg-slate-950 dark:text-slate-300;
+    }
 
-  a {
-    @apply text-emerald-700 no-underline hover:underline dark:text-emerald-400;
-  }
+    a {
+        @apply text-emerald-700 no-underline hover:underline dark:text-emerald-400;
+    }
 
-  h1 {
-    @apply text-2xl font-semibold tracking-tight text-slate-950 dark:text-white;
-  }
+    h1 {
+        @apply text-2xl font-semibold tracking-tight text-slate-950 dark:text-white;
+    }
 
-  h2 {
-    @apply mb-3 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100;
-  }
+    h2 {
+        @apply mb-3 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100;
+    }
 
-  p {
-    @apply mb-3;
-  }
+    p {
+        @apply mb-3;
+    }
 
-  small {
-    @apply text-xs text-slate-500;
-  }
+    small {
+        @apply text-xs text-slate-500;
+    }
 
-  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select {
-    @apply w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none focus:ring-3 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200;
-  }
+    input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select {
+        @apply w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none focus:ring-3 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200;
+    }
 
-  input[type="checkbox"] {
-    @apply size-4 shrink-0 accent-emerald-700;
-  }
+    input[type="checkbox"] {
+        @apply size-4 shrink-0 accent-emerald-700;
+    }
 
-  [aria-invalid="true"] {
-    @apply border-red-600 ring-1 ring-red-600;
-  }
+    button {
+        @apply inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-emerald-700 px-4 py-2 font-semibold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600;
+    }
 
-  button {
-    @apply inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-emerald-700 px-4 py-2 font-semibold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600;
-  }
+    label:not(:has(input[type="checkbox"])) {
+        @apply mb-1.5 block text-xs font-semibold;
+    }
 
-  label:not(:has(input[type="checkbox"])) {
-    @apply mb-1.5 block text-xs font-semibold;
-  }
+    fieldset {
+        @apply mb-5 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700;
+    }
 
-  fieldset {
-    @apply mb-5 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700;
-  }
+    table {
+        @apply w-full border-collapse whitespace-nowrap text-left;
+    }
 
-  table {
-    @apply w-full border-collapse whitespace-nowrap text-left;
-  }
+    th {
+        @apply border-b border-slate-200 bg-slate-50/80 px-5 py-3 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400;
+    }
 
-  th {
-    @apply border-b border-slate-200 bg-slate-50/80 px-5 py-3 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400;
-  }
+    td {
+        @apply max-w-75 overflow-hidden border-b border-slate-100 px-5 py-3.5 text-ellipsis dark:border-slate-800;
+    }
 
-  td {
-    @apply max-w-75 overflow-hidden border-b border-slate-100 px-5 py-3.5 text-ellipsis dark:border-slate-800;
-  }
+    tr:last-child td {
+        @apply border-b-0;
+    }
 
-  tr:last-child td {
-    @apply border-b-0;
-  }
-}
+    html[data-theme="dark"] {
+        color-scheme: dark;
+    }
 
-@layer base {
-  html[data-theme="dark"] { color-scheme: dark; }
-  html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="light"] {
+        color-scheme: light;
+    }
 }

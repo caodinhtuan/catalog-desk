@@ -333,3 +333,22 @@ guidance translate correctly into Vietnamese.
 
 Đã loại bỏ theo yêu cầu Tuan trong migration 0007: không còn owner/shared/assigned hoặc giới hạn từng bản ghi.
 Hiện kiểm tra `HasPermission(code)` cho toàn resource/action; xem [RBAC hiện tại](../rbac/design.md#model).
+
+### Orders: địa chỉ và bộ lọc — 05/11/2026
+
+Form tạo đơn tự chọn địa chỉ mới nhất (ID giảm dần) của customer đang chọn; giữ lựa chọn hợp lệ khi
+render lại 422. Autocomplete chỉ hiện địa chỉ thuộc customer đó. `+ Thêm địa chỉ mới` bật fieldset ngay
+trong form nếu user có `catalog.customer_addresses:create`; địa chỉ được gắn vào customer được chọn
+và commit cùng draft order. Backend vẫn kiểm tra ownership/quyền; lỗi tạo đơn rollback cả địa chỉ.
+Không có primary-address field nên chưa tự suy luận địa chỉ ưu tiên theo nghiệp vụ khác.
+
+Danh sách orders lọc bằng GET theo `status`, `customer_id`, `created_from`, `created_to` (tính ngày
+UTC+7, bao gồm hết ngày kết thúc). Filter kết hợp bằng AND; được giữ trong pagination/page size.
+Ngày hoặc ID không hợp lệ trả 422 thay vì bỏ filter. Mobile thu gọn panel để giữ chiều cao bảng;
+validation errors tự mở panel. Desktop hiển thị panel; người dùng có thể đóng/mở thủ công.
+
+CSS đã gom sidebar về layout, fields/error về validation, tách theme và hợp nhất các rule trùng.
+Computed styles của 576 element/state comparisons khớp baseline light/dark, desktop/mobile,
+sidebar expanded/collapsed; reduced-motion run cũng không có khác biệt. Đây là fixture comparison,
+không thay cho kiểm tra mọi trang. Browser local với Redis bật đã kiểm tra tạo draft, đổi customer,
+địa chỉ mới, filters, mobile table viewport và light/dark.

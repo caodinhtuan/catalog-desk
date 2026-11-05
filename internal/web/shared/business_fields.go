@@ -28,6 +28,10 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 			RefField("warehouse_id", "Warehouse", "warehouses", true),
 			RefField("address_id", "Delivery address", "customer_addresses", true),
 		}
+		for _, f := range []Field{TextField("recipient_name", "Recipient", 200, true), TextField("phone", "Phone", 32, true), TextField("address_line", "Address", 500, true), TextField("city", "City", 100, true)} {
+			f.Ref = "order-new-address"
+			fields = append(fields, f)
+		}
 	case "order":
 		fields = []Field{
 			RefField("product_id", "Product", "products", true),
@@ -44,9 +48,15 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 	default:
 		return
 	}
-	if p.Error != "" && r.Method == "POST" && (p.Kind != "order" || r.PathValue("action") == "items") {
+	if p.Error != "" && len(p.Errors) == 0 && r.Method == "POST" && (p.Kind != "order" || r.PathValue("action") == "items") {
 		p.Errors = map[string]string{}
 		for _, f := range fields {
+			if f.Ref == "order-new-address" && r.PostForm.Get("address_id") != "new" {
+				continue
+			}
+			if f.Name == "address_id" && r.PostForm.Get(f.Name) == "new" {
+				continue
+			}
 			n := IntForm(r, f.Name)
 			if r.PostForm.Get(f.Name) == "" {
 				p.Errors[f.Name] = "This field is required."

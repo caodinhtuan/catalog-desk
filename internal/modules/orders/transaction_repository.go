@@ -9,6 +9,20 @@ import (
 
 type orderTx struct{ repository.Transaction }
 
+func (r orderTx) CreateDeliveryAddress(ctx context.Context, a model.CustomerAddress) (int64, error) {
+	var id int64
+	err := r.Tx.QueryRowContext(
+		ctx,
+		`INSERT INTO customer_addresses(customer_id,recipient_name,phone,address_line,city) VALUES($1,$2,$3,$4,$5) RETURNING id`,
+		a.CustomerID,
+		a.RecipientName,
+		a.Phone,
+		a.AddressLine,
+		a.City,
+	).Scan(&id)
+	return id, err
+}
+
 func (r orderTx) OrderForUpdate(ctx context.Context, id int64) (model.Order, error) {
 	var o model.Order
 	err := repository.RecordQueryRow(

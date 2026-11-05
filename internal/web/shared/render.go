@@ -48,6 +48,7 @@ type QuantityEdit struct {
 }
 
 type Page struct {
+	PaginationFilters                         map[string]string
 	EffectiveActions                          []EffectiveAction
 	AdjustmentOptions                         map[string][]Option
 	PolicyMode                                string

@@ -412,3 +412,53 @@ This local setup does not start automatically when the machine boots.
 > **Security note:** Use HTTPS when scraping across a network: Basic Auth does not encrypt credentials.
 > For local tests, the app and Prometheus listen on loopback. In production, restrict `/metrics` at the reverse proxy
 > to your Prometheus server as well.
+
+### Business read cache (workspace and options)
+
+Optional Redis cache now covers workspace settings and catalog form options. Permission gates run
+before options cache reads. Session checks and transactional price/stock decisions continue to use
+PostgreSQL. See [Plan 08 and local evidence](docs/plans/database_cache/plan-08-database-cache.md).
+
+1. Keep `DB_CACHE_ENABLED=false` and run `make migrate` to apply migration 0008.
+2. Configure a private `REDIS_URL` and a `DB_CACHE_KEY_PREFIX` unique to this environment/database
+   (for example `catalog-desk:local:catalog-dev:db`). All instances serving that DB must share it.
+3. Set `DB_CACHE_ENABLED=true`, then restart with `make run`. The worker drains pending invalidation
+   events before permitting cache hits. Redis outage falls back to bounded DB loads.
+
+Defaults and limits are in [.env.example](.env.example). Workspace TTL is 5 minutes; options TTL is
+1 minute. Saves/deletes invalidate after commit. DB triggers enqueue durable retry events, including
+for direct SQL and cascades; the worker retries with backoff. This is eventual consistency: a brief
+commit/delete window and already-running reads can return old data. TTL bounds stale cache entries.
+
+The dedicated business Redis pool can use up to `REDIS_POOL_SIZE` connections in addition to the
+existing authorization and rate-limit pools. Size aggregate Redis/DB capacity for all instances.
+Observe these metrics through the existing authenticated `/metrics` endpoint:
+
+- `catalog_desk_db_cache_operations_total{operation="hit|miss|load|error|rejected|invalidation|invalidation_error|shared"}`
+- `catalog_desk_db_cache_ready` (1 after startup/recovery backlog is drained)
+- `catalog_desk_db_cache_outbox_pending` and `catalog_desk_db_cache_outbox_oldest_seconds`
+
+Outbox gauges reflect the last successful database observation; they are shared DB state, so do not
+sum them across instances. Alert on increasing backlog/age, readiness stuck at 0 and DB load rejections.
+When the worker is disabled, inspect pending events with:
+
+```sql
+SELECT count(*), min(created_at) FROM cache_invalidation_outbox;
+```
+
+Rollback: set `DB_CACHE_ENABLED=false` and restart. Triggers still enqueue events; monitor backlog
+while disabled. Before re-enabling, rotate `DB_CACHE_KEY_PREFIX` and allow the worker to drain. Also
+rotate the prefix after DB restore or schema reset. Keep the migration and pending events; do not
+flush shared Redis or delete pending outbox rows.
+
+For local integration and benchmark, use a disposable `TEST_DATABASE_URL` and installed `redis-server`:
+
+```sh
+go test -race ./test/cache ./test/config
+make benchmark-db-cache
+```
+
+Tests start their own ephemeral Redis process. The benchmark measures actual repository SQL through
+pgx tracing and writes `/tmp/catalog-db-cache-benchmark.json`; it excludes HTTP/session queries.
+Reduced SQL count does not guarantee lower latency: Redis round trips and JSON processing can be
+slower than local PostgreSQL for small datasets. Staging/production load and outage checks remain required.

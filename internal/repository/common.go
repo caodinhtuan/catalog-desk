@@ -57,7 +57,10 @@ type Row struct {
 	ID    string
 	Cells []string
 }
-type Option struct{ Value, Label, Status string }
+type Option struct {
+	Value, Label, Status string
+	ParentValue          string `json:",omitempty"`
+}
 
 // ScanRows builds the shared table projection without feature-specific SQL.
 func ScanRows(rows *sql.Rows, count int) ([]Row, error) {

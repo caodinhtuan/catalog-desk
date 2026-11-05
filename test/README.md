@@ -9,6 +9,7 @@ Toàn bộ Go test nằm trong thư mục `test/`, dùng package bên ngoài đ�
 | `logger/`       | Structured format; App/access level filtering và Error chỉ ghi ERROR trở lên      |
 | `middleware/`   | Request ID/status/recovery, flush và không log secrets                            |
 | `config/`       | Dotenv literal values, process overrides, missing/malformed files                 |
+| `cache/`        | Business cache, invalidation/outbox, race/outage, permissions, HTTP và benchmark |
 | `frontend/`     | Number formatting with integer precision; run `make test-frontend`                |
 | `security/`     | Password hashing và policy codes                                                  |
 | `architecture/` | Ranh giới Model/Repository/Feature module/Controller                              |
@@ -115,3 +116,8 @@ song song `make check` hoặc load khác khi cần so số. [Report 06G](../docs
 reads.
 `go test ./test/model -run '^$' -bench BenchmarkRolePermissionLookup -benchmem` đo hit/miss ở 10/100/1000 grants.
 Chạy benchmark không bật race; xem [RBAC design](../docs/rbac/design.md#model) cho giới hạn và kết quả local.
+
+Business cache integration tests start disposable Redis processes and use isolated PostgreSQL schemas.
+Run `go test -race ./test/cache` with `TEST_DATABASE_URL` set. The opt-in `make benchmark-db-cache`
+measures actual SQL calls via pgx tracing, pool waits and p50/p95; the report defaults to
+`/tmp/catalog-db-cache-benchmark.json`. This repository workload excludes session and HTTP queries.

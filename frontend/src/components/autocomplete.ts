@@ -29,12 +29,12 @@ export function initializeAutocomplete(_signal: AbortSignal): void {
         select._autocompleteInput = input;
         select.hidden = true;
         wrapper.append(input, list);
-        const options = [...select.options].map(option => ({
+        const options = () => [...select.options].filter(option => !option.disabled && !option.hidden).map(option => ({
             value: option.value,
             label: option.textContent?.trim() || ''
         }));
         let visible: Array<{ value: string; label: string }> = [], active = -1;
-        const selectedLabel = () => options.find(option => option.value === select.value && option.value)?.label || '';
+        const selectedLabel = () => options().find(option => option.value === select.value && option.value)?.label || '';
         input.value = selectedLabel();
 
         function close() {
@@ -65,7 +65,7 @@ export function initializeAutocomplete(_signal: AbortSignal): void {
 
         function open(filter = '') {
             const query = filter.trim().toLocaleLowerCase();
-            visible = options.filter(option => (!select.required || option.value) && option.label.toLocaleLowerCase().includes(query)).slice(0, 50);
+            visible = options().filter(option => (!select.required || option.value) && option.label.toLocaleLowerCase().includes(query)).slice(0, 50);
             list.replaceChildren();
             visible.forEach((option, index) => {
                 const button = document.createElement('button');

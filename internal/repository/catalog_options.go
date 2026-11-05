@@ -32,8 +32,8 @@ func (r CatalogOptions) list(ctx context.Context, name string, activeOnly bool) 
 		"products":   `SELECT id::text,sku || ' · ' || name,status FROM products ORDER BY id`,
 		"customers":  `SELECT id::text,full_name || ' (' || email || ')','' FROM customers ORDER BY id`,
 		"warehouses": `SELECT id::text,code || ' · ' || name,'' FROM warehouses ORDER BY id`,
-		"customer_addresses": `SELECT id::text,recipient_name || ' · ' || address_line || ', ' || city,'' 
-								FROM customer_addresses ORDER BY id`,
+		"customer_addresses": `SELECT id::text,recipient_name || ' · ' || address_line || ', ' || city,'',customer_id::text
+								FROM customer_addresses ORDER BY id DESC`,
 	}
 	query, ok := queries[name]
 	if !ok {
@@ -49,8 +49,12 @@ func (r CatalogOptions) list(ctx context.Context, name string, activeOnly bool) 
 		predicate += " AND products.status='active'"
 	}
 	query = strings.Replace(query, " ORDER BY id", " WHERE "+predicate+" ORDER BY id", 1)
+	entry := "options:" + name + ":" + variant
+	if name == "customer_addresses" {
+		entry = "options:customer_addresses:v2:all"
+	}
 	return cache.Read(
-		ctx, r.Cache, "options:"+name+":"+variant, func(ctx context.Context) ([]Option, error) {
+		ctx, r.Cache, entry, func(ctx context.Context) ([]Option, error) {
 			rows, err := RecordQuery(ctx, r.DB, query)
 			if err != nil {
 				return nil, err
@@ -58,7 +62,12 @@ func (r CatalogOptions) list(ctx context.Context, name string, activeOnly bool) 
 			return Collect(
 				rows, func(row Scanner) (Option, error) {
 					var v Option
-					err := row.Scan(&v.Value, &v.Label, &v.Status)
+					var err error
+					if name == "customer_addresses" {
+						err = row.Scan(&v.Value, &v.Label, &v.Status, &v.ParentValue)
+					} else {
+						err = row.Scan(&v.Value, &v.Label, &v.Status)
+					}
 					return v, err
 				},
 			)
