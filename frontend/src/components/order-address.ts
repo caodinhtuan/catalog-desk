@@ -17,6 +17,17 @@ export function initializeOrderAddress(signal: AbortSignal): void {
     }
 
     function updateCustomer(preserve = false): void {
+        if (address.dataset?.lookupUrl) {
+            if (!preserve) {
+                for (const option of [...address.options]) if (option.value && option.value !== 'new') option.remove();
+                address.value = '';
+            }
+            address.disabled = !customer.value;
+            address.dispatchEvent(new Event('lookup:reset'));
+            address.dispatchEvent(new Event('change', {bubbles:true}));
+            updateAddress();
+            return;
+        }
         const selected = preserve ? address.value : '';
         for (const option of address.options) {
             const available = !option.value || option.value === 'new' || option.dataset.parentValue === customer.value;

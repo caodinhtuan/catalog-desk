@@ -125,7 +125,9 @@ xuyên PostgreSQL và Redis. Quyết định nghiệp vụ trong transaction ti�
 - Chưa thêm cache memory giữ business data giữa các request, tránh thêm tầng invalidation.
 - Dùng Redis config/pool conventions và dependency hiện có. Chốt client ownership/Close ở startup;
   business cache có namespace riêng với authorization/rate-limit.
-- Feature tắt thì business reads dùng DB và worker không chạy. Trigger vẫn ghi event để giữ tính bền
+- Sau Plan 09, forms dùng bounded lookup DB, cache runtime chủ yếu workspace; legacy options keys giữ cho binary cũ.
+- Feature tắt thì business reads dùng DB và worker không chạy; DB-only observer vẫn chạy
+  ([09F runbook](../../performance/plan-09/09f-outbox-operations.md)). Trigger vẫn ghi event để giữ tính bền
   vững; theo dõi backlog cả lúc tắt. Khi bật lại, xoay namespace và xử lý backlog trước khi nhận hits.
 - Namespace phải riêng cho environment/database; xoay sau restore để không dùng dữ liệu Redis cũ.
 

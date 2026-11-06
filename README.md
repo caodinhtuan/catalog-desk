@@ -413,10 +413,11 @@ This local setup does not start automatically when the machine boots.
 > For local tests, the app and Prometheus listen on loopback. In production, restrict `/metrics` at the reverse proxy
 > to your Prometheus server as well.
 
-### Business read cache (workspace and options)
+### Business read cache and outbox observation
 
-Optional Redis cache now covers workspace settings and catalog form options. Permission gates run
-before options cache reads. Session checks and transactional price/stock decisions continue to use
+Optional Redis cache covers workspace settings. Forms/filters now use bounded database lookups;
+legacy full-options APIs/keys remain invalidated for older binaries during rollout. Permission gates run
+on every lookup search/hydration request. Session checks and transactional price/stock decisions continue to use
 PostgreSQL. See [Plan 08 and local evidence](docs/plans/database_cache/plan-08-database-cache.md).
 
 1. Keep `DB_CACHE_ENABLED=false` and run `make migrate` to apply migration 0008.
@@ -425,7 +426,7 @@ PostgreSQL. See [Plan 08 and local evidence](docs/plans/database_cache/plan-08-d
 3. Set `DB_CACHE_ENABLED=true`, then restart with `make run`. The worker drains pending invalidation
    events before permitting cache hits. Redis outage falls back to bounded DB loads.
 
-Defaults and limits are in [.env.example](.env.example). Workspace TTL is 5 minutes; options TTL is
+Defaults and limits are in [.env.example](.env.example). Workspace TTL is 5 minutes; legacy options TTL is
 1 minute. Saves/deletes invalidate after commit. DB triggers enqueue durable retry events, including
 for direct SQL and cascades; the worker retries with backoff. This is eventual consistency: a brief
 commit/delete window and already-running reads can return old data. TTL bounds stale cache entries.
@@ -440,7 +441,15 @@ Observe these metrics through the existing authenticated `/metrics` endpoint:
 
 Outbox gauges reflect the last successful database observation; they are shared DB state, so do not
 sum them across instances. Alert on increasing backlog/age, readiness stuck at 0 and DB load rejections.
-When the worker is disabled, inspect pending events with:
+A DB-only observer runs even when the cache/Redis worker is disabled. It polls at
+`DB_CACHE_OUTBOX_OBSERVATION_INTERVAL=15s` with `DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT=1s`.
+Scraping metrics reads in-memory observations and does not query PostgreSQL. Also check
+`catalog_desk_db_cache_outbox_observation_success`,
+`catalog_desk_db_cache_outbox_last_success_timestamp_seconds` and
+`catalog_desk_db_cache_outbox_observation_errors_total` before trusting a pending=0 value.
+A failed observation retains the previous gauges. Readiness uses a separate EXISTS check after each
+bounded batch and may recover before the next metrics observation.
+Inspect pending events manually when needed:
 
 ```sql
 SELECT count(*), min(created_at) FROM cache_invalidation_outbox;
@@ -449,7 +458,7 @@ SELECT count(*), min(created_at) FROM cache_invalidation_outbox;
 Rollback: set `DB_CACHE_ENABLED=false` and restart. Triggers still enqueue events; monitor backlog
 while disabled. Before re-enabling, rotate `DB_CACHE_KEY_PREFIX` and allow the worker to drain. Also
 rotate the prefix after DB restore or schema reset. Keep the migration and pending events; do not
-flush shared Redis or delete pending outbox rows.
+flush shared Redis or delete pending outbox rows. See the [Plan 09F runbook and measurements](docs/performance/plan-09/09f-outbox-operations.md).
 
 For local integration and benchmark, use a disposable `TEST_DATABASE_URL` and installed `redis-server`:
 

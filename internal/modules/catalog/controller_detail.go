@@ -24,17 +24,15 @@ func (c *Controller) Detail(w http.ResponseWriter, r *http.Request) {
 	for _, f := range res.Fields {
 		value := values[f.Name]
 		if f.Ref != "" && f.Ref != "status" && value != "" {
-			opts, e := c.Options(r.Context(), f.Ref)
+			labels, e := (repository.ReferenceLabels{DB: c.DB}).ForIDs(r.Context(), f.Ref, []string{value})
 			if e != nil {
 				c.Fail(w, r, e)
 				return
 			}
-			for _, o := range opts {
-				if o.Value == value {
-					value = o.Label
-					break
-				}
+			if label, ok := labels[value]; ok {
+				value = label
 			}
+
 		}
 		p.Fields = append(p.Fields, shared.FormField{Field: f, Value: value})
 	}

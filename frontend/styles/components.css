@@ -169,7 +169,7 @@
     }
 
     .notice-success {
-        @apply border-emerald-200 text-emerald-800 dark:bg-emerald-950;
+        @apply border-emerald-200 text-emerald-800  bg-emerald-50 dark:bg-emerald-950;
     }
 
     .notice-error {

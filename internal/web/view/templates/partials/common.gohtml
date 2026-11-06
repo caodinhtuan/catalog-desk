@@ -41,8 +41,12 @@
         </span>
         <div class="flex flex-wrap items-center gap-3">
             <form class="flex items-center gap-2" method="get" data-page-size-form>
-                {{if .Query}}<input type="hidden" name="q" value="{{.Query}}">{{end}}
-                {{range $key,$value:=.PaginationFilters}}<input type="hidden" name="{{$key}}" value="{{$value}}">{{end}}
+                {{if .Query}}
+                    <input type="hidden" name="q" value="{{.Query}}">
+                {{end}}
+                {{range $key,$value:=.PaginationFilters}}
+                    <input type="hidden" name="{{$key}}" value="{{$value}}">
+                {{end}}
                 <label class="mb-0! text-xs font-normal! text-slate-500" for="page_size">
                     {{.T "Rows per page"}}
                 </label>
@@ -91,6 +95,7 @@
             {{if eq .Kind "select"}}
                 {{$field := .}}
                 <select id="{{.Name}}" name="{{.Name}}"
+ {{if .LookupURL}}data-lookup-url="{{.LookupURL}}"{{end}}
                     {{if .Required}}required{{end}}
                     {{if .Error}}
                         aria-invalid="true" aria-describedby="error-{{.Name}}"
@@ -106,6 +111,7 @@
                         </option>
                     {{end}}
                 </select>
+                {{if .LookupURL}}<noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>{{end}}
             {{else}}
                 <input id="{{.Name}}" name="{{.Name}}" type="{{.Kind}}" value="{{.Value}}"
                     {{if eq .Ref "register"}}autocomplete="username"{{end}}

@@ -38,7 +38,7 @@ func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]
 		r.DB,
 		`SELECT id,name,created_at,updated_at
 				FROM brands 
-				WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
+				WHERE `+catalogSearch(q, `name::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.brands", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -57,7 +57,7 @@ func (r BrandRepository) Count(ctx context.Context, q string) (int, error) {
 		r.DB,
 		`SELECT count(*) 
 			FROM brands 
-			WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
+			WHERE `+catalogSearch(q, `name::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.brands", false),
 		q,
 	).Scan(&n)

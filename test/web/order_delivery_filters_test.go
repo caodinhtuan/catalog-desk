@@ -15,7 +15,7 @@ func TestOrderNewAddressFormOwnershipAndInlineValidation(t *testing.T) {
 	f := testutil.Seed(t, db)
 	b := authenticatedBrowser(t, db, "manager")
 	w := b.request("GET", "/orders/new", nil, 200)
-	if !strings.Contains(html.UnescapeString(w.Body.String()), "+ Add a new address") || !strings.Contains(w.Body.String(), `data-parent-value="`+fmt.Sprint(f.Customer)+`"`) {
+	if !strings.Contains(html.UnescapeString(w.Body.String()), "+ Add a new address") || !strings.Contains(w.Body.String(), `data-lookup-url="/lookups/order-create/customer_addresses"`) || strings.Contains(w.Body.String(), `data-parent-value="`+fmt.Sprint(f.Customer)+`"`) {
 		t.Fatalf("missing dependent options/new address action; HTML: %s", w.Body.String())
 	}
 	values := url.Values{"customer_id": {fmt.Sprint(f.Customer)}, "warehouse_id": {fmt.Sprint(f.Warehouse)}, "address_id": {"new"}, "recipient_name": {"New recipient"}, "phone": {"0901234567"}, "address_line": {"New street"}, "city": {"HCM"}}

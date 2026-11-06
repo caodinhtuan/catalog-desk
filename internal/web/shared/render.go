@@ -37,6 +37,7 @@ type Option = repository.Option
 type Row = repository.Row
 type FormField struct {
 	Field
+	LookupURL        string
 	Value, Error     string
 	Options          []Option
 	Locale           string
@@ -48,6 +49,7 @@ type QuantityEdit struct {
 }
 
 type Page struct {
+	LookupIntent                              string
 	PaginationFilters                         map[string]string
 	EffectiveActions                          []EffectiveAction
 	AdjustmentOptions                         map[string][]Option
@@ -203,6 +205,7 @@ func (p Page) ValidationMessages() string {
 		"Unable to connect. Please try again.",
 		"Only active products can be added to orders.",
 		"No results found.",
+		"Page Down loads more choices. Enter retries after an error.", "Load more", "Loading…", "Could not load choices.", "Retry", "Choose at most 50 tags.",
 		"Please review your information",
 		"Fix {count} fields before continuing.",
 		"This field is required.",

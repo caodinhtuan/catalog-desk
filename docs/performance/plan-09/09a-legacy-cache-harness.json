@@ -1,0 +1,27 @@
+{
+  "MeasuredAt": "2026-11-06T08:22:53Z",
+  "DatasetProducts": 502,
+  "DBOnly": {
+    "Requests": 1000,
+    "Concurrency": 8,
+    "SourceSelects": 2000,
+    "DurationMS": 109.708955,
+    "P50MS": 0.800562,
+    "P95MS": 1.227878,
+    "PoolWaits": 0,
+    "PoolWaitMS": 0
+  },
+  "WarmCache": {
+    "Requests": 1000,
+    "Concurrency": 8,
+    "SourceSelects": 0,
+    "DurationMS": 130.213514,
+    "P50MS": 1.035971,
+    "P95MS": 1.501924,
+    "PoolWaits": 0,
+    "PoolWaitMS": 0
+  },
+  "QueryReductionPercent": 100,
+  "IdleWorkerPollMeanMS": 0.13626739999999998,
+  "Scope": "Local repository workload: workspace + all product options per request, 8 workers, no HTTP/session/authz queries; actual SQL calls counted by pgx tracer on production repository APIs. Idle poll includes Redis PING and two outbox SELECTs plus transaction BEGIN/COMMIT. No distributed load or production claims."
+}

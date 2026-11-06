@@ -37,6 +37,42 @@ pending.
 warm/cold/corrupt/timeout/expiry, multi-instance revoke/rollback/stale fill, canceled waiter/singleflight/capacity,
 wildcard/provenance, HTTP và mutation recheck. Redis-server phải có trên CI để không skip suite.
 
+## Plan 09 — checks/measurement 06/11/2026
+
+[Evidences 09A–09F](../plans/performance/plan-09-performance-optimization.md#10-kiểm-chứng-và-evidence)
+lưu tại `docs/performance/plan-09/`. Cache harness Start worker thật với PostgreSQL
+outbox; standalone test dùng controlled drain. Chờ readiness bằng hit công khai,
+không ép private flag. Integration không skip dependency trong lượt validation local.
+
+```sh
+go test -race -count=3 -timeout=90s -v ./test/cache
+go test -race -count=1 ./...
+make check
+make build
+PLAN09_BROWSER=1 go test -count=1 -run '^TestPlan09Browser$' -v ./test/web
+```
+
+Browser opt-in cần node/google-chrome; profile/schema/server riêng, không dùng browser
+profile hay DB ứng dụng. Fresh assets: `make assets` trước compile test server.
+Kiểm tra inventory >200 balances, SPA/history và page size sau filter refresh;
+order/inventory/catalog remote selections ngoài initial page, keyboard và tags.
+Viewport mobile emulation không thay physical-device/staging testing.
+
+Measurement opt-in, chạy từng lệnh riêng, không cùng race/load khác:
+
+```sh
+PLAN09_QUERY_REPORT=/tmp/09d.json go test -count=1 -run '^TestPlan09QueryReport$' -v ./test/repository
+PLAN09_HTTP_REPORT=/tmp/09e.json go test -count=1 -run '^TestPlan09HTTPReport$' -v ./test/web
+PLAN09_OUTBOX_REPORT=/tmp/09f.json go test -count=1 -run '^TestPlan09OutboxReport$' -v ./test/cache
+```
+
+Tests sở hữu disposable schemas và Redis subprocess. Query report dùng EXPLAIN
+ANALYZE BUFFERS; HTTP handler report dùng httptest/pgx/MemStats, không phải TCP load.
+Outbox report tách thời gian drain trực tiếp khỏi delay worker và ghi table bloat.
+Opt-in report/browser tests skip mặc định có chủ ý; dependency integration skips
+vẫn phải phân biệt trong fresh Go suite. Không lấy benchmark full-options legacy
+Plan 08 làm kết quả cho workload lookup server hiện tại.
+
 ## Trạng thái validation của overview — 30/10/2026
 
 `make check build` pass trên source snapshot `cee36e3` + working tree: 9 Node frontend tests/typecheck, go vet,

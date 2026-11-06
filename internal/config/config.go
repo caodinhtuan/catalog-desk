@@ -61,6 +61,8 @@ func Load() (Config, error) {
 		{"DB_CACHE_OPTIONS_TTL", &c.DBCache.OptionsTTL},
 		{"DB_CACHE_LOAD_TIMEOUT", &c.DBCache.LoadTimeout},
 		{"DB_CACHE_INVALIDATION_INTERVAL", &c.DBCache.InvalidationInterval},
+		{"DB_CACHE_OUTBOX_OBSERVATION_INTERVAL", &c.DBCache.OutboxObservationInterval},
+		{"DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT", &c.DBCache.OutboxObservationTimeout},
 		{"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout},
 		{"AUTHZ_CACHE_TTL", &c.Redis.TTL},
 		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime},

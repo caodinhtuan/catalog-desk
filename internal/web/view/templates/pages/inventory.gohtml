@@ -8,6 +8,8 @@
                 <form action="/inventory" class="p-5" method="post" data-inventory-adjust>
                     {{template "validation-summary" .}}
                     <input name="csrf" type="hidden" value="{{.CSRF}}">
+                    <noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>
+                <input name="page_size" type="hidden" value="{{.PageSize}}">
                     <input name="key" type="hidden" value='{{index .Values "key"}}'>
                     <p class="mb-5 text-xs leading-6 text-slate-500">
                         {{$.T "Receive new stock or record a reduction. Repeat submissions are protected against duplicate movements."}}
@@ -24,18 +26,19 @@
                 <div>
                     <h2 class="card-title">{{$.T "Current stock"}}</h2>
                     <p class="mt-1 mb-0 text-xs text-slate-400">
-                        {{$.T "Up to 200 balances, sorted by warehouse and SKU."}}
+                        {{$.T "Balances sorted by warehouse and SKU."}}
                     </p>
                 </div>
                 <span class="pill bg-slate-100 text-slate-500">{{$.T "Available inventory"}}</span>
             </div>
             <form id="inventory-filter" action="/inventory" method="get"
                   class="border-b border-slate-200 p-5 dark:border-slate-800" data-inventory-filter>
+                <input name="page_size" type="hidden" value="{{.PageSize}}">
                 <div class="grid items-end gap-3 sm:grid-cols-2">
                     <div class="field mb-0">
                         <label for="inventory-filter-warehouse">{{.T "Warehouse"}}</label>
                         <div class="control-wrap">
-                            <select id="inventory-filter-warehouse" name="warehouse_id">
+                            <select id="inventory-filter-warehouse" name="warehouse_id" data-lookup-url="/lookups/inventory-read/warehouses">
                             <option value="">{{.T "All warehouses"}}</option>
                                 {{range index .Options "warehouses"}}
                                     <option value="{{.Value}}"
@@ -49,7 +52,7 @@
                     <div class="field mb-0">
                         <label for="inventory-filter-product">{{.T "Product"}}</label>
                         <div class="control-wrap">
-                            <select id="inventory-filter-product" name="product_id">
+                            <select id="inventory-filter-product" name="product_id" data-lookup-url="/lookups/inventory-read/products">
                             <option value="">{{.T "All products"}}</option>
                                 {{range index .Options "products"}}
                                     <option value="{{.Value}}"
@@ -117,6 +120,7 @@
                     </tbody>
                 </table>
             </div>
+            {{template "pagination" .}}
             </div>
         </section>
     </div>

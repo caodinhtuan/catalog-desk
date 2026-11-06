@@ -14,6 +14,7 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	page, pageSize := shared.Pagination(r)
 	filters, errs := ParseFilters(r.URL.Query())
 	p := shared.Page{
+		LookupIntent:      "sales.orders:read",
 		Title:             "Orders",
 		Kind:              "orders",
 		PageNumber:        page,
@@ -31,7 +32,7 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Listing orders permits customer lookup for its filter, matching create-order dependencies.
-	options, err := c.Options(r.Context(), "customers")
+	options, err := c.BoundedOptions(r.Context(), "customers", []string{r.URL.Query().Get("customer_id")}, 0, false)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
@@ -65,17 +66,23 @@ func (c *Controller) orderForm(
 	errors ...map[string]string,
 ) {
 	p := shared.Page{
-		Title:   "New order",
-		Kind:    "order-new",
-		Error:   message,
-		Options: map[string][]shared.Option{},
-		Values:  map[string]string{},
+		LookupIntent: "sales.orders:create",
+		Title:        "New order",
+		Kind:         "order-new",
+		Error:        message,
+		Options:      map[string][]shared.Option{},
+		Values:       map[string]string{},
 	}
 	if len(errors) > 0 {
 		p.Errors = errors[0]
 	}
 	for _, name := range []string{"customers", "warehouses", "customer_addresses"} {
-		opts, err := c.Options(r.Context(), name)
+		parent := int64(0)
+		if name == "customer_addresses" {
+			parent = shared.IntForm(r, "customer_id")
+		}
+		field := map[string]string{"customers": "customer_id", "warehouses": "warehouse_id", "customer_addresses": "address_id"}[name]
+		opts, err := c.BoundedOptions(r.Context(), name, []string{r.PostForm.Get(field)}, parent, false)
 		if err != nil {
 			c.Fail(w, r, err)
 			return
@@ -151,12 +158,13 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		return
 	}
 	p := shared.Page{
-		Title:   "Order #" + strconv.FormatInt(id, 10),
-		Kind:    "order",
-		Order:   &o,
-		Error:   message,
-		Options: map[string][]shared.Option{},
-		Values:  map[string]string{},
+		LookupIntent: "sales.orders:update",
+		Title:        "Order #" + strconv.FormatInt(id, 10),
+		Kind:         "order",
+		Order:        &o,
+		Error:        message,
+		Options:      map[string][]shared.Option{},
+		Values:       map[string]string{},
 	}
 	if r.PathValue("action") == "quantity" && message != "" && o.Status == "draft" {
 		p.QuantityEdit = shared.QuantityEdit{
@@ -175,12 +183,7 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		p.Values["edit_status"] = r.PostForm.Get("status")
 		p.Values["edit_quantity"] = r.PostForm.Get("quantity")
 	}
-	opts, err := (repository.CatalogOptions{DB: c.DB, Cache: c.Cache}).ActiveProducts(
-		repository.WithRecordPermission(
-			r.Context(),
-			"sales.orders:update",
-		),
-	)
+	opts, err := c.BoundedOptions(repository.WithRecordPermission(r.Context(), "sales.orders:update"), "products", []string{p.Values["product_id"]}, 0, true)
 	if err != nil {
 		c.Fail(w, r, err)
 		return

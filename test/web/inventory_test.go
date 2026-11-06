@@ -1,7 +1,9 @@
 package web_test
 
 import (
+	"html"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +19,7 @@ func TestInventoryModuleAdjustmentHTTP(t *testing.T) {
 	values := url.Values{
 		"warehouse_id": {strconv.FormatInt(f.Warehouse, 10)},
 		"product_id":   {strconv.FormatInt(f.Product, 10)},
-		"delta":        {"5"}, "key": {"inventory-http-initial-key"},
+		"delta":        {"5"}, "key": {"inventory-http-initial-key"}, "page_size": {"50"},
 	}
 	viewer.request("POST", "/inventory", values, 403)
 	assert := func(quantity, movements int) {
@@ -37,7 +39,7 @@ func TestInventoryModuleAdjustmentHTTP(t *testing.T) {
 	for range 2 {
 		w := manager.request("POST", "/inventory", values, 303)
 		target, parseErr := url.Parse(w.Header().Get("Location"))
-		if parseErr != nil || target.Path != "/inventory" || target.Query().Get("notice") != "adjusted" ||
+		if parseErr != nil || target.Path != "/inventory" || target.Query().Get("notice") != "adjusted" || target.Query().Get("page") != "" || target.Query().Get("page_size") != "50" ||
 			target.Query().Get("warehouse_id") != values.Get("warehouse_id") ||
 			target.Query().Get("product_id") != values.Get("product_id") {
 			t.Fatal("adjustment redirect changed")
@@ -166,5 +168,61 @@ func TestInventoryFiltersAndAdjustmentScope(t *testing.T) {
 		"FILTER-SKU",
 	) || strings.Contains(stock, "FILTER-WH") {
 		t.Fatal("failed adjustment lost scope")
+	}
+}
+
+func TestInventoryPaginationBeyond200Balances(t *testing.T) {
+	db := testutil.Database(t)
+	f := testutil.Seed(t, db)
+	if _, err := db.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status)
+ SELECT $1,'PAGE-'||lpad(n::text,4,'0'),'Page product '||n,100,'active' FROM generate_series(1,237) n`, f.Category); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
+ SELECT $1,id,7 FROM products`, f.Warehouse); err != nil {
+		t.Fatal(err)
+	}
+	viewer := authenticatedBrowser(t, db, "viewer")
+	seen := map[string]bool{}
+	path := "/inventory?page_size=50&warehouse_id=" + strconv.FormatInt(f.Warehouse, 10)
+	nextLink := regexp.MustCompile(`href="([^"]+)"[^>]*>\s*Next →`)
+	sku := regexp.MustCompile(`<td class="text-xs text-slate-400">([^<]+)</td>`)
+	for page := 1; page <= 10; page++ {
+		body := viewer.request("GET", path, nil, 200).Body.String()
+		_, table, _ := strings.Cut(body, "data-inventory-results")
+		rows := sku.FindAllStringSubmatch(table, -1)
+		if len(rows) > 50 {
+			t.Fatal("page exceeds size")
+		}
+		for _, row := range rows {
+			if seen[row[1]] {
+				t.Fatal("duplicate balance: " + row[1])
+			}
+			seen[row[1]] = true
+		}
+		next := nextLink.FindStringSubmatch(table)
+		if next == nil {
+			break
+		}
+		path = "/inventory" + html.UnescapeString(next[1])
+		if !strings.Contains(path, "warehouse_id=") || !strings.Contains(path, "page_size=50") {
+			t.Fatal("pagination lost filters")
+		}
+	}
+	if len(seen) != 239 {
+		t.Fatalf("saw %d balances; want 239", len(seen))
+	}
+	empty := viewer.request("GET", "/inventory?page=999&page_size=50", nil, 200).Body.String()
+	if !strings.Contains(empty, "No inventory balances match these filters.") {
+		t.Fatal("out of range not empty")
+	}
+	if nextLink.MatchString(empty) {
+		t.Fatal("empty page has next")
+	}
+	// Repository filters must also apply outside the first page.
+	filtered := viewer.request("GET", "/inventory?page=2&page_size=10&product_id="+strconv.FormatInt(f.Product, 10), nil, 200).Body.String()
+	_, table, _ := strings.Cut(filtered, "data-inventory-results")
+	if len(sku.FindAllStringSubmatch(table, -1)) != 0 {
+		t.Fatal("product filter broadened on page 2")
 	}
 }

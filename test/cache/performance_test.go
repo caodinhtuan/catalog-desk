@@ -31,13 +31,13 @@ func TestReadCachePerformanceReport(t *testing.T) {
 		t.Skip("set DB_CACHE_BENCH_REPORT for opt-in local benchmark")
 	}
 	db := testutil.Database(t)
-	c, _, _, _ := setup(t, nil)
+	c, _, _, _ := unstarted(t, nil)
 	ctx := testutil.SystemContext()
 	f := testutil.Seed(t, db)
 	if _, err := db.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status) SELECT $1,'BENCH-'||n,'Benchmark product '||n,100,'active' FROM generate_series(1,500) n`, f.Category); err != nil {
 		t.Fatal(err)
 	}
-	drain(t, db, c)
+	startRepositoryCache(t, db, c)
 	var schema string
 	if err := db.QueryRow("SELECT current_schema()").Scan(&schema); err != nil {
 		t.Fatal(err)

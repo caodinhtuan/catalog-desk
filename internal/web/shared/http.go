@@ -1,7 +1,6 @@
 package shared
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 
 	"catalog-desk/internal/cache"
 	"catalog-desk/internal/model"
-	"catalog-desk/internal/repository"
 )
 
 type Base struct {
@@ -87,9 +85,6 @@ func RequestID(r *http.Request) (int64, error) {
 	}
 	return id, nil
 }
-func (a *Base) Options(ctx context.Context, name string) ([]Option, error) {
-	if name == "status" {
-		return []Option{{Value: "active", Label: "Active"}, {Value: "inactive", Label: "Inactive"}}, nil
-	}
-	return (repository.CatalogOptions{DB: a.DB, Cache: a.Cache}).List(ctx, name)
+func StatusOptions() []Option {
+	return []Option{{Value: "active", Label: "Active"}, {Value: "inactive", Label: "Inactive"}}
 }

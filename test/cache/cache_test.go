@@ -16,7 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func setup(t *testing.T, change func(*config.DBCacheConfig)) (
+func unstarted(t *testing.T, change func(*config.DBCacheConfig)) (
 	*cache.Cache,
 	*redis.Client,
 	config.DBCacheConfig,
@@ -27,6 +27,7 @@ func setup(t *testing.T, change func(*config.DBCacheConfig)) (
 	cfg := config.DefaultDBCache()
 	cfg.Enabled = true
 	cfg.Prefix = "test:db"
+	cfg.InvalidationInterval = time.Minute
 	if change != nil {
 		change(&cfg)
 	}
@@ -37,6 +38,40 @@ func setup(t *testing.T, change func(*config.DBCacheConfig)) (
 	t.Cleanup(func() { _ = c.Close() })
 	return c, client, cfg, rc
 }
+
+// Standalone cache tests use a controlled empty outbox. Repository tests instead
+// start the real PostgreSQL drain after their fixtures have been created.
+func setup(t *testing.T, change func(*config.DBCacheConfig)) (*cache.Cache, *redis.Client, config.DBCacheConfig, config.RedisConfig) {
+	c, client, cfg, rc := unstarted(t, change)
+	c.Start(context.Background(), func(context.Context) (bool, int64, int64, error) { return true, 0, 0, nil })
+	awaitHit(t, c, func() { read(t, c, func(context.Context) (string, error) { return "ready", nil }) })
+	if err := c.Invalidate(context.Background(), "workspace_settings"); err != nil {
+		t.Fatal(err)
+	}
+	return c, client, cfg, rc
+}
+
+// Observe public behavior rather than reaching into the private readiness flag.
+func awaitHit(t *testing.T, c *cache.Cache, probe func()) {
+	t.Helper()
+	deadline := time.NewTimer(3 * time.Second)
+	defer deadline.Stop()
+	tick := time.NewTicker(time.Millisecond)
+	defer tick.Stop()
+	for {
+		before := c.Stats().Hits
+		probe()
+		if c.Stats().Hits > before {
+			return
+		}
+		select {
+		case <-deadline.C:
+			t.Fatal("cache did not become ready")
+		case <-tick.C:
+		}
+	}
+}
+
 func read(t *testing.T, c *cache.Cache, load func(context.Context) (string, error)) string {
 	t.Helper()
 	v, err := cache.Read(context.Background(), c, "workspace:settings", load)
@@ -140,6 +175,7 @@ func TestSingleFlightCancellationAndBoundedFallback(t *testing.T) {
 		<-release
 		return "shared", nil
 	}
+	missesBefore := c.Stats().Misses
 	leader, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() { _, err := cache.Read(leader, c, "workspace:settings", load); done <- err }()
@@ -150,7 +186,7 @@ func TestSingleFlightCancellationAndBoundedFallback(t *testing.T) {
 		wg.Go(func() { _, err := cache.Read(ctx, c, "workspace:settings", load); errs <- err })
 	}
 	// Wait until followers have completed their Redis miss read and joined the flight.
-	for deadline := time.Now().Add(time.Second); c.Stats().Misses < 21; {
+	for deadline := time.Now().Add(time.Second); c.Stats().Misses < missesBefore+21; {
 		if time.Now().After(deadline) {
 			t.Fatal("followers did not arrive")
 		}

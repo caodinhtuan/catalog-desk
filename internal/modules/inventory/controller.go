@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"catalog-desk/internal/repository"
 	"catalog-desk/internal/web/shared"
 )
 
@@ -30,18 +31,29 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 		}
 		filters[name] = id
 	}
-	p := shared.Page{
-		Title:   "Inventory",
-		Kind:    "inventory",
-		Error:   message,
-		Options: map[string][]shared.Option{},
-		Values:  map[string]string{"key": shared.Token()},
+	page, pageSize := shared.Pagination(r)
+	if r.Method == http.MethodPost {
+		page = 1
+		size, _ := strconv.Atoi(values.Get("page_size"))
+		pageSize = repository.PageSize(size)
 	}
+	p := shared.Page{
+		LookupIntent: "inventory.stock:adjust",
+		Title:        "Inventory",
+		Kind:         "inventory",
+		Error:        message,
+		Options:      map[string][]shared.Option{},
+		Values:       map[string]string{"key": shared.Token()},
+	}
+	p.PageNumber, p.PageSize = page, pageSize
+	p.PaginationFilters = map[string]string{}
+	p.Values["page_size"] = strconv.Itoa(pageSize)
 	for _, key := range []string{"warehouse_id", "product_id"} {
 		p.Values[key] = values.Get(key)
+		p.PaginationFilters[key] = values.Get(key)
 	}
 	for _, key := range []string{"warehouses", "products"} {
-		options, err := c.Options(r.Context(), key)
+		options, err := c.BoundedOptions(r.Context(), key, []string{values.Get(map[string]string{"warehouses": "warehouse_id", "products": "product_id"}[key])}, 0, false)
 		if err != nil {
 			c.Fail(w, r, err)
 			return
@@ -58,12 +70,19 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 		}
 	}
 	var err error
-	p.Rows, err = (Repository{DB: c.DB}).List(r.Context(), filters["warehouse_id"], filters["product_id"])
+	p.Rows, err = (Repository{DB: c.DB}).List(r.Context(), filters["warehouse_id"], filters["product_id"], page, pageSize)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
 	}
 
+	if page > 1 {
+		p.Previous = page - 1
+	}
+	if len(p.Rows) > pageSize {
+		p.Rows = p.Rows[:pageSize]
+		p.Next = page + 1
+	}
 	c.Render(w, r, p, status)
 }
 func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +100,9 @@ func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
 		c.inventoryPage(w, r, c.UserError(r, err), 422)
 		return
 	}
+	size, _ := strconv.Atoi(r.PostForm.Get("page_size"))
 	query := url.Values{
+		"page_size":    {strconv.Itoa(repository.PageSize(size))},
 		"notice":       {"adjusted"},
 		"warehouse_id": {r.PostForm.Get("warehouse_id")},
 		"product_id":   {r.PostForm.Get("product_id")},

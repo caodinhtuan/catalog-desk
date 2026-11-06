@@ -31,9 +31,20 @@ func drain(t *testing.T, db *sql.DB, c *cache.Cache) {
 	t.Fatal("outbox did not drain")
 }
 
+func startRepositoryCache(t *testing.T, db *sql.DB, c *cache.Cache) {
+	t.Helper()
+	worker := repository.CacheInvalidationRepository{DB: db, Cache: c}
+	c.Start(context.Background(), worker.Drain)
+	awaitHit(t, c, func() {
+		if _, err := (repository.WorkspaceRepository{DB: db, Cache: c}).Get(testutil.SystemContext()); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestWorkspaceHitSaveRollbackAndOtherInstance(t *testing.T) {
 	db := testutil.Database(t)
-	c, _, cfg, rc := setup(t, nil)
+	c, _, cfg, rc := unstarted(t, nil)
 	ctx := testutil.SystemContext()
 	other, err := cache.New(cfg, rc, nil)
 	if err != nil {
@@ -44,7 +55,9 @@ func TestWorkspaceHitSaveRollbackAndOtherInstance(t *testing.T) {
 		if err != nil {
 		}
 	}(other)
+	startRepositoryCache(t, db, c)
 	r := repository.WorkspaceRepository{DB: db, Cache: c}
+	startRepositoryCache(t, db, other)
 	second := repository.WorkspaceRepository{DB: db, Cache: other}
 	initial, err := r.Get(ctx)
 	if err != nil {
@@ -91,9 +104,10 @@ func TestWorkspaceHitSaveRollbackAndOtherInstance(t *testing.T) {
 
 func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 	db := testutil.Database(t)
-	c, _, _, _ := setup(t, nil)
+	c, _, _, _ := unstarted(t, nil)
 	ctx := testutil.SystemContext()
 	f := testutil.Seed(t, db)
+	startRepositoryCache(t, db, c)
 	opts := repository.CatalogOptions{DB: db, Cache: c}
 	for _, name := range []string{
 		"categories",
@@ -322,8 +336,9 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 
 func TestOutboxDirectSQLRollbackTruncateAndCrashRetry(t *testing.T) {
 	db := testutil.Database(t)
-	c, client, _, _ := setup(t, nil)
+	c, client, _, _ := unstarted(t, nil)
 	ctx := testutil.SystemContext()
+	startRepositoryCache(t, db, c)
 	r := repository.WorkspaceRepository{DB: db, Cache: c}
 	drain(t, db, c)
 	_, _ = r.Get(ctx)
@@ -377,8 +392,9 @@ func TestOutboxDirectSQLRollbackTruncateAndCrashRetry(t *testing.T) {
 
 func TestWorkerStartupGateAndConcurrentAck(t *testing.T) {
 	db := testutil.Database(t)
-	c, _, cfg, rc := setup(t, nil)
+	c, _, cfg, rc := unstarted(t, nil)
 	ctx := testutil.SystemContext()
+	startRepositoryCache(t, db, c)
 	r := repository.WorkspaceRepository{DB: db, Cache: c}
 	_, _ = r.Get(ctx)
 	if _, err := db.Exec("UPDATE workspace_settings SET name='New startup value' WHERE id=1"); err != nil {

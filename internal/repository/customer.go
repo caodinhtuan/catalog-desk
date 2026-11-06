@@ -38,7 +38,7 @@ func (r CustomerRepository) List(ctx context.Context, q string, page, size int) 
 		r.DB,
 		`SELECT id,email,full_name,status,created_at,updated_at
 				FROM customers 
-				WHERE strpos(lower(concat_ws(' ',email::text,full_name::text,status::text)),lower($1))>0 AND `+
+				WHERE `+catalogSearch(q, `email::text,full_name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.customers", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -57,7 +57,7 @@ func (r CustomerRepository) Count(ctx context.Context, q string) (int, error) {
 		r.DB,
 		`SELECT count(*) 
 			FROM customers
-			WHERE strpos(lower(concat_ws(' ',email::text,full_name::text,status::text)),lower($1))>0 AND `+
+			WHERE `+catalogSearch(q, `email::text,full_name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.customers", false),
 		q,
 	).Scan(&n)

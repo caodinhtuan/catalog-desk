@@ -168,8 +168,8 @@ func TestMultiRoleRequestDoesNotAddQueriesPerRole(t *testing.T) {
 	}
 	counter.count.Store(0)
 	browser.request("GET", "/products?page_size=10", nil, 200)
-	if count := counter.count.Load(); count != 6 {
-		t.Fatalf("17-role product request queries=%d, want 6", count)
+	if count := counter.count.Load(); count != 5 {
+		t.Fatalf("17-role product request queries=%d, want 5", count)
 	}
 	t.Log("17 assigned roles: Products still uses 6 queries")
 }

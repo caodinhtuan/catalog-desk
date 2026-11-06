@@ -51,8 +51,7 @@ func (r ProductRepository) List(ctx context.Context, q string, page, size int) (
 		r.DB,
 		`SELECT id,category_id,brand_id,sku,name,price_vnd,status,created_at,updated_at 
 				FROM products 
-               	WHERE strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,
-               		name::text,price_vnd::text,status::text)),lower($1))>0 AND `+
+			WHERE `+catalogSearch(q, `category_id::text,brand_id::text,sku::text, name::text,price_vnd::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.products", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -71,8 +70,7 @@ func (r ProductRepository) Count(ctx context.Context, q string) (int, error) {
 		r.DB,
 		`SELECT count(*) 
 			FROM products
-			WHERE strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,
-						name::text,price_vnd::text,status::text)),lower($1))>0 AND `+
+			WHERE `+catalogSearch(q, `category_id::text,brand_id::text,sku::text, name::text,price_vnd::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.products", false),
 		q,
 	).Scan(&n)

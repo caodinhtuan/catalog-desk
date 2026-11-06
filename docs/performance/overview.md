@@ -1,5 +1,6 @@
 # Performance — nguyên tắc và benchmark
 
+- [Plan 09 — local evidence 06/11/2026](#plan09)
 - [Nguyên tắc tối ưu Go web](#principles)
 - [Password benchmark](#password)
 - [Authorization benchmark 06G](#authorization)
@@ -16,10 +17,36 @@ này.
 
 Số đo local có phạm vi riêng theo report. Benchmark HTTP 06G được đo trước refactor permission index;
 không coi số đo này là kết quả HTTP sau refactor hoặc SLO production.
-Query-budget tests giữ products ở 6 queries khi all-scope và 7 queries khi read-all/update-own, tại 10/100 rows.
+Query-budget hiện tại giữ products ở 5 queries khi brand NULL toàn trang, 6 khi có category/brand;
+count không tăng theo 10/100 rows. Các mô tả all/own ở evidence lịch sử không còn là contract.
 Lookup index và microbenchmark mới nằm trong [RBAC design](../rbac/design.md#model).
 Cache runtime/runbook tại [06F](../plans/dynamic_rbac/implementation.md#06f); staging gates
 tại [deployment](../deployment/ci_cd.md#readiness).
+
+<a id="plan09"></a>
+
+## Plan 09 — local evidence 06/11/2026
+
+[Plan/checklist](../plans/performance/plan-09-performance-optimization.md) triển khai
+cache lifecycle harness, inventory pagination, bounded server lookups, empty-search
+queries, labels theo IDs trang và outbox observer kể cả cache tắt.
+
+- [09A cache lifecycle](plan-09/09a-cache-lifecycle.md),
+  [09B inventory pagination](plan-09/09b-inventory-pagination.md),
+  [09C lookup permission/contract](plan-09/09c-lookup-contract.md).
+- [09D query plans](plan-09/09d-search-contract.md): 162 samples trên DB disposable,
+  empty Count tại 10.002 products median 4,823 → 0,594 ms; giữ search semantics,
+  exact Count, OFFSET, không thêm index/extension khi chưa đủ evidence.
+- [09E labels/HTTP allocations](plan-09/09e-reference-labels.md): 10.000 refs, list
+  10 rows vẫn 6 SQL, handler p50 25,274 → 2,268 ms, allocations ~12,33 → 0,62 MB/request.
+- [09F observer/runbook](plan-09/09f-outbox-operations.md): DB observation tách khỏi
+  drain; metrics hiện khi cache disabled, timeout/Close rõ ràng; batch 100 giữ nguyên.
+
+Raw JSON/EXPLAIN và lệnh tái lập nằm cùng các báo cáo. Số đo local đơn tiến trình,
+không race/load đồng thời, không là SLO production. Chrome dùng production handler
+vừa compile và fixtures/schema/profile riêng, desktop/mobile viewport emulation.
+Redis business cache ở luồng production nay chủ yếu workspace; full-options keys/API
+legacy vẫn invalidated để hỗ trợ binary cũ, benchmark cache Plan 08 đo workload cũ.
 
 <a id="principles"></a>
 

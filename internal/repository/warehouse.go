@@ -38,7 +38,7 @@ func (r WarehouseRepository) List(ctx context.Context, q string, page, size int)
 		r.DB,
 		`SELECT id,code,name,status,created_at,updated_at 
 				FROM warehouses 
-				WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
+				WHERE `+catalogSearch(q, `code::text,name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.warehouses", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -57,7 +57,7 @@ func (r WarehouseRepository) Count(ctx context.Context, q string) (int, error) {
 		r.DB,
 		`SELECT count(*) 
 		FROM warehouses 
-		WHERE strpos(lower(concat_ws(' ',code::text,name::text,status::text)),lower($1))>0 AND `+
+		WHERE `+catalogSearch(q, `code::text,name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.warehouses", false),
 		q,
 	).Scan(&n)

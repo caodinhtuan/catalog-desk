@@ -604,7 +604,7 @@ func (c *Cache) AfterCommit(
 //
 // drain reports:
 //   - done: whether no events remain;
-//   - backlog: number of pending events;
+//   - backlog: number of pending events, or -1 when not counted;
 //   - oldest: age of the oldest pending event in seconds;
 //   - err: whether draining failed.
 func (c *Cache) Start(
@@ -706,9 +706,6 @@ func (c *Cache) Start(
 			}
 
 			wasFailed = false
-
-			c.stats.backlog.Store(backlog)
-			c.stats.oldest.Store(oldest)
 
 			if done {
 				c.ready.Store(true)

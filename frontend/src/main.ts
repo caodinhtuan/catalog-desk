@@ -1,3 +1,4 @@
+import {initializeRemoteAutocomplete} from "./components/remote-autocomplete.ts";
 import {app} from "./app/runtime.ts";
 import {startNavigation} from "./app/navigation.ts";
 import {initializeOrderFilters} from "./components/order-filters.ts";
@@ -15,6 +16,6 @@ import {initializePermissionGroups} from "./components/permission-groups.ts";
 import {initializeForms} from "./components/forms.ts";
 
 // Component order matters: validation uses autocomplete proxies and number formatting.
-app.initializers.push(initializeOrderFilters, initializeOrderAddress, initializeAutocomplete, initializeTags, initializeSidebar, initializeNumbers, initializeOrderItems, initializeOrderProductDialog, initializeForms, initializePermissionGroups, initializeInventoryFilters, initializePasswords, initializePagination);
+app.initializers.push(initializeOrderFilters, initializeOrderAddress, initializeAutocomplete, initializeRemoteAutocomplete, initializeTags, initializeSidebar, initializeNumbers, initializeOrderItems, initializeOrderProductDialog, initializeForms, initializePermissionGroups, initializeInventoryFilters, initializePasswords, initializePagination);
 window.CatalogDesk = app;
 startNavigation();

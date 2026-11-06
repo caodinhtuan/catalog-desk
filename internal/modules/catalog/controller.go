@@ -54,15 +54,16 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, f := range res.Fields {
 		if f.Ref != "" && f.Ref != "status" {
-			opts, err := c.Options(r.Context(), f.Ref)
+			ids := make([]string, 0, len(p.Rows))
+			for _, row := range p.Rows {
+				ids = append(ids, row.Cells[i])
+			}
+			labels, err := (repository.ReferenceLabels{DB: c.DB}).ForIDs(r.Context(), f.Ref, ids)
 			if err != nil {
 				c.Fail(w, r, err)
 				return
 			}
-			labels := map[string]string{}
-			for _, o := range opts {
-				labels[o.Value] = o.Label
-			}
+
 			for j := range p.Rows {
 				if v, ok := labels[p.Rows[j].Cells[i]]; ok {
 					p.Rows[j].Cells[i] = v
@@ -99,10 +100,22 @@ func (c *Controller) form(
 		p.Title = "Edit " + res.Singular
 		p.Action += "/" + id
 	}
+	action := "create"
+	if id != "" {
+		action = "update"
+	}
+	p.LookupIntent = "catalog." + res.Name + ":" + action
 	for _, f := range res.Fields {
 		ff := shared.FormField{Field: f, Value: values[f.Name], Error: errs[f.Name]}
 		if f.Kind == "select" {
-			opts, err := c.Options(r.Context(), f.Ref)
+			var opts []shared.Option
+			var err error
+			if f.Ref == "status" {
+				opts = shared.StatusOptions()
+			} else {
+				opts, err = c.BoundedOptions(r.Context(), f.Ref, []string{values[f.Name]}, 0, false)
+				ff.LookupURL = shared.LookupURL(p.LookupIntent, f.Ref)
+			}
 			if err != nil {
 				c.Fail(w, r, err)
 				return
@@ -112,12 +125,6 @@ func (c *Controller) form(
 		p.Fields = append(p.Fields, ff)
 	}
 	if res.Name == "products" {
-		var err error
-		p.Tags, err = c.Options(r.Context(), "tags")
-		if err != nil {
-			c.Fail(w, r, err)
-			return
-		}
 		if r.Method == "POST" {
 			for _, t := range r.PostForm["tags"] {
 				p.SelectedTags[t] = true
@@ -136,6 +143,18 @@ func (c *Controller) form(
 			for _, tag := range tags {
 				p.SelectedTags[tag.Value] = true
 			}
+		}
+	}
+	if res.Name == "products" {
+		ids := []string{}
+		for id := range p.SelectedTags {
+			ids = append(ids, id)
+		}
+		var err error
+		p.Tags, err = c.BoundedOptions(r.Context(), "tags", ids, 0, false)
+		if err != nil {
+			c.Fail(w, r, err)
+			return
 		}
 	}
 
@@ -180,6 +199,10 @@ func (c *Controller) save(w http.ResponseWriter, r *http.Request, update bool) {
 	values := map[string]string{}
 	for _, f := range res.Fields {
 		values[f.Name] = r.PostForm.Get(f.Name)
+	}
+	if len(r.PostForm["tags"]) > 50 {
+		http.Error(w, "Choose at most 50 tags.", 422)
+		return
 	}
 	errs := shared.ValidateFields(res, values)
 	if len(errs) > 0 {

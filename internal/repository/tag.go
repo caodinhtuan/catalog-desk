@@ -42,7 +42,7 @@ func (r TagRepository) List(ctx context.Context, q string, page, size int) ([]mo
 		r.DB,
 		`SELECT id,name,created_at,updated_at 
 				FROM tags 
-				WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND `+
+				WHERE `+catalogSearch(q, `name::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.tags", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -59,7 +59,7 @@ func (r TagRepository) Count(ctx context.Context, q string) (int, error) {
 	err := RecordQueryRow(
 		ctx,
 		r.DB,
-		"SELECT count(*) FROM tags WHERE strpos(lower(concat_ws(' ',name::text)),lower($1))>0 AND "+
+		"SELECT count(*) FROM tags WHERE "+catalogSearch(q, `name::text`)+" AND "+
 			ResourcePredicate(ctx, "catalog.tags", false),
 		q,
 	).Scan(&n)

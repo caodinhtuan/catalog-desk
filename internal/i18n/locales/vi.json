@@ -199,7 +199,7 @@
     "information": "thông tin",
     "items": "sản phẩm",
     "records": "bản ghi",
-    "you@company.com": "ban@congty.com",
+    "you@company.com": "you@company.com",
     "· Business workspace": "· Không gian doanh nghiệp",
     "← Back to orders": "← Về danh sách đơn hàng",
     "← Back to": "← Quay lại",
@@ -563,5 +563,20 @@
   "Effective actions from this role": "Các thao tác hiệu lực từ vai trò này",
   "Wildcards also cover future registered actions. Unchecking an exact grant does not override another grant.": "Wildcard bao gồm cả thao tác được đăng ký về sau. Bỏ một grant cụ thể không phủ định grant khác đang cấp quyền.",
   "Granted by": "Được cấp bởi",
-  "No effective actions.": "Chưa có thao tác hiệu lực."
+  "No effective actions.": "Chưa có thao tác hiệu lực.",
+  "Balances sorted by warehouse and SKU.": "Tồn kho được sắp xếp theo kho và mã SKU."
+,
+  "Load more": "Tải thêm"
+,
+  "Loading…": "Đang tải…"
+,
+  "Could not load choices.": "Không tải được lựa chọn."
+,
+  "Retry": "Thử lại"
+,
+  "Choose at most 50 tags.": "Chọn tối đa 50 thẻ."
+,
+  "Enable JavaScript to search all choices.": "Bật JavaScript để tìm tất cả lựa chọn."
+,
+  "Page Down loads more choices. Enter retries after an error.": "Page Down tải thêm lựa chọn. Enter thử lại khi có lỗi."
 }

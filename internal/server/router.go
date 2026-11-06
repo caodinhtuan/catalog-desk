@@ -21,13 +21,14 @@ import (
 )
 
 type Dependencies struct {
-	Cache         *cache.Cache
-	RateLimiter   *middleware.RateLimiter
-	Authorization *authorization.Resolver
-	DB            *sql.DB
-	Logger        *slog.Logger
-	ErrorLogger   *slog.Logger
-	AccessLogger  *slog.Logger
+	OutboxObserver *cache.OutboxObserver
+	Cache          *cache.Cache
+	RateLimiter    *middleware.RateLimiter
+	Authorization  *authorization.Resolver
+	DB             *sql.DB
+	Logger         *slog.Logger
+	ErrorLogger    *slog.Logger
+	AccessLogger   *slog.Logger
 }
 
 // NewHandler creates routes without opening listeners or installing signal handlers.
@@ -60,7 +61,9 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 
 	// Metrics uses dedicated Basic Auth credentials, without a role permission gate.
 	metrics := middleware.NewMetrics("catalog_desk")
-	if deps.Cache != nil {
+	if deps.OutboxObserver != nil {
+		metrics.Register(cache.BusinessMetrics(deps.Cache, deps.OutboxObserver))
+	} else if deps.Cache != nil {
 		metrics.Register(deps.Cache)
 	}
 	mux.Handle("GET /metrics", middleware.BasicAuth(cfg.MetricsUsername, cfg.MetricsPassword, metrics.Handler()))
@@ -75,6 +78,7 @@ func NewHandler(cfg config.HTTPConfig, deps Dependencies) http.Handler {
 			},
 		)
 	}
+	base.RegisterLookups(routes)
 	identityController.RegisterRoutes(routes)
 	(&catalog.Controller{Base: base}).RegisterRoutes(routes)
 	(&orders.Controller{Base: base}).RegisterRoutes(routes)

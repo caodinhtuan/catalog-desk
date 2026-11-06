@@ -101,6 +101,7 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 			p.Fields,
 			FormField{
 				Field:            f,
+				LookupURL:        LookupURL(p.LookupIntent, f.Ref),
 				Value:            p.Values[f.Name],
 				Error:            p.Errors[f.Name],
 				Options:          options,

@@ -24,7 +24,18 @@ tests, deploy hoặc kiểm tra database. Kết quả `make check build` và ben
 08A–08C đã triển khai; 08D local checks/benchmark pass, còn staging/production rollout. Phạm vi workspace
 settings và catalog options; cache-aside, xóa sau commit, outbox retry. Evidence theo checklist trong plan.
 
+## Plan mới — 06/11/2026
+
+[09 — Performance optimization](performance/plan-09-performance-optimization.md): đã triển khai local
+**09A cache lifecycle/tests → 09B inventory pagination → 09C bounded lookups → 09D empty-search queries
+→ 09E labels theo trang → 09F observer/outbox**. Gates local đã đạt, raw evidence được lưu trong repo.
+[Evidence và lệnh tái lập](../performance/overview.md#plan09). Không thay schema/index/pool;
+staging/production deployment nằm ngoài scope. Gate cuối cập nhật trong checklist Plan 09.
+
 ## Thứ tự tiếp tục
+
+Plan **09A–09F** đã hoàn tất local; xem checklist/evidence để review và chuẩn bị release theo deployment gates.
+Backlog CI/deployment bên dưới được giữ để tiếp tục sau đó; Plan 09 không thay thế production readiness.
 
 1. **07A — CI và release artifact:** có thể chuẩn bị trong repo: checks với PostgreSQL/Redis cô lập, assets + Go build,
    checksum/manifest và upload artifact. Chưa tự bật deployment. Workflow chưa tồn tại trong `.github/workflows` tại lần

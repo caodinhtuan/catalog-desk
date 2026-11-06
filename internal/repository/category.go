@@ -38,7 +38,7 @@ func (r CategoryRepository) List(ctx context.Context, q string, page, size int) 
 		r.DB,
 		`SELECT id,name,description,created_at,updated_at 
 				FROM categories 
-                WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND `+
+                WHERE `+catalogSearch(q, `name::text,description::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.categories", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -55,7 +55,7 @@ func (r CategoryRepository) Count(ctx context.Context, q string) (int, error) {
 	err := RecordQueryRow(
 		ctx,
 		r.DB,
-		`SELECT count(*) FROM categories WHERE strpos(lower(concat_ws(' ',name::text,description::text)),lower($1))>0 AND `+
+		`SELECT count(*) FROM categories WHERE `+catalogSearch(q, `name::text,description::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.categories", false),
 		q,
 	).Scan(&n)

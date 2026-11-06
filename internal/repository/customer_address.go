@@ -52,8 +52,7 @@ func (r CustomerAddressRepository) List(ctx context.Context, q string, page, siz
 		r.DB,
 		`SELECT id,customer_id,recipient_name,phone,address_line,city,created_at,updated_at 
 				FROM customer_addresses 
-				WHERE strpos(lower(concat_ws(' ',customer_id::text,recipient_name::text,
-						phone::text,address_line::text,city::text)),lower($1))>0 AND `+
+				WHERE `+catalogSearch(q, `customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.customer_addresses", false)+
 			" ORDER BY id DESC LIMIT $2 OFFSET $3",
 		q,
@@ -72,8 +71,7 @@ func (r CustomerAddressRepository) Count(ctx context.Context, q string) (int, er
 		r.DB,
 		`SELECT count(*) 
 			FROM customer_addresses 
-			WHERE strpos(lower(concat_ws(' ',customer_id::text,recipient_name::text,
-				phone::text,address_line::text,city::text)),lower($1))>0 AND `+
+			WHERE `+catalogSearch(q, `customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.customer_addresses", false),
 		q,
 	).Scan(&n)

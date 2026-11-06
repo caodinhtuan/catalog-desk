@@ -10,7 +10,9 @@ frontend/
       runtime.ts               # Lifecycle trang, AbortController
       navigation.ts            # Fetch HTML, History, scroll, submit, theme
     components/
-      autocomplete.ts
+      autocomplete.ts         # Options nhỏ, tĩnh (status/page size)
+      remote-autocomplete.ts  # Server lookup có giới hạn
+      remote-lookup.ts        # Request generation/abort
       forms.ts                 # Validation và thông báo theo field
       numbers.ts               # Input số có phân cách hàng nghìn
       order-product-dialog.ts  # Modal sửa status và quantity
@@ -37,8 +39,9 @@ Không thêm lại `.field-error` hoặc `[aria-invalid]` vào base/components. 
 gom một chỗ; giữ specificity và thứ tự layers khi sửa. Sửa source rồi `npm run build`, không sửa CSS build.
 
 Orders dùng `components/order-address.ts` để chọn địa chỉ theo customer và bật fieldset tạo mới;
-`components/order-filters.ts` thu gọn bộ lọc trên mobile. Autocomplete đọc options hiện tại khi mở,
-nên các địa chỉ bị ẩn/disabled sau khi đổi customer không xuất hiện lại trong kết quả tìm kiếm.
+`components/order-filters.ts` thu gọn bộ lọc trên mobile. Remote autocomplete tìm từ server với debounce 250ms và AbortSignal/generation;
+đổi customer xóa address cũ và hủy lookup cũ. Local autocomplete chỉ còn cho tập nhỏ như status/page size.
+Contract và evidence: [Plan 09C](../docs/performance/plan-09/09c-lookup-contract.md).
 
 Ví dụ component:
 

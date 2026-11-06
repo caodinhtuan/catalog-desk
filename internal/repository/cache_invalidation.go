@@ -33,16 +33,27 @@ func (r CacheInvalidationRepository) Drain(ctx context.Context) (bool, int64, in
 	if err == nil {
 		err = r.drainBatch(ctx)
 	}
-	var pending, oldest int64
-	observationErr := r.DB.QueryRowContext(
-		ctx,
-		`SELECT count(*),COALESCE(EXTRACT(EPOCH FROM clock_timestamp()-min(created_at))::bigint,0) 
-				FROM cache_invalidation_outbox`,
-	).Scan(&pending, &oldest)
-	if observationErr != nil {
-		return false, -1, 0, observationErr
+	if err != nil {
+		return false, -1, 0, err
 	}
-	return pending == 0, pending, oldest, err
+	// Readiness needs an exact emptiness check, not an exact count on every batch.
+	// EXISTS also sees events locked by other workers, so SKIP LOCKED cannot
+	// incorrectly make this process ready while another batch is still pending.
+	var pending bool
+	if err = r.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cache_invalidation_outbox)").Scan(&pending); err != nil {
+		return false, -1, 0, err
+	}
+	if pending {
+		return false, -1, 0, nil
+	}
+	return true, 0, 0, nil
+}
+
+// Observe does no Redis access and never acknowledges/deletes events.
+func (r CacheInvalidationRepository) Observe(ctx context.Context) (int64, int64, error) {
+	var pending, oldest int64
+	err := r.DB.QueryRowContext(ctx, `SELECT count(*),COALESCE(EXTRACT(EPOCH FROM clock_timestamp()-min(created_at))::bigint,0) FROM cache_invalidation_outbox`).Scan(&pending, &oldest)
+	return pending, oldest, err
 }
 
 func (r CacheInvalidationRepository) drainBatch(ctx context.Context) error {
@@ -71,22 +82,20 @@ func (r CacheInvalidationRepository) drainBatch(ctx context.Context) error {
 		var id int64
 		var resource string
 		if err = rows.Scan(&id, &resource); err != nil {
-			err := rows.Close()
-			if err != nil {
-				return err
-			}
+			_ = rows.Close()
 			return err
 		}
+
 		ids = append(ids, id)
 		resources[resource] = true
 	}
 	err = rows.Err()
-	err = rows.Close()
+	closeErr := rows.Close()
 	if err != nil {
 		return err
 	}
-	if err != nil {
-		return err
+	if closeErr != nil {
+		return closeErr
 	}
 	for resource := range resources {
 		if err = r.Cache.Invalidate(ctx, resource); err != nil {

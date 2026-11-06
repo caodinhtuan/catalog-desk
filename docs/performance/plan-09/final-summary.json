@@ -1,0 +1,32 @@
+{
+  "passed_tests_and_subtests": 279,
+  "passed_packages": 16,
+  "skipped_tests": [
+    {
+      "package": "catalog-desk/test/repository",
+      "test": "TestPlan09QueryReport"
+    },
+    {
+      "package": "catalog-desk/test/web",
+      "test": "TestPlan09Browser"
+    },
+    {
+      "package": "catalog-desk/test/cache",
+      "test": "TestPlan09OutboxReport"
+    },
+    {
+      "package": "catalog-desk/test/cache",
+      "test": "TestReadCachePerformanceReport"
+    },
+    {
+      "package": "catalog-desk/test/authorization",
+      "test": "TestAuthorizationPerformanceReport"
+    },
+    {
+      "package": "catalog-desk/test/web",
+      "test": "TestPlan09HTTPReport"
+    }
+  ],
+  "dependency_skips": [],
+  "failed": []
+}

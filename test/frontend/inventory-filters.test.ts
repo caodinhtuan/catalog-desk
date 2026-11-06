@@ -12,8 +12,10 @@ const source = (await transform(
 
 class Select {
     value = '';
+    options = [{value: '7'}, {value: '9'}];
     _autocompleteInput = {value: ''};
-    selectedOptions = [{textContent: 'Selected option'}];
+    selectedOptions = [{textContent: 'Selected option', cloneNode: () => ({value: this.value})}];
+    add(option: {value: string}) {this.options.push(option);}
     name: string;
 
     constructor(name: string) {
@@ -47,7 +49,7 @@ function fixture() {
     const context = vm.createContext({
         URL, AbortController, HTMLSelectElement: Select,
         location: {
-            href: 'http://localhost/inventory', assign() {
+            href: 'http://localhost/inventory?page=5&page_size=50', assign() {
             }
         },
         history: {
@@ -95,6 +97,8 @@ test('inventory filters synchronize selectors and preserve adjustment draft and 
     assert.equal(f.adjust.elements.namedItem('product_id')._autocompleteInput.value, 'Selected option');
     assert.deepEqual(f.adjust.extra, {delta: '-5', key: 'unchanged-retry-key'});
     assert.equal(f.requests[0].url.searchParams.get('product_id'), '9');
+    assert.equal(f.requests[0].url.searchParams.get('page_size'), '50');
+    assert.equal(f.requests[0].url.searchParams.has('page'), false);
     await f.complete(0, 'scoped rows');
     assert.equal(f.results.innerHTML, 'scoped rows');
     assert.equal(f.results.hidden, false);

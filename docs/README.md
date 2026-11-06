@@ -70,6 +70,7 @@ Báo cáo 06C/06E và benchmark cũ là lịch sử; không còn gate mapping ow
 - [06G — Benchmark](performance/overview.md#authorization), [readiness gates](deployment/ci_cd.md#readiness), [raw JSON](performance/authorization-benchmark.json).
 - [07 — CI → staging → production](plans/data_migration_cicd/plan-07-data-migration-cicd.md).
 - [08 — Redis cache workspace/options và invalidation](plans/database_cache/plan-08-database-cache.md).
+- [09 — Ưu tiên tối ưu cache tests, inventory, lookups, search, labels và outbox](plans/performance/plan-09-performance-optimization.md).
 
 ## Cách duy trì docs
 

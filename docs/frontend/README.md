@@ -36,6 +36,26 @@ Frontend source hiện dùng **TypeScript**, không còn source `.js`/`.mjs`. HT
 Fetch, không cần một JSON API/frontend framework riêng. Hướng dẫn source chi
 tiết: [frontend/README.md](../../frontend/README.md).
 
+### Bounded lookups (Plan 09)
+
+Form/filter dùng `select[data-lookup-url]`: server render tối đa 20 items đầu cộng
+IDs đang chọn; search/hydrate có cùng permission binding theo luồng gọi. Không nhúng
+full products/customers/addresses/reference options vào HTML. Query limit 20/max 50,
+q tối đa 200 ký tự, hydrate tối đa 50 IDs; customer addresses phải có customer_id.
+[Permission matrix/contract](../performance/plan-09/09c-lookup-contract.md).
+
+`remote-lookup.ts` quản lý abort/generation; `remote-autocomplete.ts` debounce 250ms,
+loading/empty/error/retry, keyboard/ARIA và PageDown tải trang tiếp. Response cũ
+không ghi đè lựa chọn mới, AbortSignal SPA hủy request/timer. Đổi customer xóa address
+cũ và vẫn giữ action thêm địa chỉ mới. Tag picker giữ tối đa 50 checked tags khi
+search/page; native select/listbox chỉ giữ selection và một trang kết quả. Không JS
+có hướng dẫn bật JS để tìm toàn bộ dữ liệu, không full-load fallback.
+
+Inventory dùng page/page_size, LIMIT size+1; Next/Previous giữ filters/size. Đổi
+filter reset page 1, giữ adjustment draft/key; save redirect về trang đầu bộ filter
+đã chọn. Pagination change listener được delegate để vẫn chạy sau khi thay results.
+Labels catalog list/detail đọc batch IDs theo trang, không dùng full options.
+
 ### Các module cần mở
 
 | Mục đích                                         | File                                                                                                                                                                   |
@@ -43,7 +63,7 @@ tiết: [frontend/README.md](../../frontend/README.md).
 | Đăng ký component                                | [main.ts](../../frontend/src/main.ts)                                                                                                                                  |
 | Lifecycle/AbortController                        | [runtime.ts](../../frontend/src/app/runtime.ts)                                                                                                                        |
 | Fetch, navigation, History, scroll, submit/theme | [navigation.ts](../../frontend/src/app/navigation.ts)                                                                                                                  |
-| Autocomplete                                     | [autocomplete.ts](../../frontend/src/components/autocomplete.ts)                                                                                                       |
+| Autocomplete                                     | [autocomplete.ts](../../frontend/src/components/autocomplete.ts), [remote-autocomplete.ts](../../frontend/src/components/remote-autocomplete.ts), [remote-lookup.ts](../../frontend/src/components/remote-lookup.ts)                                                                                                       |
 | Validation/feedback                              | [forms.ts](../../frontend/src/components/forms.ts)                                                                                                                     |
 | Integer inputs                                   | [numbers.ts](../../frontend/src/components/numbers.ts), [number-format.ts](../../frontend/src/shared/number-format.ts)                                                 |
 | Sidebar, tag picker, paging                      | [sidebar.ts](../../frontend/src/components/sidebar.ts), [tags.ts](../../frontend/src/components/tags.ts), [pagination.ts](../../frontend/src/components/pagination.ts) |

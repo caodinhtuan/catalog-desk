@@ -1,7 +1,7 @@
 export function initializeAutocomplete(_signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || "{}");
     const t = (key: string) => messages[key] || key;
-    for (const select of document.querySelectorAll<HTMLSelectElement>('.field select')) {
+    for (const select of document.querySelectorAll<HTMLSelectElement>('.field select:not([data-lookup-url])')) {
         const wrapper = select.closest('.control-wrap');
         if (!wrapper) continue;
         const input = document.createElement('input');

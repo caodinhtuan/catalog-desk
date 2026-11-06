@@ -138,19 +138,28 @@ func run(ctx context.Context, migrate bool) (result error) {
 		businessCache.Start(ctx, outbox.Drain)
 	}
 
+	// Backlog visibility is independent of Redis and DB_CACHE_ENABLED. The observer
+	// owns one cancellable goroutine, and closes before the shared DB pool.
+	outboxObserver, err := cache.NewOutboxObserver(ctx, cfg.DBCache.OutboxObservationInterval, cfg.DBCache.OutboxObservationTimeout, (repository.CacheInvalidationRepository{DB: db}).Observe, log.App)
+	if err != nil {
+		return err
+	}
+	defer outboxObserver.Close()
+
 	// HTTP server
 	srv, err := server.New(
 		cfg.HTTP,
 		server.NewHandler(
 			cfg.HTTP,
 			server.Dependencies{
-				Cache:         businessCache,
-				RateLimiter:   limiter,
-				DB:            db,
-				Logger:        log.App,
-				ErrorLogger:   log.Error,
-				AccessLogger:  log.Access,
-				Authorization: resolver,
+				Cache:          businessCache,
+				OutboxObserver: outboxObserver,
+				RateLimiter:    limiter,
+				DB:             db,
+				Logger:         log.App,
+				ErrorLogger:    log.Error,
+				AccessLogger:   log.Access,
+				Authorization:  resolver,
 			},
 		),
 		log.App,
