@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"catalog-desk/internal/config"
@@ -12,7 +13,10 @@ import (
 	"catalog-desk/internal/seed"
 )
 
-func run(ctx context.Context, reset bool) (result error) {
+func run(ctx context.Context, mode string, reset bool) (result error) {
+	if mode != "bootstrap" && mode != "demo" {
+		return fmt.Errorf("seed mode must be bootstrap or demo")
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -46,7 +50,14 @@ func run(ctx context.Context, reset bool) (result error) {
 		if err := seed.ResetAndRun(seedCtx, db); err != nil {
 			return err
 		}
-		log.App.Info("Application tables reset, migrations applied and demo data recreated.")
+		log.App.Info("Application tables reset, migrations applied and complete demo data recreated.")
+	} else if mode == "bootstrap" {
+		if err := seed.Bootstrap(seedCtx, db, seed.BootstrapAdmin{
+			Name: os.Getenv("BOOTSTRAP_ADMIN_NAME"), Email: os.Getenv("BOOTSTRAP_ADMIN_EMAIL"), Password: os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"),
+		}); err != nil {
+			return err
+		}
+		log.App.Info("RBAC bootstrap complete. Existing bootstrap is a no-op; no demo business data created.")
 	} else {
 		if err := seed.Run(seedCtx, db); err != nil {
 			return err

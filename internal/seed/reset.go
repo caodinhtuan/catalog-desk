@@ -12,6 +12,7 @@ import (
 // ResetAndRun recreates the application's known tables in the current schema.
 // Reset, migration and seeding commit atomically. Unrelated tables are not dropped;
 // external dependencies cause an error instead of being removed through CASCADE.
+// This explicit reset is allowed for every APP_ENV and for bootstrapped databases.
 func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -105,7 +106,7 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	if err = migrations.ApplyTx(ctx, tx); err != nil {
 		return err
 	}
-	if err = runTx(ctx, tx); err != nil {
+	if err = runTx(ctx, tx, true); err != nil {
 		return err
 	}
 	return tx.Commit()

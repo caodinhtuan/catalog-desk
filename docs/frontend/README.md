@@ -7,16 +7,16 @@ Không có frontend server riêng ở runtime.
 
 ## Source và build
 
-| Thư mục/file | Mục đích |
-|---|---|
-| `frontend/src/main.ts` | Đăng ký components |
-| `frontend/src/app` | Navigation và page lifecycle |
-| `frontend/src/components` | Forms, autocomplete, orders, inventory, sidebar, tags |
-| `frontend/src/shared` | DOM/types, number formatting, quantity validation |
-| `frontend/styles` | CSS source: base, layout, components, validation, theme |
-| `frontend/build.ts` | esbuild bundle, copy favicon |
-| `internal/web/view/templates` | Go HTML templates |
-| `internal/web/view/static` | Generated assets được Go embed |
+| Thư mục/file                  | Mục đích                                                |
+|-------------------------------|---------------------------------------------------------|
+| `frontend/src/main.ts`        | Đăng ký components                                      |
+| `frontend/src/app`            | Navigation và page lifecycle                            |
+| `frontend/src/components`     | Forms, autocomplete, orders, inventory, sidebar, tags   |
+| `frontend/src/shared`         | DOM/types, number formatting, quantity validation       |
+| `frontend/styles`             | CSS source: base, layout, components, validation, theme |
+| `frontend/build.ts`           | esbuild bundle, copy favicon                            |
+| `internal/web/view/templates` | Go HTML templates                                       |
+| `internal/web/view/static`    | Generated assets được Go embed                          |
 
 ```sh
 npm ci
@@ -69,7 +69,10 @@ không cần rebuild prebuilt binary. Muốn embed pack thì thêm vào `interna
 {
   "name": "日本語",
   "direction": "ltr",
-  "messages": { "Overview": "概要", "Products": "商品" }
+  "messages": {
+    "Overview": "概要",
+    "Products": "商品"
+  }
 }
 ```
 

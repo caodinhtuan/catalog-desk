@@ -16,13 +16,31 @@
                 sm:block dark:bg-slate-800">
                 {{ $.T .User.RoleName }}
             </span>
-            {{if .Can "identity.profile:read"}}
-                <a aria-label='{{ $.T "My profile" }}' class="avatar hover:no-underline" href="/profile">
-                    {{ initials .User.Name }}
-                </a>
-            {{else}}
-                <span class="avatar">{{initials .User.Name}}</span>
-            {{end}}
+            <details class="relative" data-account-menu>
+                <summary class="account-menu-trigger flex cursor-pointer list-none items-center gap-2 rounded-lg p-1
+                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                    <span class="avatar">{{ initials .User.Name }}</span>
+                    <span class="max-w-24 truncate text-xs font-semibold text-slate-700 sm:max-w-40 dark:text-slate-200">
+                        {{ .User.Name }}
+                    </span>
+                    <span class="rotate-90 [&_svg]:size-3.5" aria-hidden="true">{{ template "icon" "chevron-right" }}</span>
+                </summary>
+                <div class="card absolute right-0 z-50 mt-2 w-40 p-1.5 shadow-lg">
+                    {{if .Can "identity.profile:read"}}
+                        <a class="account-menu-item" href="/profile">
+                            {{ template "icon" "users" }}
+                            <span>{{ $.T "Go to profile" }}</span>
+                        </a>
+                    {{end}}
+                    <form action="/logout" method="post">
+                        <input name="csrf" type="hidden" value="{{ .CSRF }}">
+                        <button class="account-menu-item" type="submit">
+                            {{ template "icon" "logout" }}
+                            <span>{{ $.T "Logout" }}</span>
+                        </button>
+                    </form>
+                </div>
+            </details>
         </div>
     </header>
 {{ end }}

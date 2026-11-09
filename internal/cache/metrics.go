@@ -62,9 +62,24 @@ func collectBusinessMetrics(out chan<- prometheus.Metric, s Stats, isReady bool)
 	out <- prometheus.MustNewConstMetric(readyDesc, prometheus.GaugeValue, ready)
 }
 
-var observedDesc = prometheus.NewDesc("catalog_desk_db_cache_outbox_last_success_timestamp_seconds", "Timestamp of last successful DB-only outbox observation.", nil, nil)
-var observerSuccessDesc = prometheus.NewDesc("catalog_desk_db_cache_outbox_observation_success", "Whether the latest DB-only outbox observation succeeded.", nil, nil)
-var observerErrorsDesc = prometheus.NewDesc("catalog_desk_db_cache_outbox_observation_errors_total", "Failed DB-only outbox observations in this process.", nil, nil)
+var observedDesc = prometheus.NewDesc(
+	"catalog_desk_db_cache_outbox_last_success_timestamp_seconds",
+	"Timestamp of last successful DB-only outbox observation.",
+	nil,
+	nil,
+)
+var observerSuccessDesc = prometheus.NewDesc(
+	"catalog_desk_db_cache_outbox_observation_success",
+	"Whether the latest DB-only outbox observation succeeded.",
+	nil,
+	nil,
+)
+var observerErrorsDesc = prometheus.NewDesc(
+	"catalog_desk_db_cache_outbox_observation_errors_total",
+	"Failed DB-only outbox observations in this process.",
+	nil,
+	nil,
+)
 
 type businessMetrics struct {
 	cache    *Cache

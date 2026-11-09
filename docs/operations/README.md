@@ -6,7 +6,6 @@ Rollout/rollback/restore gates: [Deployment](../deployment/ci_cd.md).
 - [Prometheus metrics](#prometheus-metrics)
 - [Business cache và outbox](#business-cache)
 
-
 ## Prometheus metrics
 
 The application exposes a Prometheus-compatible `/metrics` endpoint protected by dedicated HTTP Basic Auth.
@@ -82,8 +81,8 @@ on every lookup search/hydration request. Session checks and transactional price
 PostgreSQL. See [Plan 08 and local evidence](../plans/database_cache/plan-08-database-cache.md).
 
 1. Keep `DB_CACHE_ENABLED=false` and run `make migrate` to apply migration 0008.
-2. Configure a private `REDIS_URL` and a `DB_CACHE_KEY_PREFIX` unique to this environment/database
-   (for example `catalog-desk:local:catalog-dev:db`). All instances serving that DB must share it.
+2. Configure a private `REDIS_URL` and a `DB_CACHE_KEY_PREFIX` unique to this environment/database (for example
+   `catalog-desk:local:catalog-dev:db`). All instances serving that DB must share it.
 3. Set `DB_CACHE_ENABLED=true`, then restart with `make run`. The worker drains pending invalidation
    events before permitting cache hits. Redis outage falls back to bounded DB loads.
 
@@ -96,7 +95,9 @@ The dedicated business Redis pool can use up to `REDIS_POOL_SIZE` connections in
 existing authorization and rate-limit pools. Size aggregate Redis/DB capacity for all instances.
 Observe these metrics through the existing authenticated `/metrics` endpoint:
 
-- `catalog_desk_db_cache_operations_total{operation="hit|miss|load|error|rejected|invalidation|invalidation_error|shared"}`
+-
+
+`catalog_desk_db_cache_operations_total{operation="hit|miss|load|error|rejected|invalidation|invalidation_error|shared"}`
 - `catalog_desk_db_cache_ready` (1 after startup/recovery backlog is drained)
 - `catalog_desk_db_cache_outbox_pending` and `catalog_desk_db_cache_outbox_oldest_seconds`
 
@@ -113,13 +114,15 @@ bounded batch and may recover before the next metrics observation.
 Inspect pending events manually when needed:
 
 ```sql
-SELECT count(*), min(created_at) FROM cache_invalidation_outbox;
+SELECT count(*), min(created_at)
+FROM cache_invalidation_outbox;
 ```
 
 Rollback: set `DB_CACHE_ENABLED=false` and restart. Triggers still enqueue events; monitor backlog
 while disabled. Before re-enabling, rotate `DB_CACHE_KEY_PREFIX` and allow the worker to drain. Also
 rotate the prefix after DB restore or schema reset. Keep the migration and pending events; do not
-flush shared Redis or delete pending outbox rows. See the [Plan 09F runbook and measurements](../performance/plan-09/README.md#09f).
+flush shared Redis or delete pending outbox rows. See
+the [Plan 09F runbook and measurements](../performance/plan-09/README.md#09f).
 
 For local integration and benchmark, use a disposable `TEST_DATABASE_URL` and installed `redis-server`:
 

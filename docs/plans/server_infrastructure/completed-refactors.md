@@ -365,8 +365,6 @@ Project tham khảo, mở theo đường dẫn local:
   PostgreSQL cô lập.
 - Các thay đổi hiện ở working tree để review; chưa chia commit/push trong đợt triển khai này.
 
-
-
 </details>
 
 <details>

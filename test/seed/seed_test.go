@@ -9,6 +9,8 @@ import (
 )
 
 func TestSeedIsRepeatableAndBalancesMatchMovements(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("DEMO_PASSWORD", "DemoFixturePassword2026!")
 	db := testutil.Database(t)
 	// Ordinary application data must survive both seed runs.
 	if _, err := db.Exec("INSERT INTO categories(name) VALUES('My own category')"); err != nil {
@@ -74,6 +76,8 @@ func TestSeedIsRepeatableAndBalancesMatchMovements(t *testing.T) {
 }
 
 func TestResetRecreatesSchemaAndSeedAndPreservesOtherTables(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("DEMO_PASSWORD", "DemoFixturePassword2026!")
 	db := testutil.Database(t)
 	ctx := context.Background()
 	if err := seed.Run(ctx, db); err != nil {
@@ -106,7 +110,7 @@ func TestResetRecreatesSchemaAndSeedAndPreservesOtherTables(t *testing.T) {
 		).Scan(&categories, &custom, &roles, &orders, &notes, &firstID, &name); err != nil {
 			t.Fatal(err)
 		}
-		if categories != 72 || custom != 0 || roles != 3 || orders != 84 || notes != 42 || firstID != 1 ||
+		if categories != 72 || custom != 0 || roles != 7 || orders != 84 || notes != 42 || firstID != 1 ||
 			name != "Catalog Desk" {
 			t.Fatalf("unexpected reset: %d %d %d %d %d %d %q", categories, custom, roles, orders, notes, firstID, name)
 		}
@@ -114,6 +118,8 @@ func TestResetRecreatesSchemaAndSeedAndPreservesOtherTables(t *testing.T) {
 }
 
 func TestResetFailureRollsBackExistingData(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("DEMO_PASSWORD", "DemoFixturePassword2026!")
 	db := testutil.Database(t)
 	if _, err := db.Exec("INSERT INTO categories(name) VALUES('Keep on failure')"); err != nil {
 		t.Fatal(err)
@@ -122,7 +128,7 @@ func TestResetFailureRollsBackExistingData(t *testing.T) {
 	if err := seed.ResetAndRun(
 		context.Background(),
 		db,
-	); err == nil || err.Error() != "DEMO_PASSWORD must contain at least 12 characters" {
+	); err == nil || err.Error() != "DEMO_PASSWORD must contain at least 12 characters and at most 1024 bytes" {
 		t.Fatalf("expected a validation error without the password, got: %v", err)
 	}
 	var count int

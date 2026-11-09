@@ -24,7 +24,12 @@ type OutboxObserver struct {
 
 // NewOutboxObserver runs DB-only observations independently of cache/Redis state.
 // observe must honor its context. Close cancels and joins the owned goroutine.
-func NewOutboxObserver(ctx context.Context, interval, timeout time.Duration, observe func(context.Context) (int64, int64, error), log *slog.Logger) (*OutboxObserver, error) {
+func NewOutboxObserver(
+	ctx context.Context,
+	interval, timeout time.Duration,
+	observe func(context.Context) (int64, int64, error),
+	log *slog.Logger,
+) (*OutboxObserver, error) {
 	if ctx == nil || observe == nil || interval < 100*time.Millisecond || interval > 10*time.Minute || timeout <= 0 || timeout > 30*time.Second {
 		return nil, fmt.Errorf("invalid outbox observer configuration")
 	}

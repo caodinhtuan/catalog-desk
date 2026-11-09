@@ -1,5 +1,5 @@
 {{define "permissions"}}
-    <div class="mb-5 flex gap-5 border-b border-slate-200 text-xs font-medium">
+    <div class="page-tabs">
         {{if .Can "identity.users:read"}}<a class="pb-3" href="/users">{{.T "Team & access"}}</a>{{end}}
         <span class="border-b-2 border-emerald-700 pb-3 text-emerald-800">
             {{.T "Permissions"}}

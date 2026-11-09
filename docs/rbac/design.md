@@ -141,3 +141,39 @@ Không xác nhận staging/production hoặc browser UI trong lượt này.
 
 Smoke binary mới trên port tạm 18086: `/healthz` 200, `/login` 200, `/data-access` 404; server tạm đã dừng.
 Port 4040 không kết nối được tại lúc kiểm tra; chưa xác nhận browser trên port đó.
+
+<a id="seed-bootstrap"></a>
+
+## Bootstrap và roles ban đầu
+
+`make migrate` → cấu hình `BOOTSTRAP_ADMIN_NAME/EMAIL/PASSWORD` → `make seed`.
+Chỉ dùng bootstrap với DB chưa có users và default action bindings. Bootstrap dùng granular mode,
+transaction + locks, tạo một admin và audit; không có demo data hoặc mật khẩu mặc định.
+Chạy lại không reset password, bật lại user hoặc khôi phục grant đã thu hồi.
+DB đã có users phải quản trị qua UI và luồng cutover hiện có, không chạy seed để đồng bộ quyền.
+
+| Role code | Quyền ban đầu |
+|---|---|
+| `admin` | Toàn bộ registered actions; quản trị users/RBAC/settings |
+| `manager` | Catalog/customer/order/stock operations; không delete, không quản trị users/RBAC/settings |
+| `catalog_editor` | Read/create/update products/categories/brands/tags |
+| `sales_operator` | Customers/addresses read/create/update, order processing; product/warehouse/stock read |
+| `inventory_operator` | Stock read/adjust; product và warehouse read |
+| `auditor` | Read business data |
+| `viewer` | Member mới: chỉ own profile, chờ gán business role |
+
+Roles nghiệp vụ có profile/dashboard; Member chỉ profile. Không có owner/shared/assigned hoặc tenant scope:
+permission áp cho toàn resource. Các role trên là template ban đầu, admin có thể tùy chỉnh sau đó.
+Không seed wildcard. Admin còn giữ 4 legacy codes cho invariant của protected-role editor;
+granular action gates vẫn dùng permissions cụ thể. Các sample permissions projects/tasks/members
+được loại khỏi fresh bootstrap, không sửa migrations cũ hoặc xóa grants trên DB đang dùng.
+
+`make seed-demo` cần `DEMO_PASSWORD` và môi trường local/development/test (`APP_ENV` unset được coi là local).
+Demo tạo các tài khoản theo role để thử UI; không chạy được trên DB có production bootstrap audit.
+`APP_ENV=production` chặn demo seed thông thường; `make seed-reset` vẫn cho phép reset toàn bộ application data. Không tự tạo business user thật ngoài admin đầu tiên;
+admin tạo user và gán nhiều roles qua UI theo công việc được giao.
+
+Khi cần refresh toàn bộ dữ liệu, cấu hình `DEMO_PASSWORD` rồi chạy `make seed-reset`.
+Reset được ưu tiên, kể cả DB đã bootstrap hoặc `APP_ENV=production`: tạo lại schema/migrations,
+7 roles, 7 demo users và toàn bộ fixtures; users/grants/audit/sessions cũ bị thay thế.
+Nếu migrate hoặc seed lỗi, toàn bộ reset rollback về dữ liệu trước đó.

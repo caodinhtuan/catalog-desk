@@ -5,14 +5,14 @@ permission-only và session/mutation transaction gates. Giữ các chỉnh sửa
 có sẵn khi bắt đầu. Không thêm migration/extension/index hoặc tăng connection pool.
 Staging/production rollout không thuộc acceptance local này.
 
-| Phase | Kết quả                                                                    | Evidence                                                    |
-|-------|----------------------------------------------------------------------------|-------------------------------------------------------------|
-| 09A   | Harness Start/drain đúng readiness, cache race ×3                          | [Lifecycle](README.md)                         |
-| 09B   | Inventory duyệt hết 239 balances, giữ filters/size, 422                    | [Pagination](README.md)                   |
-| 09C   | Lookup có giới hạn theo action binding; frontend debounce/abort/generation | [Contract, matrix, HTML sizes](README.md)      |
-| 09D   | Tách empty search, giữ substring/exact Count/OFFSET                        | [162 query plans và quyết định](README.md)     |
+| Phase | Kết quả                                                                    | Evidence                                      |
+|-------|----------------------------------------------------------------------------|-----------------------------------------------|
+| 09A   | Harness Start/drain đúng readiness, cache race ×3                          | [Lifecycle](README.md)                        |
+| 09B   | Inventory duyệt hết 239 balances, giữ filters/size, 422                    | [Pagination](README.md)                       |
+| 09C   | Lookup có giới hạn theo action binding; frontend debounce/abort/generation | [Contract, matrix, HTML sizes](README.md)     |
+| 09D   | Tách empty search, giữ substring/exact Count/OFFSET                        | [162 query plans và quyết định](README.md)    |
 | 09E   | Labels batch theo IDs trang, giữ quyền, không N+1                          | [Before/after latency/allocations](README.md) |
-| 09F   | DB observer khi cache disabled, metrics tách drain, ack đúng IDs           | [Outbox measurements/runbook](README.md)     |
+| 09F   | DB observer khi cache disabled, metrics tách drain, ack đúng IDs           | [Outbox measurements/runbook](README.md)      |
 
 ## Gate cuối
 
@@ -22,7 +22,8 @@ và lệnh tái lập trong từng phase. Đây không phải kết quả chạy
 
 - `make check`: 15 frontend tests/typecheck, vet và Go race suite đạt.
 - `make build`: assets + Go binary đạt.
-- `go test -race -count=1 -json ./...`: [summary](final-summary.json): 279 tests/subtests pass, 16 packages pass, không fail
+- `go test -race -count=1 -json ./...`: [summary](final-summary.json): 279 tests/subtests pass, 16 packages pass, không
+  fail
   hoặc dependency skip. 6 tests opt-in (reports/browser) skip có chủ ý.
 - `go test -race -count=3 -timeout=90s -v ./test/cache`:
   PASS; standalone + PostgreSQL/outbox + disposable Redis
@@ -78,8 +79,6 @@ có thể tạo lại bằng lệnh trong [09D](README.md#09d).
 [Performance overview](../overview.md) · [Docs](../../README.md)
 
 ## Chi tiết các phase
-
-
 
 <a id="09a"></a>
 
@@ -230,13 +229,13 @@ Gate browser/contract/size cuối kiểm tra 1.000 → 10.000 generated
 rows cho từng resource: products, customers, addresses, categories, brands, tags,
 warehouses. Kết quả cùng HTML bytes/native options ở cả hai kích thước:
 
-| Trang | HTML bytes | Native options |
-|---|---:|---:|
-| Inventory | 57.493 | 88 |
-| New order | 47.771 | 44 |
-| Orders filter | 34.942 | 29 |
-| New product | 64.788 | 45 |
-| New customer address | 40.846 | 21 |
+| Trang                | HTML bytes | Native options |
+|----------------------|-----------:|---------------:|
+| Inventory            |     57.493 |             88 |
+| New order            |     47.771 |             44 |
+| Orders filter        |     34.942 |             29 |
+| New product          |     64.788 |             45 |
+| New customer address |     40.846 |             21 |
 
 Số inventory lớn hơn fixture products-only bên trên vì warehouse options cũng được
 seed đủ lớn; không phải tăng theo 10.000 rows. Product tags render tối đa 20 initial

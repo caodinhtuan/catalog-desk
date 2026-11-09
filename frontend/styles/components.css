@@ -1,6 +1,22 @@
 @layer components {
+    .account-menu-trigger::-webkit-details-marker {
+        display: none;
+    }
+
+    .account-menu-item {
+        @apply flex h-10 w-full cursor-pointer items-center justify-start gap-2 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm font-medium leading-5 text-slate-500 no-underline shadow-none transition hover:bg-slate-50 hover:text-slate-900 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:hover:bg-slate-800 dark:hover:text-slate-100;
+    }
+
+    .page-tabs {
+        @apply mb-5 flex gap-5 border-b border-slate-200 text-xs font-medium;
+    }
+
+    .page-tabs a {
+        @apply no-underline hover:no-underline;
+    }
+
     .card {
-        @apply rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900;
+        @apply px-2 py-5 rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900;
     }
 
     .product-status-dialog {

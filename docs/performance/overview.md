@@ -27,7 +27,6 @@ Authorization benchmark 06G là baseline trước permission-only; không áp s�
 
 ## Báo cáo chi tiết — mở khi cần
 
-
 <details>
 <summary>Server benchmark — lịch sử local 28/10/2026</summary>
 
@@ -102,8 +101,6 @@ make check build
 go test ./test/web -run TestProductsRequestQueryBudget -v -count=1
 go test ./test/web -run '^$' -bench BenchmarkLogin -benchmem -count=2
 ```
-
-
 
 </details>
 

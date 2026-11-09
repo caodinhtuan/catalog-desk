@@ -11,7 +11,9 @@ import (
 
 func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 	locale, theme := strings.TrimSpace(r.PostForm.Get("locale")), strings.TrimSpace(r.PostForm.Get("theme"))
-	if !i18n.Supported(locale) || (theme != "light" && theme != "dark") {
+	setLocale, setTheme := r.PostForm.Has("locale"), r.PostForm.Has("theme")
+	if (!setLocale && !setTheme) || (setLocale && !i18n.Supported(locale)) ||
+		(setTheme && theme != "light" && theme != "dark") {
 		http.Error(w, "Invalid preference", 400)
 		return
 	}
@@ -21,7 +23,14 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	for _, c := range []*http.Cookie{{Name: "catalog_locale", Value: locale}, {Name: "catalog_theme", Value: theme}} {
+	cookies := []*http.Cookie{}
+	if setLocale {
+		cookies = append(cookies, &http.Cookie{Name: "catalog_locale", Value: locale})
+	}
+	if setTheme {
+		cookies = append(cookies, &http.Cookie{Name: "catalog_theme", Value: theme})
+	}
+	for _, c := range cookies {
 		c.Path = "/"
 		c.HttpOnly = true
 		c.Secure = r.TLS != nil

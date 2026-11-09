@@ -70,7 +70,7 @@
             <div class="grid gap-2">
                 {{if .Can "sales.orders:create"}}
                     <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
-                        dark:hover:bg-emerald-900 dark:hover:text-emerald-100" href="/orders/new">
+                        dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950" href="/orders/new">
                         {{$.T "Create an order"}} {{template "icon" "arrow"}}
                     </a>
                 {{end}}
@@ -82,7 +82,7 @@
                 {{end}}
                 {{if .Can "catalog.products:read"}}
                     <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
-                    dark:hover:bg-emerald-900 dark:hover:text-emerald-100" href="/products">
+                    dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950" href="/products">
                         {{$.T "Explore catalog"}}{{template "icon" "arrow"}}
                     </a>
                 {{end}}

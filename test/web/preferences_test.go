@@ -101,3 +101,68 @@ func TestPreferenceFormThemeValuesAreNormalized(t *testing.T) {
 	}
 	b.request("POST", "/preferences", url.Values{"locale": {"en"}, "theme": {"unknown"}}, 400)
 }
+
+func TestLocaleAndThemeChangesDoNotOverwriteEachOther(t *testing.T) {
+	db := testutil.Database(t)
+	guest := &browser{t: t, h: newHandler(db)}
+	account := authenticatedBrowser(t, db, "viewer")
+	for name, b := range map[string]*browser{"guest": guest, "account": account} {
+		t.Run(name, func(t *testing.T) {
+			page := "/login"
+			if name == "account" {
+				page = "/products"
+			}
+			initialBody := b.request("GET", page, nil, 200).Body.String()
+			for marker, forbidden := range map[string]string{"data-language-menu": `name="theme"`, "data-theme-toggle": `name="locale"`} {
+				start := strings.Index(initialBody, marker)
+				if start < 0 {
+					t.Fatalf("missing preference control %s", marker)
+				}
+				fragment := strings.SplitN(initialBody[start:], "</form>", 2)[0]
+				if strings.Contains(fragment, forbidden) {
+					t.Fatalf("%s submits an unrelated preference", marker)
+				}
+			}
+			for _, initial := range []string{"light", "dark"} {
+				b.request("POST", "/preferences", url.Values{"locale": {"en"}, "theme": {initial}}, 303)
+				next := "light"
+				if initial == "light" {
+					next = "dark"
+				}
+				// Optimistic theme changes do not re-render the language menu first.
+				response := b.request("POST", "/preferences", url.Values{"theme": {next}}, 303)
+				for _, cookie := range response.Result().Cookies() {
+					if cookie.Name == "catalog_locale" {
+						t.Fatal("theme-only save rewrote locale cookie")
+					}
+				}
+				response = b.request("POST", "/preferences", url.Values{"locale": {"vi"}}, 303)
+				for _, cookie := range response.Result().Cookies() {
+					if cookie.Name == "catalog_theme" {
+						t.Fatal("locale-only save rewrote theme cookie")
+					}
+				}
+				if b.preferences["catalog_theme"].Value != next || b.preferences["catalog_locale"].Value != "vi" {
+					t.Fatal("partial update changed the other preference")
+				}
+				page := "/login"
+				if name == "account" {
+					page = "/products"
+				}
+				body := b.request("GET", page, nil, 200).Body.String()
+				if !strings.Contains(body, `lang="vi"`) || !strings.Contains(body, `data-theme="`+next+`"`) {
+					t.Fatalf("locale switch reset %s theme", next)
+				}
+				if name == "account" {
+					var locale, theme string
+					if err := db.QueryRow("SELECT locale,theme FROM users WHERE role='viewer'").Scan(&locale, &theme); err != nil || locale != "vi" || theme != next {
+						t.Fatalf("stored preferences: %s %s %v", locale, theme, err)
+					}
+				}
+				for _, values := range []url.Values{{"locale": {""}}, {"theme": {""}}, {"locale": {"unsupported"}}, {"theme": {"unknown"}}, {}} {
+					b.request("POST", "/preferences", values, 400)
+				}
+			}
+		})
+	}
+}

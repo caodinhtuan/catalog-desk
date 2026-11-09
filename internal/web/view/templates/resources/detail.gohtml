@@ -1,11 +1,11 @@
 {{define "resource-detail"}}
     <div class="mb-4 flex items-center justify-between gap-3">
         <a class="text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
-            {{$.T "← Back to"}}{{$.T .Resource.Title}}
+            {{$.T "← Back to"}} {{$.T .Resource.Title}}
         </a>
         {{if .CatalogCan "update"}}
             <a class="btn btn-secondary" href="/{{.Resource.Name}}/{{.ID}}/edit">
-                {{$.T "Edit"}}{{$.T .Resource.Singular}}
+                {{$.T (printf "Edit %s" .Resource.Singular)}}
             </a>
         {{end}}
     </div>

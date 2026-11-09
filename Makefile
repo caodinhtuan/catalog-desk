@@ -1,13 +1,15 @@
 # Go loads .env. Environment and Make command-line overrides are forwarded automatically.
 TEST_ARGS ?= ./...
 
-.PHONY: run migrate seed seed-reset test test-frontend check build assets css css-watch prometheus-run
+.PHONY: run migrate seed seed-demo seed-reset test test-frontend check build assets css css-watch prometheus-run
 run: assets
 	go run ./cmd/web
 migrate:
 	go run ./cmd/web -migrate
 seed:
-	go run ./cmd/seed
+	go run ./cmd/seed -mode=bootstrap
+seed-demo:
+	go run ./cmd/seed -mode=demo
 seed-reset:
 	go run ./cmd/seed -reset
 test:

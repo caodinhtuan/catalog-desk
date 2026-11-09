@@ -83,8 +83,7 @@ FROM generate_series(1, 180) AS s(n)
                    ON b.name = format(
                            'Demo brand %s',
                            lpad((1 + ((s.n - 1) % 32))::text, 3, '0')
-                               )
-ON CONFLICT DO NOTHING;
+                               ) ON CONFLICT DO NOTHING;
 
 
 -- =========================================================
@@ -109,8 +108,7 @@ FROM generate_series(1, 180) AS ps(n)
             3,
             '0'
         )
-                          )
-ON CONFLICT DO NOTHING;
+                          ) ON CONFLICT DO NOTHING;
 
 
 -- =========================================================
@@ -177,8 +175,11 @@ ON c.email = format(
 WHERE NOT EXISTS (
     SELECT 1 FROM customer_addresses a
     WHERE a.customer_id = c.id
-      AND a.address_line = format('%s %s', n * 3, (ARRAY['Nguyen Hue', 'Le Loi'])[k])
-)
+  AND a.address_line = format('%s %s'
+    , n * 3
+    , (ARRAY['Nguyen Hue'
+    , 'Le Loi'])[k])
+    )
 ON CONFLICT DO NOTHING;
 
 
@@ -247,19 +248,20 @@ FROM inserted_balances ON CONFLICT DO NOTHING;
 -- Order seeding will use this table when implemented.
 -- =========================================================
 
-CREATE TABLE IF NOT EXISTS demo_seed_orders (
-                                                seed_key
-                                                TEXT
-                                                PRIMARY
-                                                KEY,
-                                                order_id
-                                                BIGINT
-                                                NOT
-                                                NULL
-                                                UNIQUE
-                                                REFERENCES
-                                                orders
+CREATE TABLE IF NOT EXISTS demo_seed_orders
 (
-                                                id
+    seed_key
+    TEXT
+    PRIMARY
+    KEY,
+    order_id
+    BIGINT
+    NOT
+    NULL
+    UNIQUE
+    REFERENCES
+    orders
+(
+    id
 ) ON DELETE CASCADE
-);
+    );

@@ -14,13 +14,13 @@ chia code theo nghiệp vụ. Go render HTML; trình duyệt dùng SPA navigatio
 
 ## Stack
 
-| Phần | Công nghệ |
-|---|---|
-| HTTP / HTML | Go, `net/http`, `html/template` |
-| Database | PostgreSQL trên host, `database/sql` + pgx |
-| Frontend | TypeScript, Tailwind CSS, esbuild; Node 24+ để build |
+| Phần           | Công nghệ                                             |
+|----------------|-------------------------------------------------------|
+| HTTP / HTML    | Go, `net/http`, `html/template`                       |
+| Database       | PostgreSQL trên host, `database/sql` + pgx            |
+| Frontend       | TypeScript, Tailwind CSS, esbuild; Node 24+ để build  |
 | Cache tùy chọn | Redis cho authorization, business cache và IP limiter |
-| Kiểm thử | Go test/race/vet và Node test runner |
+| Kiểm thử       | Go test/race/vet và Node test runner                  |
 
 Versions cụ thể theo [go.mod](../../go.mod) và [package.json](../../package.json).
 
@@ -28,18 +28,18 @@ Versions cụ thể theo [go.mod](../../go.mod) và [package.json](../../package
 
 ## Cấu trúc và ownership
 
-| Nơi sửa | Trách nhiệm |
-|---|---|
-| `cmd/web` | Load config, mở tài nguyên, ghép ứng dụng và chạy server |
-| `internal/server` | Router, middleware, health, static assets, HTTP shutdown |
-| `internal/modules/catalog` | Catalog/customer/warehouse CRUD và form/table adapters |
-| `internal/modules/orders` | Draft/items, confirm/cancel, price/address snapshots |
-| `internal/modules/inventory` | Adjust stock, balances, movements và idempotency |
-| `internal/modules/identity` | Accounts, login/session, roles, permissions, bindings |
-| `internal/model` | Entities, typed inputs và error contracts |
-| `internal/repository` | SQL theo table và transaction adapters dùng chung |
-| `internal/web/shared` | Page data, forms, rendering và helpers |
-| `internal/web/workspace` | Dashboard và settings |
+| Nơi sửa                      | Trách nhiệm                                              |
+|------------------------------|----------------------------------------------------------|
+| `cmd/web`                    | Load config, mở tài nguyên, ghép ứng dụng và chạy server |
+| `internal/server`            | Router, middleware, health, static assets, HTTP shutdown |
+| `internal/modules/catalog`   | Catalog/customer/warehouse CRUD và form/table adapters   |
+| `internal/modules/orders`    | Draft/items, confirm/cancel, price/address snapshots     |
+| `internal/modules/inventory` | Adjust stock, balances, movements và idempotency         |
+| `internal/modules/identity`  | Accounts, login/session, roles, permissions, bindings    |
+| `internal/model`             | Entities, typed inputs và error contracts                |
+| `internal/repository`        | SQL theo table và transaction adapters dùng chung        |
+| `internal/web/shared`        | Page data, forms, rendering và helpers                   |
+| `internal/web/workspace`     | Dashboard và settings                                    |
 
 Controller nhận HTTP và validate input; use case điều phối nghiệp vụ;
 repository sở hữu SQL; model giữ contract. Không copy entity sang từng module.

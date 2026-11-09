@@ -60,14 +60,34 @@ Apply the database migrations:
 make migrate
 ```
 
-Populate the development database with demo data for UI testing:
+Initialize a fresh production database with RBAC and one administrator:
 
 ```sh
+# Set BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD
+# in the private process environment or ignored .env file first.
 make seed
+```
+
+Bootstrap requires an empty users table and the default migrated action bindings.
+It selects granular permissions, creates seven role templates and one named administrator,
+and writes an audit record. It creates no business fixtures or demo accounts.
+The admin password is required (15+ characters, at most 1024 bytes), has no fallback, and is never logged.
+Replaying the same bootstrap preserves passwords, account status and edited grants.
+Existing installations must manage users/roles through the application; bootstrap refuses to overwrite them.
+Remove the bootstrap password from the environment/`.env` after initialization.
+See the [role matrix](docs/rbac/design.md#seed-bootstrap).
+
+For local UI testing, use demo data instead. Set `DEMO_PASSWORD` explicitly (12+ characters), then:
+
+```sh
+make seed-demo
 make run
 ```
 
-`make seed` uses `DATABASE_URL` from `.env`; run it only against your local development database after migrations.
+`make seed-demo` uses `DATABASE_URL` from `.env`; run it only against your local development database after migrations.
+Ordinary demo seeding is rejected outside local/development/test or on a database with a production bootstrap audit.
+Explicit `make seed-reset` refreshes all application data even in those cases.
+An unset `APP_ENV` is treated as local by the demo command; production should set `APP_ENV=production`.
 It creates 72 categories, 32 brands, 36 tags, 180 products, 84 customers, 168 addresses, 24 warehouses, 4,320 stock
 balances, and 84 orders (28 each in draft, confirmed, and cancelled states). Data includes optional brands, zero-price
 products, active/inactive records, multiple addresses, tags, and varied prices and cities.
@@ -143,7 +163,8 @@ go run ./cmd/web
 | `make css`                                       | Build and minify Tailwind CSS.                                |
 | `make css-watch`                                 | Rebuild CSS when templates or source styles change.           |
 | `make migrate`                                   | Apply pending migrations to `DATABASE_URL`.                   |
-| `make seed`                                      | Add repeatable local demo data for UI testing.                |
+| `make seed`                                      | Bootstrap RBAC and one administrator on a fresh database.    |
+| `make seed-demo`                                 | Add explicit local demo users and business fixtures.         |
 | `make run`                                       | Start the web server.                                         |
 | `./bin/air -c .air.toml`                          | Build frontend + Go and restart automatically when source changes (local Air binary required). |
 | `make test`                                      | Run unit and database integration tests.                      |
@@ -195,18 +216,25 @@ Browser, data mapping and staging readiness gates remain open in [Plan 06](docs/
 
 ## Sign in and demonstrate access
 
-After `make migrate` and `make seed`, open <http://127.0.0.1:8080/login>.
+After `make migrate` and `make seed-demo`, open <http://127.0.0.1:8080/login>.
 
-| Demo account               | Role                                                     |
-|----------------------------|----------------------------------------------------------|
-| `admin@catalogdesk.demo`   | Administrator: all operations, team access and settings. |
-| `manager@catalogdesk.demo` | Manager: catalog, stock and orders.                      |
-| `viewer@catalogdesk.demo`  | Viewer: read-only operations and own profile.            |
+| Demo account | Role |
+|---|---|
+| `admin@catalogdesk.demo` | Administrator: all registered actions and access administration. |
+| `manager@catalogdesk.demo` | Operations manager: business operations without deletion or access administration. |
+| `viewer@catalogdesk.demo` | Operations auditor: read-only business access and own profile. |
+| `catalog@catalogdesk.demo` | Catalog editor: create/update products, categories, brands and tags. |
+| `sales@catalogdesk.demo` | Sales operator: customers, addresses and order processing. |
+| `inventory@catalogdesk.demo` | Inventory operator: stock adjustment and product/warehouse lookup. |
+| `member@catalogdesk.demo` | Member: own profile only, waiting for a business role. |
 
-Initial demo password: `Demo@2026!Ready`. Existing accounts are preserved on subsequent seeds.
-Set `DEMO_PASSWORD` before the first seed to choose a different initial password.
+The initial demo password comes only from `DEMO_PASSWORD`; there is no built-in password.
+Existing accounts/passwords/roles are preserved on subsequent demo seeds.
+Fresh demo databases use the production role templates. On older local databases, existing grants/mode
+are preserved; accounts for missing new role templates are skipped. Reset only a disposable local DB to rebuild the full fixture matrix.
 
-- `/register`: self-registration as an active Viewer; successful registration returns to sign-in.
+- `/register`: creates a Member (`viewer` code). On freshly bootstrapped databases it has only profile permissions;
+  a workspace administrator assigns business roles after onboarding.
 - Password fields have an accessible show/hide toggle on login, register and account forms.
 - `/profile`: personal details, email and password changes.
 - `/settings`: workspace identity, support email and low-stock threshold (Admin).
@@ -341,8 +369,10 @@ go run ./cmd/seed -reset
 This deletes all application data in the current schema selected by `DATABASE_URL`, recreates tables and identity
 counters, applies migrations, and seeds fresh demo data (including default accounts, roles and settings). Stop the web
 server before resetting. Unrelated tables are preserved; external dependencies block the reset rather than being removed
-with CASCADE. The reset and seed run in one transaction: any failure rolls back the original data. Normal `make seed`
-preserves existing records.
+with CASCADE. The reset and seed run in one transaction: any failure rolls back the original data. Normal `make seed-demo` preserves existing records. Explicit reset also works with `APP_ENV=production` and on bootstrapped databases.
+It replaces existing users/passwords/grants/audit/sessions with the full demo dataset: seven role templates,
+seven demo users, catalog, stock and 84 orders. Set `DEMO_PASSWORD` first; old bootstrap credentials are removed.
+Reset takes precedence over `-mode`; no separate bootstrap is needed afterward.
 
 MVC and account/RBAC organization: [docs/architecture/README.md](docs/architecture/README.md#modules).
 

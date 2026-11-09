@@ -97,3 +97,27 @@ func appliedVersions(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
 	}
 	return applied, rows.Err()
 }
+
+// RequireCurrentTx verifies schema history without applying SQL. Bootstrap and
+// demo seed must not initialize access on a partially migrated database.
+func RequireCurrentTx(ctx context.Context, tx *sql.Tx) error {
+	applied, err := appliedVersions(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("read migration history; run make migrate before seeding: %w", err)
+	}
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") && !applied[entry.Name()] {
+			return fmt.Errorf("pending migration %s; run make migrate before seeding", entry.Name())
+		}
+	}
+	for version := range applied {
+		if _, err = files.ReadFile(version); err != nil {
+			return fmt.Errorf("unavailable migration %q; use the matching binary before seeding", version)
+		}
+	}
+	return nil
+}

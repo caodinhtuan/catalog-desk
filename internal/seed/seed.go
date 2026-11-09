@@ -1,4 +1,4 @@
-// Package seed creates repeatable local UI fixtures, with an explicit reset option.
+// Package seed bootstraps production identity or creates explicit local demo fixtures.
 package seed
 
 import (
@@ -7,6 +7,8 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"strings"
+	"unicode/utf8"
 
 	"catalog-desk/internal/security"
 )
@@ -17,6 +19,9 @@ var catalogSQL string
 // Run creates a varied catalog and 84 orders in one transaction. Existing demo
 // values are preserved; missing demo associations are filled on subsequent runs.
 func Run(ctx context.Context, db *sql.DB) error {
+	if err := validateDemoEnvironment(); err != nil {
+		return err
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -26,45 +31,90 @@ func Run(ctx context.Context, db *sql.DB) error {
 		if err != nil {
 		}
 	}(tx)
-	if err = runTx(ctx, tx); err != nil {
+	if err = runTx(ctx, tx, false); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func runTx(ctx context.Context, tx *sql.Tx) error {
-	var err error
-
-	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(723951104)"); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, catalogSQL); err != nil {
-		return fmt.Errorf("seed catalog: %w", err)
+func runTx(ctx context.Context, tx *sql.Tx, explicitReset bool) error {
+	// Reset intentionally recreates the complete fixture dataset in every environment.
+	// Ordinary demo seeding retains its environment and bootstrap checks.
+	if !explicitReset {
+		if err := validateDemoEnvironment(); err != nil {
+			return err
+		}
 	}
 	password := os.Getenv("DEMO_PASSWORD")
-	if password == "" {
-		password = "P@ssWord@!@#$"
+	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 12 || len(password) > 1024 ||
+		strings.TrimSpace(password) == "" {
+		return fmt.Errorf("DEMO_PASSWORD must contain at least 12 characters and at most 1024 bytes")
 	}
-	if len(password) < 12 {
-		return fmt.Errorf("DEMO_PASSWORD must contain at least 12 characters")
+	if err := lockSeedIdentity(ctx, tx); err != nil {
+		return err
+	}
+	var production bool
+	if err := tx.QueryRowContext(
+		ctx,
+		"SELECT EXISTS(SELECT 1 FROM authorization_audit WHERE action='seed.bootstrap')",
+	).Scan(&production); err != nil {
+		return err
+	}
+	if production {
+		return fmt.Errorf("demo seed is disabled on a bootstrapped database")
+	}
+	var users bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM users)").Scan(&users); err != nil {
+		return err
+	}
+	if !users {
+		if err := initializeRBAC(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, catalogSQL); err != nil {
+		return fmt.Errorf("seed catalog: %w", err)
 	}
 	for _, u := range []struct{ name, email, role, title string }{
-		{
-			"Alex Morgan",
-			"admin@catalogdesk.demo",
-			"admin",
-			"Workspace administrator",
-		},
+		{"Alex Morgan", "admin@catalogdesk.demo", "admin", "Workspace administrator"},
 		{"Jamie Nguyen", "manager@catalogdesk.demo", "manager", "Operations manager"},
-		{"Taylor Tran", "viewer@catalogdesk.demo", "viewer", "Business analyst"},
+		{"Taylor Tran", "viewer@catalogdesk.demo", "auditor", "Operations auditor"},
+		{"Casey Le", "catalog@catalogdesk.demo", "catalog_editor", "Catalog editor"},
+		{"Morgan Pham", "sales@catalogdesk.demo", "sales_operator", "Sales operator"},
+		{"Sam Vo", "inventory@catalogdesk.demo", "inventory_operator", "Inventory operator"},
+		{"New Member", "member@catalogdesk.demo", "viewer", "Pending business role assignment"},
 	} {
-		hash, e := security.HashPassword(password)
-		if e != nil {
-			return e
+		var exists bool
+		if err := tx.QueryRowContext(
+			ctx,
+			"SELECT EXISTS(SELECT 1 FROM users WHERE lower(email)=$1)",
+			u.email,
+		).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		// On older local installations, new templates are not installed over live grants.
+		var roleExists bool
+		if err := tx.QueryRowContext(
+			ctx,
+			"SELECT EXISTS(SELECT 1 FROM roles WHERE code=$1)",
+			u.role,
+		).Scan(&roleExists); err != nil {
+			return err
+		}
+		if !roleExists {
+			continue
+		}
+		hash, err := security.HashPassword(password)
+		if err != nil {
+			return err
 		}
 		if _, err = tx.ExecContext(
 			ctx,
-			`INSERT INTO users(full_name,email,password_hash,role,job_title) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+			`INSERT INTO users(full_name,email,password_hash,role,job_title) 
+					VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
 			u.name,
 			u.email,
 			hash,
@@ -74,6 +124,7 @@ func runTx(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
+	var err error
 	for n := 1; n <= 84; n++ {
 		key := fmt.Sprintf("demo-order-%03d", n)
 		var exists bool
@@ -194,4 +245,15 @@ func runTx(ctx context.Context, tx *sql.Tx) error {
 		}
 	}
 	return nil
+}
+
+// Demo writes require a recognized development environment. APP_ENV is scoped to
+// the seed command; it does not change web runtime configuration.
+func validateDemoEnvironment() error {
+	switch os.Getenv("APP_ENV") {
+	case "", "local", "development", "test":
+		return nil
+	default:
+		return fmt.Errorf("demo seed is allowed only in local, development or test environments")
+	}
 }

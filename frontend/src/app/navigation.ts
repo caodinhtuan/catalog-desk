@@ -52,8 +52,8 @@ export function startNavigation(): void {
         if (!button) return;
         button.value = theme === 'dark' ? 'light' : 'dark';
         button.setAttribute('aria-label', theme === 'dark' ? button.dataset.lightLabel ?? 'Light theme' : button.dataset.darkLabel ?? 'Dark theme');
-        for (const icon of button.querySelectorAll<HTMLElement>('[data-theme-icon]')) {
-            icon.hidden = icon.dataset.themeIcon === theme;
+        for (const icon of button.querySelectorAll<SVGElement>('[data-theme-icon]')) {
+            icon.toggleAttribute('hidden', icon.dataset.themeIcon !== theme);
         }
     }
 

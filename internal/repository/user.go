@@ -87,10 +87,13 @@ func (r UserRepository) User(ctx context.Context, id int64) (model.User, error) 
 	}
 	return u, err
 }
+
+// SavePreferences changes only supplied fields. Empty means omitted, allowing
+// locale and theme requests to save independently without overwriting each other.
 func (r UserRepository) SavePreferences(ctx context.Context, id int64, locale, theme string) error {
 	_, err := r.DB.ExecContext(
 		ctx,
-		"UPDATE users SET locale=$2,theme=$3,updated_at=now() WHERE id=$1",
+		"UPDATE users SET locale=COALESCE(NULLIF($2,''),locale),theme=COALESCE(NULLIF($3,''),theme),updated_at=now() WHERE id=$1",
 		id,
 		locale,
 		theme,

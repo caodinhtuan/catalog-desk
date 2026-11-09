@@ -29,7 +29,7 @@
     }
 
     .app-main {
-        @apply mx-auto min-h-0 w-full max-w-400 flex-1 overflow-y-auto overscroll-contain px-4 py-6;
+        @apply mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 py-6;
     }
 
     .app-main--table {

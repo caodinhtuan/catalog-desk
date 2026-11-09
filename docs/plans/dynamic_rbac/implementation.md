@@ -1,13 +1,15 @@
 # Plan 06A–06F — lịch sử triển khai
 
-Các phase dưới đây là evidence lịch sử. Contract hiện tại là [permission-only RBAC](../../rbac/design.md); row scopes/Data access đã bỏ từ migration 0007.
+Các phase dưới đây là evidence lịch sử. Contract hiện tại là [permission-only RBAC](../../rbac/design.md); row
+scopes/Data access đã bỏ từ migration 0007.
 
 <details>
 <summary>06A — Contract và baseline multi-role</summary>
 
 ## 06A — Contract và baseline multi-role
 
-> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại
+> theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06a"></a>
 
@@ -100,7 +102,8 @@ Xem [báo cáo 06C](#06c) cho graph rules, migration snapshot và giới hạn c
 
 ## 06C — Record scopes đã loại bỏ
 
-> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại
+> theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06c"></a>
 
@@ -206,7 +209,8 @@ Production cần rehearsal backfill/locks/rollback theo
 
 ## 06D — Granular cutover
 
-> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại
+> theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06d"></a>
 
@@ -341,7 +345,8 @@ Validation bổ sung: `make check build` pass (9 frontend tests, vet, Go race su
 
 ## 06E — Effective UI
 
-> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại
+> theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06e"></a>
 
@@ -417,7 +422,8 @@ Không có migration mới cho phase UI này. Giữ nguyên migration 0005 đã 
 
 ## 06F — Redis authorization cache
 
-> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại
+> theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06f"></a>
 

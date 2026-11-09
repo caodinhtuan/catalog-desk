@@ -61,15 +61,18 @@ make seed
 ```
 
 Không sửa/gộp migration đã apply hoặc sửa tracking để ép chạy lại.
-`make seed` giữ user/password đã có; `make seed-reset` xóa dữ liệu ứng dụng trong schema target.
+`make seed` bootstrap RBAC và một admin trên DB chưa có users; không tạo dữ liệu demo.
+`make seed-demo` tạo fixtures local, giữ account/password/grants đã có; `make seed-reset` refresh toàn bộ application
+data ở mọi môi trường, kể cả DB đã bootstrap.
+Xem [RBAC bootstrap](../rbac/design.md#seed-bootstrap).
 Tests dùng `TEST_DATABASE_URL` và schema cô lập.
 
-| Migration | Ý chính |
-|---|---|
-| 0001–0003 | Core schema, resource permissions, user_roles |
+| Migration | Ý chính                                                                |
+|-----------|------------------------------------------------------------------------|
+| 0001–0003 | Core schema, resource permissions, user_roles                          |
 | 0004–0006 | Lịch sử record scopes, granular bindings, authorization cache versions |
-| 0007 | Bỏ record scopes/Data access, giữ business rows/grants/audit |
-| 0008 | Durable invalidation outbox cho business cache |
+| 0007      | Bỏ record scopes/Data access, giữ business rows/grants/audit           |
+| 0008      | Durable invalidation outbox cho business cache                         |
 
 Binary rollback phải tương thích schema; binary cũ cần bảng/cột đã drop không dùng lại sau 0007.
 Source SQL tại [migrations](../../migrations); outbox/restore theo [Vận hành](../operations/README.md#business-cache).
