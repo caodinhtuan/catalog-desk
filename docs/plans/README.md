@@ -28,8 +28,8 @@ settings và catalog options; cache-aside, xóa sau commit, outbox retry. Eviden
 
 [09 — Performance optimization](performance/plan-09-performance-optimization.md): đã triển khai local
 **09A cache lifecycle/tests → 09B inventory pagination → 09C bounded lookups → 09D empty-search queries
-→ 09E labels theo trang → 09F observer/outbox**. Gates local đã đạt, raw evidence được lưu trong repo.
-[Evidence và lệnh tái lập](../performance/overview.md#plan09). Không thay schema/index/pool;
+→ 09E labels theo trang → 09F observer/outbox**. Gates local đã đạt; giữ báo cáo tóm tắt và benchmark JSON trong repo, log/EXPLAIN chi tiết đã dọn ngày 09/11/2026.
+[Evidence và lệnh tái lập](../performance/plan-09/README.md). Không thay schema/index/pool;
 staging/production deployment nằm ngoài scope. Gate cuối cập nhật trong checklist Plan 09.
 
 ## Thứ tự tiếp tục

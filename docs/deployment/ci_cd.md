@@ -31,7 +31,7 @@ cần evidence riêng theo Plan 07; local cutover không phải deployment evide
 CI cần redis-server trên host cho cache integration suite. Khi restore/clone DB phải rotate cache_epoch hoặc tách
 namespace trước traffic; rollback binary có thể dùng DB-only. [Runbook](../plans/dynamic_rbac/implementation.md#06f).
 
-06G đã có local benchmark và automated gate evidence; [staging rehearsal matrix](ci_cd.md#readiness)
+06G đã có local benchmark và automated gate evidence; [staging rehearsal matrix](#readiness)
 liệt kê artifact/data mapping/backup/migrate/cache/revoke/outage/rollback/restore/approval. Chưa thực thi staging hoặc
 production.
 

@@ -1,25 +1,20 @@
-# Plan 06A–06F — báo cáo triển khai
+# Plan 06A–06F — lịch sử triển khai
 
-> Quyết định mới: per-record scopes/Data access đã bỏ theo yêu cầu Tuan (migration 0007).
-> 06A/06C và phần row-specific của 06D–06F dưới đây là lịch sử, không phải behavior hiện tại.
-> Current contract: [permission-only RBAC](../../rbac/design.md#model). Các số đo baseline không áp cho code mới.
+Các phase dưới đây là evidence lịch sử. Contract hiện tại là [permission-only RBAC](../../rbac/design.md); row scopes/Data access đã bỏ từ migration 0007.
 
+<details>
+<summary>06A — Contract và baseline multi-role</summary>
 
-Hợp nhất ngày 30/10/2026. Mục lục dưới đây là các phần trong cùng tài liệu. Các kết quả local và trạng thái lịch sử được
-giữ theo ngày; không phải evidence staging/production.
+## 06A — Contract và baseline multi-role
 
-- [06A — Scope contract](#06a)
-- [06C — Data scopes](#06c)
-- [06D — Granular cutover](#06d)
-- [06E — Effective UI](#06e)
-- [06F — Redis cache](#06f)
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06a"></a>
 
 ## Plan 06A — Resource/action và data-scope contract
 
 Cập nhật 29/10/2026. Contract cho các phase 06C–06E; migration owner/assignment và scoped SQL đã có
-ở [06C](implementation.md#06c).
+ở [06C](#06c).
 Phần multi-role runtime 06B đã được triển khai riêng. Quyết định chia sẻ/ownership data cũ cần được chốt bằng mapping
 nghiệp vụ trước cutover, không suy đoán từ người đăng nhập hoặc tên role.
 
@@ -94,7 +89,18 @@ Chưa đo CPU/RSS/p95 cho scoped SQL hoặc Redis; không coi query count là la
 Ownership/shared nằm trong record_access, assignments trong record_assignments, không phải cột mới trên domain tables.
 Address kế thừa customer. Creator được ghi qua record.create audit; owner có thể chuyển bởi admin. Scope shared
 không tự bao gồm own. Related catalog shared được dùng làm lookup tối thiểu; warehouse vẫn cần scope phù hợp.
-Xem [báo cáo 06C](implementation.md#06c) cho graph rules, migration snapshot và giới hạn compatibility.
+Xem [báo cáo 06C](#06c) cho graph rules, migration snapshot và giới hạn compatibility.
+
+
+
+</details>
+
+<details>
+<summary>06C — Record scopes đã loại bỏ</summary>
+
+## 06C — Record scopes đã loại bỏ
+
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06c"></a>
 
@@ -185,17 +191,28 @@ Migration tests phủ fresh/repeat/upgrade từ 0003; architecture test cấm Sy
 Kết quả cuối ngày 29/10/2026: `make check build` pass (9 frontend tests, go vet, toàn bộ Go race tests và
 production build). Markdown local links và `git diff --check` pass. Chưa kiểm tra UI trực tiếp bằng browser.
 
-06D sau đó đã triển khai wildcard/bindings và local granular cutover: xem [06D report](implementation.md#06d).
+06D sau đó đã triển khai wildcard/bindings và local granular cutover: xem [06D report](#06d).
 Snapshot compatibility/all ở mục trên là trạng thái lúc 06C; local hiện granular, broad scopes đã được bảo toàn.
 Chưa có benchmark p95/CPU/RAM cho scoped queries, unified row-action UI hoặc Redis. Các bước này tiếp tục ở 06E–06G.
 Production cần rehearsal backfill/locks/rollback theo
 [Plan 07](../data_migration_cicd/plan-07-data-migration-cicd.md); không coi apply local là bằng chứng deploy production.
 
+
+
+</details>
+
+<details>
+<summary>06D — Granular cutover</summary>
+
+## 06D — Granular cutover
+
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+
 <a id="06d"></a>
 
 ## Plan 06D — Granular authorization, bindings và wildcard
 
-Implementation ngày 29/10/2026, sau [06C](implementation.md#06c). Backend hỗ trợ hai mode do server lưu trong DB;
+Implementation ngày 29/10/2026, sau [06C](#06c). Backend hỗ trợ hai mode do server lưu trong DB;
 không đọc mode từ cookie, query string hoặc form action thông thường. UI thống nhất theo từng action/record thuộc 06E.
 
 ### Database và source
@@ -315,6 +332,17 @@ trước/sau bằng nhau trong audit. Không chạy lại cutover hoặc sửa g
 Validation bổ sung: `make check build` pass (9 frontend tests, vet, Go race suite và production build);
 399 local Markdown links và `git diff --check` pass. UI browser/staging rehearsal vẫn theo giới hạn đã ghi phía trên.
 
+
+
+</details>
+
+<details>
+<summary>06E — Effective UI</summary>
+
+## 06E — Effective UI
+
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
+
 <a id="06e"></a>
 
 ## Plan 06E — Effective authorization UI
@@ -374,11 +402,22 @@ Tests dùng PostgreSQL test với schema cô lập; không đổi grants/owners 
 
 - Browser desktop/mobile, SPA navigation và form 422 rehearsal với account quyền hẹp.
 - Mapping owner thật cho dữ liệu cũ và staging/production cutover rehearsal
-  theo [06D](implementation.md#06d).
+  theo [06D](#06d).
 - Redis permission snapshot cache/version/invalidation
   theo [06F roadmap](plan-06-dynamic-rbac.md).
 
 Không có migration mới cho phase UI này. Giữ nguyên migration 0005 đã áp dụng.
+
+
+
+</details>
+
+<details>
+<summary>06F — Redis authorization cache</summary>
+
+## 06F — Redis authorization cache
+
+> Báo cáo lịch sử: Data access/row scopes đã bỏ trong migration 0007. Hành vi hiện tại theo [RBAC design](../../rbac/design.md); kết quả local giữ theo ngày, không phải evidence staging/production.
 
 <a id="06f"></a>
 
@@ -511,3 +550,7 @@ Không coi 06F là hoàn tất toàn bộ Plan 06 hoặc production readiness.
 - [Composition root](../../../cmd/web/run.go)
 
 Tham khảo client: [Redis official Go connection guide](https://redis.io/docs/latest/develop/clients/go/connect/).
+
+
+
+</details>

@@ -1,13 +1,13 @@
-# Plan 01–05 — lịch sử refactor đã hoàn tất
+# Plan 01–05 — lịch sử refactor
 
-Hợp nhất ngày 30/10/2026. Mục lục dưới đây là các phần trong cùng tài liệu. Các kết quả local và trạng thái lịch sử được
-giữ theo ngày; không phải evidence staging/production.
+Báo cáo lịch sử theo từng plan. Đọc [Backend overview](../../architecture/README.md) để nắm cấu trúc hiện tại.
 
-- [01 — Server infrastructure](#plan-01)
-- [02 — Orders](#plan-02)
-- [03 — Inventory](#plan-03)
-- [04 — Catalog](#plan-04)
-- [05 — Identity](#plan-05)
+<details>
+<summary>01 — Server infrastructure</summary>
+
+## 01 — Server infrastructure
+
+> Lịch sử refactor, giữ trạng thái và kết quả theo ngày; không phải xác nhận lại runtime hoặc deployment hiện tại.
 
 <a id="plan-01"></a>
 
@@ -290,7 +290,7 @@ không phải thiếu implementation Redis trong Plan 01.
 
 ### 9. Module pilot tiếp theo
 
-Đã thực hiện pilot orders theo [Plan 02](completed-refactors.md#plan-02). Nội dung dưới là quyết định ban đầu
+Đã thực hiện pilot orders theo [Plan 02](#plan-02). Nội dung dưới là quyết định ban đầu
 của đợt hạ tầng, trước khi Tuan yêu cầu tiếp tục.
 
 **Chưa cần trong đợt này.** Catalog Desk đã nhóm HTTP theo account/access/catalog/order/inventory/workspace và
@@ -365,6 +365,17 @@ Project tham khảo, mở theo đường dẫn local:
   PostgreSQL cô lập.
 - Các thay đổi hiện ở working tree để review; chưa chia commit/push trong đợt triển khai này.
 
+
+
+</details>
+
+<details>
+<summary>02 — Orders</summary>
+
+## 02 — Orders
+
+> Lịch sử refactor, giữ trạng thái và kết quả theo ngày; không phải xác nhận lại runtime hoặc deployment hiện tại.
+
 <a id="plan-02"></a>
 
 ## Plan 02 — Pilot module orders
@@ -424,9 +435,20 @@ một owner.
 Model/Repository/Service các feature còn lại vẫn giữ cấu trúc cũ. Mục tiêu của pilot là giảm phân tán file khi theo dõi
 order; không tuyên bố tăng tốc chỉ vì chuyển package. Query budget Products vẫn được kiểm tra độc lập.
 
-Cập nhật sau pilot: [Plan 03](completed-refactors.md#plan-03) chuyển service.Inventory/SQL inventory
+Cập nhật sau pilot: [Plan 03](#plan-03) chuyển service.Inventory/SQL inventory
 sang modules/inventory. Orders gọi inventory.Transaction bằng cùng *sql.Tx; các nội dung phía trên mô tả checkpoint ngay
 sau plan 02.
+
+
+
+</details>
+
+<details>
+<summary>03 — Inventory</summary>
+
+## 03 — Inventory
+
+> Lịch sử refactor, giữ trạng thái và kết quả theo ngày; không phải xác nhận lại runtime hoặc deployment hiện tại.
 
 <a id="plan-03"></a>
 
@@ -491,8 +513,19 @@ account/RBAC, config, migrations/seed, request logging và server lifecycle.
 
 Không thay schema, URL, input field, thông báo, default paging, template hoặc frontend source. Không dùng database ứng
 dụng để seed/reset thử refactor. Không thêm Redis package/config/cache. Plan kế tiếp chuyển catalog được ghi tại
-[Plan 04](completed-refactors.md#plan-04). Account/session/RBAC được đề xuất riêng tại
-[Plan 05](completed-refactors.md#plan-05); workspace vẫn được giữ nguyên vì scope hiện tại nhỏ.
+[Plan 04](#plan-04). Account/session/RBAC được đề xuất riêng tại
+[Plan 05](#plan-05); workspace vẫn được giữ nguyên vì scope hiện tại nhỏ.
+
+
+
+</details>
+
+<details>
+<summary>04 — Catalog</summary>
+
+## 04 — Catalog
+
+> Lịch sử refactor, giữ trạng thái và kết quả theo ngày; không phải xác nhận lại runtime hoặc deployment hiện tại.
 
 <a id="plan-04"></a>
 
@@ -537,14 +570,25 @@ root vì chúng còn được gọi từ flows khác. Không thêm bản sao ent
 `make check build` đã hoàn tất thành công. Bộ test dùng cấu hình `TEST_DATABASE_URL` hiện có; không chạy seeder/reset
 lên database phát triển.
 
-Plan trước: [Plan 03](completed-refactors.md#plan-03). Plan đề xuất tiếp theo cho
-account/session/RBAC: [Plan 05](completed-refactors.md#plan-05).
+Plan trước: [Plan 03](#plan-03). Plan đề xuất tiếp theo cho
+account/session/RBAC: [Plan 05](#plan-05).
+
+
+
+</details>
+
+<details>
+<summary>05 — Identity</summary>
+
+## 05 — Identity
+
+> Lịch sử refactor, giữ trạng thái và kết quả theo ngày; không phải xác nhận lại runtime hoặc deployment hiện tại.
 
 <a id="plan-05"></a>
 
 ## Plan 05 — Gom identity, session và RBAC thành feature module
 
-Trạng thái: **Hoàn tất ngày 28/10/2026.** Plan này tiếp nối [plan 04 — Catalog module](completed-refactors.md#plan-04).
+Trạng thái: **Hoàn tất ngày 28/10/2026.** Plan này tiếp nối [plan 04 — Catalog module](#plan-04).
 
 ### Kết quả
 
@@ -591,3 +635,7 @@ Không thêm Redis/cache; quyền và session vẫn kiểm tra qua PostgreSQL đ
 Không đổi schema, migrations, URL, policy catalog, frontend framework, shared renderer loading, hay quyền sở hữu
 repository theo bảng. `web/shared.Base.Render` vẫn đọc một số role/permission page options từ repositories; tách data
 loading khỏi renderer là việc riêng nếu có scope tiếp theo.
+
+
+
+</details>

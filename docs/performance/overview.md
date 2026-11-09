@@ -1,151 +1,116 @@
-# Performance — nguyên tắc và benchmark
+# Hiệu năng — tổng quan
 
-- [Plan 09 — local evidence 06/11/2026](#plan09)
-- [Nguyên tắc tối ưu Go web](#principles)
-- [Password benchmark](#password)
-- [Authorization benchmark 06G](#authorization)
-
-Overview 30/10/2026 không chạy lại benchmarks. Config pool/cache/hash là defaults hiện tại, chưa phải kết quả sizing
-production.
-Pool PostgreSQL/Redis tính theo process; Argon2id allocations tăng theo concurrent hashes, login hiện chưa có global
-semaphore.
-Benchmark resolver warm có thể giảm latency mà không giảm app CPU; cần đo cả PostgreSQL/Redis/app trước khi kết luận tối
-ưu tài nguyên.
-
-Permission-only/migration 0007 đã bỏ row ACL queries. Các số đo 06G bên dưới thuộc baseline cũ, chưa đo lại sau thay đổi
-này.
-
-Số đo local có phạm vi riêng theo report. Benchmark HTTP 06G được đo trước refactor permission index;
-không coi số đo này là kết quả HTTP sau refactor hoặc SLO production.
-Query-budget hiện tại giữ products ở 5 queries khi brand NULL toàn trang, 6 khi có category/brand;
-count không tăng theo 10/100 rows. Các mô tả all/own ở evidence lịch sử không còn là contract.
-Lookup index và microbenchmark mới nằm trong [RBAC design](../rbac/design.md#model).
-Cache runtime/runbook tại [06F](../plans/dynamic_rbac/implementation.md#06f); staging gates
-tại [deployment](../deployment/ci_cd.md#readiness).
-
-<a id="plan09"></a>
-
-## Plan 09 — local evidence 06/11/2026
-
-[Plan/checklist](../plans/performance/plan-09-performance-optimization.md) triển khai
-cache lifecycle harness, inventory pagination, bounded server lookups, empty-search
-queries, labels theo IDs trang và outbox observer kể cả cache tắt.
-
-- [09A cache lifecycle](plan-09/09a-cache-lifecycle.md),
-  [09B inventory pagination](plan-09/09b-inventory-pagination.md),
-  [09C lookup permission/contract](plan-09/09c-lookup-contract.md).
-- [09D query plans](plan-09/09d-search-contract.md): 162 samples trên DB disposable,
-  empty Count tại 10.002 products median 4,823 → 0,594 ms; giữ search semantics,
-  exact Count, OFFSET, không thêm index/extension khi chưa đủ evidence.
-- [09E labels/HTTP allocations](plan-09/09e-reference-labels.md): 10.000 refs, list
-  10 rows vẫn 6 SQL, handler p50 25,274 → 2,268 ms, allocations ~12,33 → 0,62 MB/request.
-- [09F observer/runbook](plan-09/09f-outbox-operations.md): DB observation tách khỏi
-  drain; metrics hiện khi cache disabled, timeout/Close rõ ràng; batch 100 giữ nguyên.
-
-Raw JSON/EXPLAIN và lệnh tái lập nằm cùng các báo cáo. Số đo local đơn tiến trình,
-không race/load đồng thời, không là SLO production. Chrome dùng production handler
-vừa compile và fixtures/schema/profile riêng, desktop/mobile viewport emulation.
-Redis business cache ở luồng production nay chủ yếu workspace; full-options keys/API
-legacy vẫn invalidated để hỗ trợ binary cũ, benchmark cache Plan 08 đo workload cũ.
+Đo trước khi tối ưu. SQL count không thay latency; allocations không phải RSS.
+Benchmark local giữ theo ngày ghi nhận, không là SLO hoặc kết quả staging/production.
 
 <a id="principles"></a>
 
-## Kiến trúc Go web ưu tiên tốc độ và tài nguyên
+## Nguyên tắc chính
 
-Với Catalog Desk hoặc một web quản trị mới có quy mô tương tự, lựa chọn khởi đầu đề xuất là **modular monolith**: một
-ứng dụng Go, chia module theo nghiệp vụ, một PostgreSQL và frontend
-render tại server. Đây là đề xuất cho bối cảnh hiện tại, không phải kiến trúc nhanh nhất cho mọi hệ thống.
-Chưa có benchmark tải production cho repo này nên chưa thể khẳng định latency, throughput hay RAM cụ thể.
+- Giữ modular monolith, typed SQL, transaction boundaries và permission gates.
+- Giới hạn dữ liệu theo trang; lookup/labels không tải toàn bộ resource.
+- Redis có timeout/bounded DB fallback; session/mutation vẫn kiểm tra DB.
+- Pool limits tính theo process; đo tổng app/PostgreSQL/Redis trước khi tăng tài nguyên.
 
-### Luồng xử lý đề xuất
+<a id="plan09"></a>
 
-```mermaid
-flowchart LR
-    Browser[Browser] --> HTTP[Router / middleware]
-    HTTP --> Handler[Handler: HTTP input/output]
-    Handler --> Service[Service: nghiệp vụ / transaction]
-    Service --> Repository[Repository: SQL]
-    Repository --> PostgreSQL[(PostgreSQL)]
-    Handler --> View[View model / HTML components]
-    View --> Browser
+## Kết quả đáng chú ý
+
+Plan 09 hoàn tất local ngày 06/11/2026: cache lifecycle, inventory pagination,
+bounded lookup, empty-search SQL, reference labels và outbox observer.
+Tại 10.000 reference rows, product list 10 rows giữ 6 SQL/request nhưng handler p50
+25,274 → 2,268 ms, allocations khoảng 12,33 → 0,62 MB/request.
+Đây là fixture local qua httptest, không phải load test production.
+
+[Evidence, contracts và lệnh tái lập Plan 09](plan-09/README.md).
+Authorization benchmark 06G là baseline trước permission-only; không áp số đó cho code sau migration 0007.
+
+## Báo cáo chi tiết — mở khi cần
+
+
+<details>
+<summary>Server benchmark — lịch sử local 28/10/2026</summary>
+
+## Server benchmark — lịch sử local 28/10/2026
+
+### Kết quả kiểm tra và phạm vi đo
+
+Microbenchmark login, cùng HTML/fixture không dùng DB, Go 1.26 trên máy local i7-12700, 2 lượt; logger mới dùng output
+discard để tách chi phí transport log:
+
+| Chỉ số     | Trước refactor  | Sau refactor    |
+|------------|-----------------|-----------------|
+| mean ns/op | 238.663–318.535 | 230.148–230.978 |
+| p50 ns     | 184.563–263.338 | 180.255–181.885 |
+| p95 ns     | 515.195–686.361 | 484.340–491.031 |
+| bytes/op   | 132.649–132.874 | 133.956–134.061 |
+| allocs/op  | 2.097–2.098     | 2.112–2.113     |
+
+Các số dùng dấu chấm để phân cách hàng nghìn. Có thêm khoảng 1,2–1,4 KB và 14–16 allocations/request cho context/request
+ID/logging. Biến động local/GC/cache/CPU không cho phép kết luận package refactor làm ứng dụng nhanh hơn; benchmark
+không đo stdout I/O, browser hoặc tải DB đồng thời.
+
+Benchmark refresh ngày 28/10/2026 trên checkout hiện tại, cùng máy i7-12700 và Go 1.26, chạy
+`go test ./test/web -run '^$' -bench '^BenchmarkLogin$' -benchmem -benchtime=2s -count=5`:
+
+| Chỉ số     | Trung bình 5 lượt | Khoảng giữa các lượt |
+|------------|------------------:|---------------------:|
+| mean ns/op |           216.992 |      214.616–221.489 |
+| p50 ns     |           172.647 |      170.246–176.536 |
+| p95 ns     |           450.820 |      445.640–460.044 |
+| bytes/op   |           134.040 |      133.985–134.078 |
+| allocs/op  |             2.113 |          2.112–2.113 |
+
+Benchmark riêng cho password hashing (PBKDF2 so với
+Argon2id): [Password benchmark](#password).
+
+#### Ý nghĩa các chỉ số
+
+Trong bảng, dấu chấm phân cách hàng nghìn, không phải dấu thập phân: `216.992 ns/op` nghĩa là **216,992 ns/op**,
+tương đương khoảng **217 microsecond (0,217 millisecond) cho một request**. `op` là một lần gọi handler
+`GET /login` trong benchmark.
+
+- **mean / ns/op** là thời gian trung bình mỗi request trong cả lượt benchmark. Kết quả hiện tại trung bình 5 lượt
+  là **216.992 ns**; các lượt dao động từ **214.616 đến 221.489 ns**.
+- **p50** là median: một nửa request được đo nhanh hơn hoặc bằng mức này, một nửa chậm hơn. **172.647 ns** mô tả
+  request điển hình tốt hơn mean khi có một số request chậm kéo trung bình lên.
+- **p95** là ngưỡng mà khoảng 95% request trong lượt đo hoàn thành tại hoặc dưới ngưỡng đó; khoảng 5% còn lại chậm
+  hơn. Mức **450.820 ns** cho thấy phần đuôi chậm cao hơn median; đây là latency trong microbenchmark trên máy local,
+  không phải cam kết p95 khi chạy production.
+- **B/op** là số byte Go cấp phát trung bình cho một request: **134.040 byte**, xấp xỉ **131 KiB**. Đây là lượng
+  allocation trong lúc xử lý request, không phải kích thước HTML trả về hay RAM giữ lại vĩnh viễn.
+- **allocs/op** là số lần cấp phát object/buffer trung bình: khoảng **2.113 lần mỗi request**. Đây không phải số
+  object còn sống sau request; garbage collector có thể thu hồi các allocation không còn được tham chiếu.
+
+Mean, p50 và p95 được tính riêng cho từng lượt rồi hiển thị trung bình/khoảng giữa 5 lượt. Vì vậy, đây là thống kê
+microbenchmark lặp lại, không phải phép đo phân phối latency của hàng triệu request trong production.
+
+Đây là `GET /login` HTML public, không kết nối DB; nó không đo password hashing, throttle, tạo session hay
+`POST /login`.
+So với lượt “sau refactor” lịch sử trong bảng trên, trung bình lượt này thấp hơn khoảng 5,7%, nhưng độ nhiễu local
+và khác thời điểm chạy khiến không thể quy mức chênh lệch đó cho Plan 05. Query tracer cho luồng sign-in hiện ghi
+10 query; số truy vấn không phải latency đo được.
+
+Request Products được đo thêm bằng pgx tracer trên schema test: **6 query**, pool max 10, connection in-use sau response
+0, không có pool wait trong fixture một request. Cùng test tracer đã được chạy trên snapshot HEAD trước refactor và
+source mới, đều trả cùng số liệu trên; không có SQL nghiệp vụ mới. Đây không phải kết quả load test production.
+
+Chạy lại:
+
+```sh
+make check build
+go test ./test/web -run TestProductsRequestQueryBudget -v -count=1
+go test ./test/web -run '^$' -bench BenchmarkLogin -benchmem -count=2
 ```
 
-Với màn hình chỉ đọc đơn giản, handler có thể gọi repository trực tiếp. Thêm service khi có nghiệp vụ,
-phân quyền trong transaction, hoặc nhiều thay đổi cần commit/rollback cùng nhau. Không cần thêm một lớp
-chỉ để chuyển tiếp lời gọi; các lớp phân chia trách nhiệm để dễ kiểm tra, không tự làm ứng dụng nhanh hơn.
 
-Cấu trúc tham khảo cho dự án phát triển lớn hơn:
 
-```text
-cmd/web/main.go          # Khởi tạo config, DB, server, shutdown
-internal/platform/       # Hạ tầng dùng chung: DB, log, cấu hình
-internal/security/       # Password hash và policy primitives
-internal/catalog/        # Handler, service, repository của danh mục
-internal/orders/         # Nghiệp vụ đơn hàng và transaction
-internal/inventory/      # Kho và stock movements
-internal/web/            # Router, middleware, render, shared components
-frontend/                # CSS và JavaScript nguồn
-migrations/              # SQL migrations được đánh phiên bản
-```
+</details>
 
-Đây là hướng tổ chức cho dự án mới/mở rộng. Repo hiện tại đã nhóm HTTP boundary và use case theo feature trong
-`internal/modules` (`identity`, `catalog`, `orders`, `inventory`); `internal/repository` tiếp tục sở hữu các bảng dùng
-chung. Thay đổi này cải thiện ownership và khả năng lần theo request, chưa phải benchmark hiệu năng.
+<details>
+<summary>Password benchmark — Argon2id</summary>
 
-### Những điểm ưu tiên tối ưu
-
-| Ưu tiên        | Cách thực hiện                                                                  | Cách kiểm tra                                  |
-|----------------|---------------------------------------------------------------------------------|------------------------------------------------|
-| SQL            | Index theo query thực tế; tránh N+1; chỉ lấy cột cần thiết; phân trang          | Query plans và slow-query logs                 |
-| DB connections | Dùng chung `sql.DB`; đặt giới hạn phù hợp tổng số instance và DB capacity       | `DB.Stats()`, thời gian chờ connection, tải DB |
-| Request        | Context timeout, giới hạn body, đóng rows, transaction ngắn                     | Latency p50/p95/p99, timeout/error rate        |
-| Concurrency    | Giới hạn worker cho công việc nặng; tránh tạo goroutine không giới hạn          | CPU, goroutine count, contention, DB waits     |
-| Frontend       | HTML tại server, component dùng lại, CSS/JS nhỏ, tải dữ liệu đủ dùng            | TTFB, dung lượng tải, thời gian tương tác      |
-| Bộ nhớ         | Đo allocations; tránh giữ slice/cache lớn không giới hạn                        | Heap/CPU profiles, GC, RSS dưới tải            |
-| Cache          | Thêm cho dữ liệu đọc nhiều khi đã đo được lợi ích; xác định TTL và invalidation | Hit rate, latency, correctness sau cập nhật    |
-
-`sql.DB` đã cung cấp connection pool và an toàn cho nhiều goroutine sử dụng chung.
-Không mở pool mới cho mỗi request. Pool quá lớn có thể làm DB quá tải; quá nhỏ làm request chờ.
-Tham khảo [hướng dẫn connection pool chính thức của Go](https://go.dev/doc/database/manage-connections).
-
-Dùng profiling để tìm hàm tốn CPU, bộ nhớ và tracing để xác định phần gây latency.
-Go cung cấp pprof, tracing và runtime diagnostics; xem [Go Diagnostics](https://go.dev/doc/diagnostics).
-Endpoint chẩn đoán cần nằm trên giao diện nội bộ có kiểm soát truy cập.
-
-### Lựa chọn công nghệ khi bắt đầu
-
-- HTTP: `net/http` là lựa chọn mặc định phù hợp repo này. Router riêng giúp nhìn rõ route và quyền;
-  chỉ thêm router/framework khi cần tính năng cụ thể. Xem [net/http](https://pkg.go.dev/net/http).
-- DB: PostgreSQL với `database/sql` + driver pgx; SQL rõ ràng để kiểm soát query. Có thể thêm sqlc
-  nếu cần sinh mã typed từ SQL, sau khi cân nhắc workflow của nhóm.
-- UI: Go templates + Tailwind + JavaScript cho tương tác như autocomplete. Chọn SPA nếu yêu cầu
-  tương tác phía client đủ phức tạp; đo thêm chi phí bundle, API round trips và vận hành.
-- Cache/queue: thêm khi có nhu cầu đã xác nhận, ví dụ job nền lâu, nhiều lần đọc cùng dữ liệu hoặc
-  công việc cần retry. Đặt giới hạn và theo dõi tải trước khi tăng concurrency.
-- Microservices: cân nhắc khi có ranh giới nghiệp vụ, đội ngũ và nhu cầu scale/deploy độc lập rõ ràng.
-  Việc tách process mang thêm network calls và vận hành; không tự đảm bảo tốc độ tốt hơn.
-
-### Quy trình chọn hướng tối ưu
-
-1. Chọn tác vụ tiêu biểu: danh sách sản phẩm, mở form, xác nhận đơn, cập nhật kho.
-2. Đặt mục tiêu latency và tải đồng thời theo nhu cầu thực tế; chuẩn bị dữ liệu có quy mô đại diện.
-3. Benchmark/load test bằng dữ liệu test, đo HTTP, SQL, pool, CPU và RAM cùng lúc.
-4. Sửa bottleneck lớn nhất, chạy lại cùng kịch bản và so sánh.
-5. Chỉ thêm cache, job queue hoặc tách service khi kết quả đo và nhu cầu vận hành hỗ trợ quyết định đó.
-
-Trong repo hiện tại, nên ưu tiên giảm truy vấn lấy toàn bộ options khi dữ liệu lớn, bổ sung tìm kiếm
-phía server có giới hạn cho autocomplete, và đo các query dashboard/list trước. Autocomplete hiện lọc
-options đã render trong browser; nó cải thiện thao tác chọn, chưa giảm lượng dữ liệu tải từ database.
-
-### Cấu trúc web hiện đã áp dụng trong repo
-
-`internal/server` là composition root. `internal/modules/identity`, `catalog`, `orders` và `inventory` sở hữu
-routes/controllers theo feature; `internal/web` giữ middleware, shared HTTP/view helpers, workspace và embedded views.
-Các nhóm dùng chung một `*sql.DB`, không mở pool theo controller/request.
-
-Đây là thay đổi tổ chức và khả năng kiểm tra code; chưa có benchmark để khẳng định tốc độ được cải thiện. Typed SQL
-repositories và transaction boundaries giữ nguyên. Xem [cấu trúc MVC](../architecture/README.md#modules)
-và [request trace](../architecture/request-lifecycle.md#request-trace).
+## Password benchmark — Argon2id
 
 <a id="password"></a>
 
@@ -207,6 +172,17 @@ make check build
 ```
 
 Source: `internal/security/password.go`, tests/benchmarks: `test/security/password*_test.go`.
+
+
+
+</details>
+
+<details>
+<summary>Authorization benchmark — 06G</summary>
+
+## Authorization benchmark — 06G
+
+> Baseline lịch sử trước permission-only; không phải số đo sau migration 0007 hay SLO production.
 
 <a id="authorization"></a>
 
@@ -371,3 +347,7 @@ và [Plan 07](../plans/data_migration_cicd/plan-07-data-migration-cicd.md).
 
 Khuyến nghị từ số đo local: giữ Redis optional; dùng warm hit/latency/miss-rate làm dữ liệu quyết định. Chưa có bằng
 chứng để thêm cache business rows, tăng pool hoặc đổi resolver chỉ nhằm giảm query count.
+
+
+
+</details>

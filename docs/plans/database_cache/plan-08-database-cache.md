@@ -127,7 +127,7 @@ xuyên PostgreSQL và Redis. Quyết định nghiệp vụ trong transaction ti�
   business cache có namespace riêng với authorization/rate-limit.
 - Sau Plan 09, forms dùng bounded lookup DB, cache runtime chủ yếu workspace; legacy options keys giữ cho binary cũ.
 - Feature tắt thì business reads dùng DB và worker không chạy; DB-only observer vẫn chạy
-  ([09F runbook](../../performance/plan-09/09f-outbox-operations.md)). Trigger vẫn ghi event để giữ tính bền
+  ([09F runbook](../../performance/plan-09/README.md#09f)). Trigger vẫn ghi event để giữ tính bền
   vững; theo dõi backlog cả lúc tắt. Khi bật lại, xoay namespace và xử lý backlog trước khi nhận hits.
 - Namespace phải riêng cho environment/database; xoay sau restore để không dùng dữ liệu Redis cũ.
 

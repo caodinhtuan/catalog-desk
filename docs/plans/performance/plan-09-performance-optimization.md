@@ -253,12 +253,12 @@ Browser dùng binary vừa build/restart vì templates/assets được embed.
 
 | Giai đoạn | Trạng thái   | Evidence / điều kiện còn thiếu                                |
 |-----------|--------------|---------------------------------------------------------------|
-| 09A       | Hoàn tất | [Báo cáo 09A](../../performance/plan-09/09a-cache-lifecycle.md); race ×3 và fresh full-suite đạt |
-| 09B       | Hoàn tất | [Báo cáo 09B](../../performance/plan-09/09b-inventory-pagination.md); 239 balances, desktop/mobile viewport |
-| 09C       | Hoàn tất | [Contract/evidence 09C](../../performance/plan-09/09c-lookup-contract.md); bounded HTML và browser order/inventory/catalog |
-| 09D       | Hoàn tất | [Báo cáo 09D](../../performance/plan-09/09d-search-contract.md); 162 query plans, không thêm index/cursor |
-| 09E       | Hoàn tất | [Báo cáo 09E](../../performance/plan-09/09e-reference-labels.md); batch IDs, quyền/query budget, allocations trước/sau |
-| 09F       | Hoàn tất | [Báo cáo 09F](../../performance/plan-09/09f-outbox-operations.md); observer khi disabled, 2 workers, backlog/locks, race ×3 |
+| 09A       | Hoàn tất | [Báo cáo 09A](../../performance/plan-09/README.md#09a); race ×3 và fresh full-suite đạt |
+| 09B       | Hoàn tất | [Báo cáo 09B](../../performance/plan-09/README.md#09b); 239 balances, desktop/mobile viewport |
+| 09C       | Hoàn tất | [Contract/evidence 09C](../../performance/plan-09/README.md#09c); bounded HTML và browser order/inventory/catalog |
+| 09D       | Hoàn tất | [Báo cáo 09D](../../performance/plan-09/README.md#09d); 162 query plans, không thêm index/cursor |
+| 09E       | Hoàn tất | [Báo cáo 09E](../../performance/plan-09/README.md#09e); batch IDs, quyền/query budget, allocations trước/sau |
+| 09F       | Hoàn tất | [Báo cáo 09F](../../performance/plan-09/README.md#09f); observer khi disabled, 2 workers, backlog/locks, race ×3 |
 
 ### Gate cuối — 06/11/2026
 
