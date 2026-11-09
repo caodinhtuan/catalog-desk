@@ -16,9 +16,9 @@
 {{define "status"}}
     <span class='pill
         {{if or (eq .Value "active") (eq .Value "confirmed") (eq .Value "admin")}}
-            bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300
+            bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300
         {{else if or (eq .Value "draft") (eq .Value "manager")}}
-            bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300
+            bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300
         {{else}}
             bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400
         {{end}}'>
