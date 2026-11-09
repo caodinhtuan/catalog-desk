@@ -24,27 +24,26 @@ func (r TagRepository) Get(ctx context.Context, id int64) (model.Tag, error) {
 		RecordQueryRow(
 			ctx,
 			r.DB,
-			"SELECT id,name,created_at,updated_at FROM tags WHERE id=$1 AND "+
-				ResourcePredicate(
-					ctx,
-					"catalog.tags",
-					false,
-				),
+			`SELECT id,name,created_at,updated_at
+				FROM tags
+				WHERE id=$1 AND `+
+				ResourcePredicate(ctx, "catalog.tags", false),
 			id,
 		),
 	)
 }
-func (r TagRepository) List(ctx context.Context, q string, page, size int) ([]model.Tag, error) {
+func (r TagRepository) List(ctx context.Context, q string, page, size int, order ...Sort) ([]model.Tag, error) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
 	rows, err := RecordQuery(
 		ctx,
 		r.DB,
-		`SELECT id,name,created_at,updated_at 
-				FROM tags 
+		`SELECT id,name,created_at,updated_at
+				FROM tags
 				WHERE `+catalogSearch(q, `name::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.tags", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(order, CatalogSortColumns("tags"), "id DESC", "id ASC")+
+			" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,

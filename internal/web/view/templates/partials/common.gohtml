@@ -30,13 +30,16 @@
 {{define "pagination"}}
     <div class="table-pagination">
         <span class="text-xs text-slate-500">
-            {{if .PageNumber}}{{$.T "Page"}}
-            <strong class="font-medium text-slate-800 dark:text-slate-200">{{money .PageNumber}}</strong>
-            {{else}}
-                {{$.T "Browse records"}}
-            {{end}}
             {{if .Total}}
-                <span class="mx-1 dark:text-slate-600">/</span> {{money .Total}} {{$.T "records"}}
+                {{.T "Showing"}} <strong
+                        class="font-medium text-slate-700 dark:text-slate-200">{{money .Start}}–{{money .End}}</strong>
+                {{.T "of"}} <strong
+                        class="font-medium text-slate-700 dark:text-slate-200">{{money .Total}}</strong> {{.T "records"}}
+            {{else if .PageNumber}}
+                {{.T "Page"}} <strong
+                        class="font-medium text-slate-700 dark:text-slate-200">{{money .PageNumber}}</strong>
+            {{else}}
+                {{.T "Browse records"}}
             {{end}}
         </span>
         <div class="flex flex-wrap items-center gap-3">
@@ -60,25 +63,69 @@
                 </div></div>
                 <button class="btn btn-secondary btn-small" data-page-size-apply>{{.T "Apply"}}</button>
             </form>
-            {{if .Previous}}
-                <a class="btn btn-secondary btn-small" href="{{.PageURL .Previous}}">
-                    {{$.T "← Previous"}}
-                </a>
-            {{else}}
-                <span class="rounded-lg border px-2.5 py-1.5 text-xs text-slate-300
-                dark:border-slate-800" aria-disabled="true">
-                    {{$.T "← Previous"}}
-                </span>
+            {{if gt .TotalPages 1}}
+                <form class="flex items-center gap-2" method="get" data-page-jump-form>
+                    <input type="hidden" name="page_size" value="{{.PageSize}}">
+                    {{if .Query}}<input type="hidden" name="q" value="{{.Query}}">{{end}}
+                    {{range $key,$value:=.PaginationFilters}}
+                        <input type="hidden" name="{{$key}}" value="{{$value}}">
+                    {{end}}
+                    <label class="mb-0! text-xs font-normal! text-slate-500" for="page_number">{{.T "Page"}}</label>
+                    {{if .PageChoices}}
+                        <div class="field mb-0! w-22">
+                            <div class="control-wrap">
+                                <select id="page_number" name="page" data-page-number>
+                                    {{$page:=.PageNumber}}
+                                    {{range .PageChoices}}
+                                        <option value="{{.}}" {{if eq . $page}}selected{{end}}>{{.}}</option>
+                                    {{end}}
+                                </select>
+                            </div>
+                        </div>
+                    {{else}}
+                        <input class="w-22! py-1.5! text-xs!" type="number" id="page_number" name="page"
+                               value="{{.PageNumber}}" min="1" max="{{.TotalPages}}" required>
+                    {{end}}
+                    <span class="whitespace-nowrap text-xs text-slate-500">{{.T "of"}} {{money .TotalPages}}</span>
+                    <button class="btn btn-secondary btn-small" data-page-jump-apply>{{.T "Go"}}</button>
+                </form>
             {{end}}
-            {{if .Next}}
-                <a class="btn btn-secondary btn-small"  href="{{.PageURL .Next}}">
-                    {{$.T "Next →"}}
-                </a>
-            {{else}}
-                <span class="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-300"
-                    aria-disabled="true">{{$.T "Next →"}}
-                </span>
-            {{end}}
+            <nav class="pagination-controls" aria-label='{{.T "Pagination"}}'>
+                {{if gt .PageNumber 1}}
+                    <a class="pagination-arrow" data-page-link href="{{.PageURL 1}}"
+                       aria-label='{{$.T "First page"}}' title='{{$.T "First page"}}'>
+                        {{template "icon" "first-page"}}
+                        <span>{{$.T "First"}}</span>
+                    </a>
+                {{else}}
+                    <span class="pagination-arrow" aria-disabled="true" aria-label='{{$.T "First page"}}'>
+                        {{template "icon" "first-page"}}
+                        <span>{{$.T "First"}}</span>
+                    </span>
+                {{end}}
+                {{range .PaginationPages}}
+                    {{if .Gap}}
+                        <span class="pagination-number pagination-secondary" aria-hidden="true">…</span>
+                    {{else if .Current}}
+                        <span class="pagination-number" aria-current="page">{{money .Number}}</span>
+                    {{else}}
+                        <a class="pagination-number pagination-secondary" data-page-link
+                           href="{{.URL}}">{{money .Number}}</a>
+                    {{end}}
+                {{end}}
+                {{if lt .PageNumber .TotalPages}}
+                    <a class="pagination-arrow" data-page-link href="{{.PageURL .TotalPages}}"
+                       aria-label='{{$.T "Last page"}}' title='{{$.T "Last page"}}'>
+                        <span>{{$.T "Last"}}</span>
+                        {{template "icon" "last-page"}}
+                    </a>
+                {{else}}
+                    <span class="pagination-arrow" aria-disabled="true" aria-label='{{$.T "Last page"}}'>
+                        <span>{{$.T "Last"}}</span>
+                        {{template "icon" "last-page"}}
+                    </span>
+                {{end}}
+            </nav>
         </div>
     </div>
 {{end}}
@@ -95,7 +142,7 @@
             {{if eq .Kind "select"}}
                 {{$field := .}}
                 <select id="{{.Name}}" name="{{.Name}}"
- {{if .LookupURL}}data-lookup-url="{{.LookupURL}}"{{end}}
+                    {{if .LookupURL}}data-lookup-url="{{.LookupURL}}"{{end}}
                     {{if .Required}}required{{end}}
                     {{if .Error}}
                         aria-invalid="true" aria-describedby="error-{{.Name}}"
@@ -104,19 +151,24 @@
                         {{.T "Select"}} {{.Label}}
                     </option>
                     {{range .Options}}
-                        <option value="{{.Value}}" data-status="{{.Status}}" {{if .ParentValue}}data-parent-value="{{.ParentValue}}"{{end}}
+                        <option value="{{.Value}}" data-status="{{.Status}}"
+                            {{if .ParentValue}}data-parent-value="{{.ParentValue}}"{{end}}
                             {{if eq .Value $field.Value}}selected{{end}}>
                             {{if eq .Value "new"}}{{$.T .Label}}{{else}}{{.Label}}{{end}}
                             {{if and .Status (not $.HideOptionStatus)}}· {{$.T .Status}}{{end}}
                         </option>
                     {{end}}
                 </select>
-                {{if .LookupURL}}<noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>{{end}}
+                {{if .LookupURL}}
+                    <noscript>
+                        <p>{{.T "Enable JavaScript to search all choices."}}</p>
+                    </noscript>
+                {{end}}
             {{else}}
                 <input id="{{.Name}}" name="{{.Name}}" type="{{.Kind}}" value="{{.Value}}"
                     {{if eq .Ref "register"}}autocomplete="username"{{end}}
                     {{if eq .Name "full_name"}}autocomplete="name"{{end}}
-                   {{if .Required}}required{{end}}
+                    {{if .Required}}required{{end}}
                     {{if eq .Kind "number"}}
                         min="{{.Min}}" step="1"
                         {{if .Max}}max="{{.Max}}"{{end}}

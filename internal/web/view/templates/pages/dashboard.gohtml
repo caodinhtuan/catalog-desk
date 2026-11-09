@@ -23,7 +23,9 @@
                         {{$.T "The latest activity in your workspace"}}
                     </p>
                 </div>
-                <a class="text-xs font-semibold" href="/orders">{{$.T "View all orders →"}}</a>
+                <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold" href="/orders">
+                    <span>{{$.T "View all orders"}}</span> {{template "icon" "arrow"}}
+                </a>
             </div>
             <div class="table-container">
                 <table>
@@ -94,8 +96,8 @@
         <section class="card min-w-0">
             <div class="card-heading">
                 <h2 class="card-title">{{$.T "Stock watch"}}</h2>
-                <a class="text-xs font-semibold" href="/inventory">
-                    {{$.T "View inventory →"}}
+                <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold" href="/inventory">
+                    <span>{{$.T "View inventory"}}</span> {{template "icon" "arrow"}}
                 </a>
             </div>
             <div class="table-container">

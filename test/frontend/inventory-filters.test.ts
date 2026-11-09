@@ -38,11 +38,11 @@ class Form extends EventTarget {
 
 function fixture() {
     const filters = new Form(), adjust = new Form();
-    const results = {
+    const results = Object.assign(new EventTarget(), {
         hidden: false, innerHTML: 'initial', setAttribute() {
         }, removeAttribute() {
         }
-    };
+    });
     const loading = {hidden: true};
     const requests: Array<{ url: URL; signal: AbortSignal; finish: (value: unknown) => void }> = [];
     let location = '';

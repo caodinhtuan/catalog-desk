@@ -20,9 +20,9 @@
         <table>
             <thead>
             <tr>
-                <th>{{.T "Role"}}</th>
-                <th>{{.T "Permissions"}}</th>
-                <th>{{.T "Team members"}}</th>
+                {{template "sort-header" (.RoleSortHeader "name" "Role")}}
+                {{template "sort-header" (.RoleSortHeader "permissions" "Permissions")}}
+                {{template "sort-header" (.RoleSortHeader "members" "Team members")}}
                 <th>{{.T "Actions"}}</th>
             </tr>
             </thead>

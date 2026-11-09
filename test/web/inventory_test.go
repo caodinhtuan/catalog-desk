@@ -39,7 +39,8 @@ func TestInventoryModuleAdjustmentHTTP(t *testing.T) {
 	for range 2 {
 		w := manager.request("POST", "/inventory", values, 303)
 		target, parseErr := url.Parse(w.Header().Get("Location"))
-		if parseErr != nil || target.Path != "/inventory" || target.Query().Get("notice") != "adjusted" || target.Query().Get("page") != "" || target.Query().Get("page_size") != "50" ||
+		if parseErr != nil || target.Path != "/inventory" || target.Query().Get("notice") != "adjusted" ||
+			target.Query().Get("page") != "" || target.Query().Get("page_size") != "50" ||
 			target.Query().Get("warehouse_id") != values.Get("warehouse_id") ||
 			target.Query().Get("product_id") != values.Get("product_id") {
 			t.Fatal("adjustment redirect changed")
@@ -174,18 +175,22 @@ func TestInventoryFiltersAndAdjustmentScope(t *testing.T) {
 func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
-	if _, err := db.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status)
- SELECT $1,'PAGE-'||lpad(n::text,4,'0'),'Page product '||n,100,'active' FROM generate_series(1,237) n`, f.Category); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO products(category_id,sku,name,price_vnd,status)
+ SELECT $1,'PAGE-'||lpad(n::text,4,'0'),'Page product '||n,100,'active' FROM generate_series(1,237) n`, f.Category,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
- SELECT $1,id,7 FROM products`, f.Warehouse); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
+ SELECT $1,id,7 FROM products`, f.Warehouse,
+	); err != nil {
 		t.Fatal(err)
 	}
 	viewer := authenticatedBrowser(t, db, "viewer")
 	seen := map[string]bool{}
 	path := "/inventory?page_size=50&warehouse_id=" + strconv.FormatInt(f.Warehouse, 10)
-	nextLink := regexp.MustCompile(`href="([^"]+)"[^>]*>\s*Next →`)
+	nextLink := regexp.MustCompile(`href="([^"]+)"[^>]*aria-label=['"]Next page['"]`)
 	sku := regexp.MustCompile(`<td class="text-xs text-slate-400">([^<]+)</td>`)
 	for page := 1; page <= 10; page++ {
 		body := viewer.request("GET", path, nil, 200).Body.String()
@@ -220,7 +225,12 @@ func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 		t.Fatal("empty page has next")
 	}
 	// Repository filters must also apply outside the first page.
-	filtered := viewer.request("GET", "/inventory?page=2&page_size=10&product_id="+strconv.FormatInt(f.Product, 10), nil, 200).Body.String()
+	filtered := viewer.request(
+		"GET",
+		"/inventory?page=2&page_size=10&product_id="+strconv.FormatInt(f.Product, 10),
+		nil,
+		200,
+	).Body.String()
 	_, table, _ := strings.Cut(filtered, "data-inventory-results")
 	if len(sku.FindAllStringSubmatch(table, -1)) != 0 {
 		t.Fatal("product filter broadened on page 2")

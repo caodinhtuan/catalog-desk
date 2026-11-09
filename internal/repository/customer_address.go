@@ -41,7 +41,7 @@ func (r CustomerAddressRepository) Get(ctx context.Context, id int64) (model.Cus
 		),
 	)
 }
-func (r CustomerAddressRepository) List(ctx context.Context, q string, page, size int) (
+func (r CustomerAddressRepository) List(ctx context.Context, q string, page, size int, order ...Sort) (
 	[]model.CustomerAddress,
 	error,
 ) {
@@ -52,9 +52,17 @@ func (r CustomerAddressRepository) List(ctx context.Context, q string, page, siz
 		r.DB,
 		`SELECT id,customer_id,recipient_name,phone,address_line,city,created_at,updated_at 
 				FROM customer_addresses 
-				WHERE `+catalogSearch(q, `customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`)+` AND `+
+				WHERE `+catalogSearch(
+			q,
+			`customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`,
+		)+` AND `+
 			ResourcePredicate(ctx, "catalog.customer_addresses", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(
+			order,
+			CatalogSortColumns("customer_addresses"),
+			"id DESC",
+			"id ASC",
+		)+" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
@@ -71,8 +79,11 @@ func (r CustomerAddressRepository) Count(ctx context.Context, q string) (int, er
 		r.DB,
 		`SELECT count(*) 
 			FROM customer_addresses 
-			WHERE `+catalogSearch(q, `customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.customer_addresses", false),
+			WHERE `+
+			catalogSearch(
+				q,
+				`customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`,
+			)+` AND `+ResourcePredicate(ctx, "catalog.customer_addresses", false),
 		q,
 	).Scan(&n)
 	return n, err

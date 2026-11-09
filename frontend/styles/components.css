@@ -1,4 +1,54 @@
 @layer components {
+
+    .pagination-controls {
+        @apply inline-flex shrink-0 items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900;
+    }
+
+    .pagination-arrow, .pagination-number {
+        @apply inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-0 border-r border-slate-200 bg-transparent px-2.5 text-xs font-medium text-slate-600 no-underline transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-700 dark:text-slate-300;
+    }
+
+    .pagination-controls > :last-child {
+        @apply border-r-0;
+    }
+
+    .pagination-arrow:not([aria-disabled="true"]):hover,
+    a.pagination-number:hover {
+        @apply bg-slate-50 text-slate-900 no-underline dark:bg-slate-800 dark:text-slate-100;
+    }
+
+    .pagination-arrow[aria-disabled="true"] {
+        @apply cursor-not-allowed text-slate-300 dark:text-slate-600;
+    }
+
+    .pagination-number[aria-current="page"] {
+        @apply border-emerald-700 bg-emerald-700 font-semibold text-white dark:border-emerald-600 dark:bg-emerald-600 dark:text-white;
+    }
+
+    .pagination-secondary {
+        @apply hidden sm:inline-flex;
+    }
+
+    .sortable-column {
+        @apply p-0;
+    }
+
+    .table-sort {
+        @apply flex min-w-max w-full cursor-pointer flex-nowrap items-center justify-between gap-2 whitespace-nowrap px-5 py-3 text-inherit no-underline transition-colors hover:bg-slate-100 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 dark:hover:bg-slate-800;
+    }
+
+    .table-sort-icon {
+        @apply ml-auto block size-5 shrink-0 text-slate-400 dark:text-slate-500;
+    }
+
+    .table-sort[data-active="true"] {
+        @apply bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300;
+    }
+
+    .table-sort[data-active="true"] .table-sort-icon {
+        @apply text-emerald-700 dark:text-emerald-300;
+    }
+
     .account-menu-trigger::-webkit-details-marker {
         display: none;
     }
@@ -89,6 +139,10 @@
 
     .locale-option[aria-current="true"] {
         @apply font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950 dark:hover:bg-emerald-900;
+    }
+
+    [data-autocomplete-input]:not(:disabled), select:not(:disabled) {
+        @apply cursor-pointer;
     }
 
     .autocomplete-options {

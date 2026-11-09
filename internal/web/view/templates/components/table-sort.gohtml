@@ -1,0 +1,20 @@
+{{define "sort-header"}}
+    <th class="sortable-column" aria-sort="{{.AriaSort}}">
+        <a class="table-sort" href="{{.URL}}"
+           data-sort-link data-active="{{.Active}}" title="{{.Hint}}" aria-label="{{.Label}}: {{.Hint}}">
+            <span class="whitespace-nowrap {{if .Numeric}}flex-1 text-right{{end}}">{{.Label}}</span>
+            <svg class="table-sort-icon" width="20" height="20" viewBox="0 0 16 16" fill="none"
+                 stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="m5 6 3-3 3 3" opacity="{{if eq .Direction "asc"}}1{{else}}0.35{{end}}"/>
+                <path d="m5 10 3 3 3-3" opacity="{{if eq .Direction "desc"}}1{{else}}0.35{{end}}"/>
+            </svg>
+        </a>
+    </th>
+{{end}}
+
+{{define "sort-inputs"}}
+    {{range $name,$value:=.SortInputs}}
+        <input type="hidden" name="{{$name}}" value="{{$value}}">
+    {{end}}
+{{end}}

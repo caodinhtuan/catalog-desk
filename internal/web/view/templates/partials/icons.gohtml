@@ -39,6 +39,8 @@
         {{else if eq . "briefcase"}}
             <rect height="14" rx="2" width="18" x="3" y="7"/>
             <path d="M8 7V3h8v4M3 12c6 4 12 4 18 0M12 12v5"/>
+        {{else if eq . "arrow-left"}}
+            <path d="M19 12H5m5-5-5 5 5 5"/>
         {{else if eq . "arrow"}}
             <path d="M5 12h14m-5-5 5 5-5 5"/>
         {{else if eq . "plus"}}
@@ -53,6 +55,14 @@
             <path d="M9 3H4v18h5m6-14 5 5-5 5m-6-5h11"/>
         {{else if eq . "check"}}
             <path d="m5 12 4 4L19 6"/>
+        {{else if eq . "first-page"}}
+            <path d="M11 19L4 12L11 5"/>
+            <path d="M4 12H20"/>
+            <path d="M4 5V19"/>
+        {{else if eq . "last-page"}}
+            <path d="M13 5L20 12L13 19"/>
+            <path d="M4 12H20"/>
+            <path d="M20 5V19"/>
         {{else if eq . "chevron-left"}}
             <path d="m15 6-6 6 6 6"/>
         {{else if eq . "chevron-right"}}

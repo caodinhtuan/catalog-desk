@@ -1,6 +1,6 @@
 {{define "role-form"}}
-    <a class="mb-4 inline-block text-xs font-medium" href='{{.ReadURL "identity.users:read" "/users"}}'>
-        {{.T "← Back to team"}}
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium" href='{{.ReadURL "identity.users:read" "/users"}}'>
+        {{template "icon" "arrow-left"}} <span>{{.T "Back to team"}}</span>
     </a>
     <div class="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_16rem]">
         <form class="card min-w-0" action="{{.Action}}" method="post">

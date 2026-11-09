@@ -83,17 +83,25 @@ try {
         }));
         // Search/select an inventory product beyond the initial 20 options.
         await js(`{const size=document.querySelector('[data-inventory-results] [data-page-size]');size.value='20';size.dispatchEvent(new Event('change',{bubbles:true}));}`);
-        await until(()=>js(`new URL(location.href).searchParams.get('page_size')==='20' && !document.body.hasAttribute('aria-busy')`));
+        await until(() => js(`new URL(location.href).searchParams.get('page_size')==='20' && !document.body.hasAttribute('aria-busy')`));
         const type = async (selector, value) => js(`{const i=document.querySelector(${JSON.stringify(selector)});i.focus();i.value=${JSON.stringify(value)};i.dispatchEvent(new Event('input',{bubbles:true}));}`);
         const chooseText = async (text) => {
             await until(() => js(`[...document.querySelectorAll('[role="option"]')].some(b=>b.textContent.includes(${JSON.stringify(text)}))`));
             await js(`[...document.querySelectorAll('[role="option"]')].find(b=>b.textContent.includes(${JSON.stringify(text)})).click()`);
         };
         await type('#inventory-filter-product-search', '');
-        await until(()=>js(`document.querySelectorAll('#inventory-filter-product-options [role=option]').length===21`));
-        const firstPage=await js(`document.querySelector('#inventory-filter-product-options').textContent`);
-        await call('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'PageDown',code:'PageDown',windowsVirtualKeyCode:34});
-        await until(async()=>{const now=await js(`document.querySelector('#inventory-filter-product-options').textContent`);return now!==firstPage&&!now.includes('Loading');});
+        await until(() => js(`document.querySelectorAll('#inventory-filter-product-options [role=option]').length===21`));
+        const firstPage = await js(`document.querySelector('#inventory-filter-product-options').textContent`);
+        await call('Input.dispatchKeyEvent', {
+            type: 'rawKeyDown',
+            key: 'PageDown',
+            code: 'PageDown',
+            windowsVirtualKeyCode: 34
+        });
+        await until(async () => {
+            const now = await js(`document.querySelector('#inventory-filter-product-options').textContent`);
+            return now !== firstPage && !now.includes('Loading');
+        });
         await type('#inventory-filter-product-search', 'PAGE-0237');
         await chooseText('PAGE-0237');
         await until(() => js(`document.querySelector('[data-inventory-results]').textContent.includes('PAGE-0237') && !document.querySelector('[data-inventory-results]').hidden`));
@@ -122,10 +130,11 @@ try {
         await type('#address_id-search', '');
         await chooseText('Add a new address');
         assert.equal(await js(`document.querySelector('[data-new-address]').disabled`), false);
-        const orderURL=await js(`(async()=>{const form=document.querySelector('[data-order-address]');const data=new URLSearchParams(new FormData(form));data.set('warehouse_id',document.querySelector('#warehouse_id').options[1].value);for(const [k,v] of Object.entries({recipient_name:'Browser recipient',phone:'123',address_line:'Browser new street',city:'HCM'}))data.set(k,v);const r=await fetch('/orders',{method:'POST',body:data});if(!r.ok)throw Error('Order create failed');return r.url;})()`);
-        await call('Page.navigate',{url:orderURL});
-        await until(()=>js(`!!document.querySelector('#product_id-search')`));
-        await type('#product_id-search','PAGE-0237');await chooseText('PAGE-0237');
+        const orderURL = await js(`(async()=>{const form=document.querySelector('[data-order-address]');const data=new URLSearchParams(new FormData(form));data.set('warehouse_id',document.querySelector('#warehouse_id').options[1].value);for(const [k,v] of Object.entries({recipient_name:'Browser recipient',phone:'123',address_line:'Browser new street',city:'HCM'}))data.set(k,v);const r=await fetch('/orders',{method:'POST',body:data});if(!r.ok)throw Error('Order create failed');return r.url;})()`);
+        await call('Page.navigate', {url: orderURL});
+        await until(() => js(`!!document.querySelector('#product_id-search')`));
+        await type('#product_id-search', 'PAGE-0237');
+        await chooseText('PAGE-0237');
         assert.ok(await js(`!!document.querySelector('#product_id').value`));
         await call('Page.navigate', {url: base + '/products/new'});
         await until(() => js(`!!document.querySelector('#category_id-search')`));

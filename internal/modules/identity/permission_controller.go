@@ -14,12 +14,15 @@ import (
 
 func (c *Controller) PermissionsList(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	permissions, err := (repository.PermissionRepository{DB: c.DB}).Permissions(r.Context(), query)
+	p := shared.Page{Title: "Permissions", Kind: "permissions", Query: query}
+	shared.InitSort(&p, r, repository.PermissionSortColumns())
+	permissions, err := (repository.PermissionRepository{DB: c.DB}).Permissions(r.Context(), query, p.Sorting)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
 	}
-	c.Render(w, r, shared.Page{Title: "Permissions", Kind: "permissions", Permissions: permissions, Query: query}, 200)
+	p.Permissions = permissions
+	c.Render(w, r, p, 200)
 }
 
 func (c *Controller) PermissionForm(w http.ResponseWriter, r *http.Request) {

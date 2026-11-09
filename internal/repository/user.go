@@ -11,29 +11,30 @@ import (
 type UserRepository struct{ DB DBTX }
 
 // Users is the team-list projection. Credentials are never exposed to the web layer.
-func (r UserRepository) Users(ctx context.Context, q string) ([]model.User, error) {
+func (r UserRepository) Users(ctx context.Context, q string, order ...Sort) ([]model.User, error) {
 	rows, err := r.DB.QueryContext(
 		ctx,
 		`SELECT id,
-       			full_name,
-       			email,
-       			role,
-       			job_title,
-       			is_active,
-       			COALESCE(to_char(last_login_at,'DD Mon YYYY · HH24:MI'),'Never signed in'),
-       			COALESCE((SELECT string_agg(r.name,', ' ORDER BY r.code) 
-       			          FROM user_roles ur 
+			full_name,
+			email,
+			role,
+			job_title,
+			is_active,
+			COALESCE(to_char(last_login_at,'DD Mon YYYY · HH24:MI'),'Never signed in'),
+			COALESCE((SELECT string_agg(r.name,', ' ORDER BY r.code)
+			          FROM user_roles ur
                               JOIN roles r ON r.code=ur.role_code
-       			          WHERE ur.user_id=users.id),'') 
-			FROM users 
+			          WHERE ur.user_id=users.id),'')
+			FROM users
 			WHERE strpos(lower(full_name||' '||email||' '||role||' '||
-			                   COALESCE((SELECT string_agg(r.name||' '||r.code,' ') 
-			                             FROM user_roles ur 
-			                             JOIN roles r ON r.code=ur.role_code 
+			                   COALESCE((SELECT string_agg(r.name||' '||r.code,' ')
+			                             FROM user_roles ur
+			                             JOIN roles r ON r.code=ur.role_code
 			                             WHERE ur.user_id=users.id),'')
 			             ),lower($1)
-			      )>0 
-			ORDER BY id`,
+			      )>0
+			ORDER BY `+
+			OrderBy(order, UserSortColumns(), "id", "id ASC"),
 		q,
 	)
 	if err != nil {
@@ -69,16 +70,16 @@ func (r UserRepository) User(ctx context.Context, id int64) (model.User, error) 
 	err := r.DB.QueryRowContext(
 		ctx,
 		`SELECT id,
-       			full_name,
-       			email,
-       			role,
-       			is_active,
-       			COALESCE((
-					SELECT json_agg(role_code ORDER BY role_code) 
-					FROM user_roles 
+			full_name,
+			email,
+			role,
+			is_active,
+			COALESCE((
+					SELECT json_agg(role_code ORDER BY role_code)
+					FROM user_roles
 					WHERE user_id=users.id),
-				'[]'::json)::text 
-			FROM users 
+				'[]'::json)::text
+			FROM users
 			WHERE id=$1`,
 		id,
 	).Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Active, &roles)
@@ -93,7 +94,9 @@ func (r UserRepository) User(ctx context.Context, id int64) (model.User, error) 
 func (r UserRepository) SavePreferences(ctx context.Context, id int64, locale, theme string) error {
 	_, err := r.DB.ExecContext(
 		ctx,
-		"UPDATE users SET locale=COALESCE(NULLIF($2,''),locale),theme=COALESCE(NULLIF($3,''),theme),updated_at=now() WHERE id=$1",
+		`UPDATE users
+			SET locale=COALESCE(NULLIF($2,''),locale),theme=COALESCE(NULLIF($3,''),theme),updated_at=now()
+			WHERE id=$1`,
 		id,
 		locale,
 		theme,
@@ -114,8 +117,8 @@ const accountColumns = `id,
 						updated_at,
 						last_login_at,
 						COALESCE(
-							(SELECT json_agg(role_code ORDER BY role_code) 
-							FROM user_roles 
+							(SELECT json_agg(role_code ORDER BY role_code)
+							FROM user_roles
 							WHERE user_id=users.id),
 						'[]'::json)::text`
 
@@ -161,13 +164,14 @@ func (r UserRepository) ActiveAdminCount(ctx context.Context) (int, error) {
 	err := r.DB.QueryRowContext(
 		ctx,
 		`SELECT count(*)
-			FROM users u 
-			WHERE u.is_active AND EXISTS(
-											SELECT 1 
-											FROM user_roles ur 
-											WHERE ur.user_id=u.id AND 
-												  rbac_role_allows(ur.role_code,'identity.rbac:manage')
-										)`,
+			FROM users u
+			WHERE u.is_active AND
+			      EXISTS(
+							SELECT 1
+							FROM user_roles ur
+							WHERE ur.user_id=u.id AND
+								  rbac_role_allows(ur.role_code,'identity.rbac:manage')
+						)`,
 	).Scan(&n)
 	return n, err
 }
@@ -178,13 +182,13 @@ func (r UserRepository) Create(ctx context.Context, a model.Account) error {
 func (r UserRepository) Update(ctx context.Context, a model.Account) error {
 	result, err := r.DB.ExecContext(
 		ctx,
-		`UPDATE users 
+		`UPDATE users
 			SET full_name=$2,
 			    email=$3,
 			    role=$4,
 			    is_active=$5,
 			    password_hash=CASE WHEN $6='' THEN password_hash ELSE $6 END,
-			    updated_at=now() 
+			    updated_at=now()
 			WHERE id=$1`,
 		a.ID,
 		a.Name,

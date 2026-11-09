@@ -14,6 +14,7 @@
                 </p>
             </div>
             <form class="flex gap-2" method="get">
+                {{template "sort-inputs" .}}
                 <label class="sr-only" for="q">{{.T "Search permissions"}}</label>
                 <input id="q" name="q" value="{{.Query}}" placeholder='{{.T "Search permissions"}}'>
                 <button class="btn btn-secondary">{{.T "Search"}}</button>
@@ -23,9 +24,9 @@
             <table>
                 <thead>
                     <tr>
-                        <th>{{.T "Permission"}}</th>
-                        <th>{{.T "Group"}}</th>
-                        <th>{{.T "Roles"}}</th>
+                        {{template "sort-header" (.SortHeader "name" "Permission")}}
+                        {{template "sort-header" (.SortHeader "group" "Group")}}
+                        {{template "sort-header" (.SortHeader "roles" "Roles")}}
                         <th>{{.T "Actions"}}</th>
                     </tr>
                 </thead>

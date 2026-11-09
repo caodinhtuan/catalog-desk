@@ -24,10 +24,19 @@ func scanPermission(row Scanner) (model.Permission, error) {
 	err := row.Scan(&v.Code, &v.Name, &v.Description, &v.Group, &v.System, &v.Roles)
 	return v, err
 }
-func (r PermissionRepository) Permissions(ctx context.Context, query string) ([]model.Permission, error) {
+func (r PermissionRepository) Permissions(ctx context.Context, query string, order ...Sort) (
+	[]model.Permission,
+	error,
+) {
 	rows, err := r.DB.QueryContext(
 		ctx,
-		permissionSelect+" WHERE strpos(lower(p.code||' '||p.name||' '||p.group_name),lower($1))>0 ORDER BY p.group_name,p.code",
+		permissionSelect+" WHERE strpos(lower(p.code||' '||p.name||' '||p.group_name),lower($1))>0 ORDER BY "+
+			OrderBy(
+				order,
+				PermissionSortColumns(),
+				"p.group_name,p.code",
+				"p.code ASC",
+			),
 		strings.TrimSpace(query),
 	)
 	if err != nil {

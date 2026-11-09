@@ -30,7 +30,10 @@ func (r CustomerRepository) Get(ctx context.Context, id int64) (model.Customer, 
 		),
 	)
 }
-func (r CustomerRepository) List(ctx context.Context, q string, page, size int) ([]model.Customer, error) {
+func (r CustomerRepository) List(ctx context.Context, q string, page, size int, order ...Sort) (
+	[]model.Customer,
+	error,
+) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
 	rows, err := RecordQuery(
@@ -40,7 +43,8 @@ func (r CustomerRepository) List(ctx context.Context, q string, page, size int) 
 				FROM customers 
 				WHERE `+catalogSearch(q, `email::text,full_name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.customers", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(order, CatalogSortColumns("customers"), "id DESC", "id ASC")+
+			" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,

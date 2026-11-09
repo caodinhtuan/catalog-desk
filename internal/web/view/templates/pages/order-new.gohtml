@@ -1,6 +1,6 @@
 {{define "order-new"}}
-    <a class="mb-4 inline-block text-xs font-medium text-slate-500" href='{{.ReadURL "sales.orders:read" "/orders"}}'>
-        {{$.T "← Back to orders"}}
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500" href='{{.ReadURL "sales.orders:read" "/orders"}}'>
+        {{template "icon" "arrow-left"}} <span>{{$.T "Back to orders"}}</span>
     </a>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section class="card max-w-4xl">

@@ -14,27 +14,11 @@ type Repository struct{ DB *sql.DB }
 func (r Repository) List(ctx context.Context, page, pageSize int, filters ...Filters) ([]repository.Row, error) {
 	pageSize = repository.PageSize(pageSize)
 	page = max(1, min(page, 1000000))
-	predicate := repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))
-	args := []any{pageSize + 1, (page - 1) * pageSize}
-	add := func(clause string, value any) {
-		args = append(args, value)
-		predicate += fmt.Sprintf(" AND "+clause, len(args))
-	}
+	var order []repository.Sort
 	if len(filters) > 0 {
-		f := filters[0]
-		if f.Status != "" {
-			add("o.status=$%d", f.Status)
-		}
-		if f.CustomerID > 0 {
-			add("o.customer_id=$%d", f.CustomerID)
-		}
-		if !f.CreatedFrom.IsZero() {
-			add("o.created_at >= $%d", f.CreatedFrom.UTC().Format("2006-01-02T15:04:05.000Z"))
-		}
-		if !f.CreatedBefore.IsZero() {
-			add("o.created_at < $%d", f.CreatedBefore.UTC().Format("2006-01-02T15:04:05.000Z"))
-		}
+		order = []repository.Sort{filters[0].Sort}
 	}
+	predicate, args := listPredicate(ctx, filters, []any{pageSize + 1, (page - 1) * pageSize})
 	rows, err := repository.RecordQuery(
 		ctx,
 		r.DB,
@@ -44,7 +28,8 @@ func (r Repository) List(ctx context.Context, page, pageSize int, filters ...Fil
 				JOIN warehouses w ON w.id=o.warehouse_id
 				WHERE `+
 			predicate+
-			` ORDER BY o.id DESC LIMIT $1 OFFSET $2`,
+			" ORDER BY "+repository.OrderBy(order, SortColumns(), "o.id DESC", "o.id ASC")+
+			" LIMIT $1 OFFSET $2",
 		args...,
 	)
 	if err != nil {
@@ -104,4 +89,47 @@ func (r Repository) Items(ctx context.Context, id int64) ([]model.OrderLine, err
 			return l, err
 		},
 	)
+}
+
+func SortColumns() map[string]string {
+	return map[string]string{
+		"id":        "o.id",
+		"customer":  "lower(c.full_name)",
+		"warehouse": "lower(w.code)",
+		"status":    "o.status",
+		"total":     "o.total_vnd",
+		"created":   "o.created_at",
+	}
+}
+
+// List and Count share the same permission and filter predicates.
+func listPredicate(ctx context.Context, filters []Filters, args []any) (string, []any) {
+	predicate := repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))
+	add := func(clause string, value any) {
+		args = append(args, value)
+		predicate += fmt.Sprintf(" AND "+clause, len(args))
+	}
+	if len(filters) > 0 {
+		f := filters[0]
+		if f.Status != "" {
+			add("o.status=$%d", f.Status)
+		}
+		if f.CustomerID > 0 {
+			add("o.customer_id=$%d", f.CustomerID)
+		}
+		if !f.CreatedFrom.IsZero() {
+			add("o.created_at >= $%d", f.CreatedFrom.UTC().Format("2006-01-02T15:04:05.000Z"))
+		}
+		if !f.CreatedBefore.IsZero() {
+			add("o.created_at < $%d", f.CreatedBefore.UTC().Format("2006-01-02T15:04:05.000Z"))
+		}
+	}
+	return predicate, args
+}
+
+func (r Repository) Count(ctx context.Context, filters ...Filters) (int, error) {
+	predicate, args := listPredicate(ctx, filters, nil)
+	var count int
+	err := repository.RecordQueryRow(ctx, r.DB, "SELECT count(*) FROM orders o WHERE "+predicate, args...).Scan(&count)
+	return count, err
 }

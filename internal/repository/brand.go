@@ -30,7 +30,7 @@ func (r BrandRepository) Get(ctx context.Context, id int64) (model.Brand, error)
 		),
 	)
 }
-func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]model.Brand, error) {
+func (r BrandRepository) List(ctx context.Context, q string, page, size int, order ...Sort) ([]model.Brand, error) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
 	rows, err := RecordQuery(
@@ -40,7 +40,8 @@ func (r BrandRepository) List(ctx context.Context, q string, page, size int) ([]
 				FROM brands 
 				WHERE `+catalogSearch(q, `name::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.brands", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(order, CatalogSortColumns("brands"), "id DESC", "id ASC")+
+			" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,

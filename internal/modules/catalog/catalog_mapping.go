@@ -5,19 +5,20 @@ import (
 	"fmt"
 	"strconv"
 
+	"catalog-desk/internal/repository"
 	"catalog-desk/internal/web/shared"
 )
 
 // resourceStore adapts typed persistence to shared HTML forms and tables.
 // String maps exist only at this presentation boundary.
 type resourceStore interface {
-	List(context.Context, string, int, int, []shared.Field) ([]shared.Row, int, error)
+	List(context.Context, string, int, int, []shared.Field, repository.Sort) ([]shared.Row, int, error)
 	get(context.Context, int64) (map[string]string, error)
 	save(context.Context, int64, map[string]string, []int64) (int64, error)
 	Delete(context.Context, int64) error
 }
 type typedRepository[T any] interface {
-	List(context.Context, string, int, int) ([]T, error)
+	List(context.Context, string, int, int, ...repository.Sort) ([]T, error)
 	Count(context.Context, string) (int, error)
 	Get(context.Context, int64) (T, error)
 	Delete(context.Context, int64) error
@@ -30,12 +31,18 @@ type resourceAdapter[T any] struct {
 	identity func(T) int64
 }
 
-func (a resourceAdapter[T]) List(ctx context.Context, q string, page, size int, fields []shared.Field) (
+func (a resourceAdapter[T]) List(
+	ctx context.Context,
+	q string,
+	page, size int,
+	fields []shared.Field,
+	order repository.Sort,
+) (
 	[]shared.Row,
 	int,
 	error,
 ) {
-	records, err := a.repo.List(ctx, q, page, size)
+	records, err := a.repo.List(ctx, q, page, size, order)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -90,13 +97,18 @@ func (c *Controller) resourceStore(name string) (resourceStore, error) {
 	}
 	return nil, fmt.Errorf("unknown resource %q", name)
 }
-func (c *Controller) catalogList(ctx context.Context, table, q string, page, size int) ([]shared.Row, int, error) {
+func (c *Controller) catalogList(
+	ctx context.Context,
+	table, q string,
+	page, size int,
+	order repository.Sort,
+) ([]shared.Row, int, error) {
 	store, err := c.resourceStore(table)
 	if err != nil {
 		return nil, 0, err
 	}
 	res, _ := shared.ResourceByName(table)
-	return store.List(ctx, q, page, size, res.Fields)
+	return store.List(ctx, q, page, size, res.Fields, order)
 }
 func (c *Controller) catalogGet(ctx context.Context, table string, id int64) (map[string]string, error) {
 	store, err := c.resourceStore(table)

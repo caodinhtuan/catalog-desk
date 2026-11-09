@@ -53,7 +53,13 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 		p.PaginationFilters[key] = values.Get(key)
 	}
 	for _, key := range []string{"warehouses", "products"} {
-		options, err := c.BoundedOptions(r.Context(), key, []string{values.Get(map[string]string{"warehouses": "warehouse_id", "products": "product_id"}[key])}, 0, false)
+		options, err := c.BoundedOptions(
+			r.Context(),
+			key,
+			[]string{values.Get(map[string]string{"warehouses": "warehouse_id", "products": "product_id"}[key])},
+			0,
+			false,
+		)
 		if err != nil {
 			c.Fail(w, r, err)
 			return
@@ -69,11 +75,31 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 			p.Values[key] = r.PostForm.Get(key)
 		}
 	}
+	shared.InitSort(&p, r, SortColumns())
 	var err error
-	p.Rows, err = (Repository{DB: c.DB}).List(r.Context(), filters["warehouse_id"], filters["product_id"], page, pageSize)
+	p.Rows, err = (Repository{DB: c.DB}).List(
+		r.Context(),
+		filters["warehouse_id"],
+		filters["product_id"],
+		page,
+		pageSize,
+		p.Sorting,
+	)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
+	}
+
+	p.Total, err = (Repository{DB: c.DB}).Count(r.Context(), filters["warehouse_id"], filters["product_id"])
+	if err != nil {
+		c.Fail(w, r, err)
+		return
+	}
+	p.Start = (page-1)*pageSize + 1
+	p.End = (page-1)*pageSize + min(len(p.Rows), pageSize)
+	if len(p.Rows) == 0 {
+		p.Start = 0
+		p.End = 0
 	}
 
 	if page > 1 {
@@ -106,6 +132,11 @@ func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
 		"notice":       {"adjusted"},
 		"warehouse_id": {r.PostForm.Get("warehouse_id")},
 		"product_id":   {r.PostForm.Get("product_id")},
+	}
+	sort := repository.ParseSort(r.PostForm.Get("sort"), r.PostForm.Get("direction"), SortColumns())
+	if sort.Column != "" {
+		query.Set("sort", sort.Column)
+		query.Set("direction", sort.Direction)
 	}
 	http.Redirect(w, r, "/inventory?"+query.Encode(), http.StatusSeeOther)
 }

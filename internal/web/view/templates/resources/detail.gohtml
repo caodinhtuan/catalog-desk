@@ -1,7 +1,7 @@
 {{define "resource-detail"}}
     <div class="mb-4 flex items-center justify-between gap-3">
-        <a class="text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
-            {{$.T "← Back to"}} {{$.T .Resource.Title}}
+        <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
+            {{template "icon" "arrow-left"}} <span>{{$.T "Back to"}} {{$.T .Resource.Title}}</span>
         </a>
         {{if .CatalogCan "update"}}
             <a class="btn btn-secondary" href="/{{.Resource.Name}}/{{.ID}}/edit">

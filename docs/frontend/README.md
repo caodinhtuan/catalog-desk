@@ -42,6 +42,16 @@ Direct URL và full reload vẫn hoạt động.
 POST/CSRF/authorization/validation do backend quyết định. Lỗi 422 phải giữ input và lỗi theo field;
 lỗi 429 hiển thị thông báo throttle; không submit lặp khi request đang chạy.
 
+## Sort trong danh sách
+
+Bấm tiêu đề cột theo chu kỳ **asc → desc → none**; none dùng thứ tự mặc định của danh sách.
+Icon 20px nằm bên phải, cùng hàng với tên cột; header đánh dấu trạng thái hiện tại và có `aria-sort`.
+Catalog, Orders, Inventory, Users, Roles và Permissions dùng sort phía server trước phân trang;
+search/filters/page size được giữ, đổi sort về page 1. Users và Roles có trạng thái sort riêng.
+Inventory chỉ thay vùng kết quả để giữ adjustment draft và idempotency key.
+Pagination gom Previous/Next + số trang thành một cụm, đánh dấu trang hiện tại và dùng ellipsis khi dài.
+Mobile rút gọn số trang phụ. Chỉ hiển thị trang cuối khi đã có tổng; Orders/Inventory không tạo tổng giả.
+
 ## Các hành vi chính
 
 - Pagination giữ filters/page size; mặc định 10, lựa chọn 10/20/50/100.

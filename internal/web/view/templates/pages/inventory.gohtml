@@ -10,6 +10,7 @@
                     <input name="csrf" type="hidden" value="{{.CSRF}}">
                     <noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>
                 <input name="page_size" type="hidden" value="{{.PageSize}}">
+                    {{template "sort-inputs" .}}
                     <input name="key" type="hidden" value='{{index .Values "key"}}'>
                     <p class="mb-5 text-xs leading-6 text-slate-500">
                         {{$.T "Receive new stock or record a reduction. Repeat submissions are protected against duplicate movements."}}
@@ -26,7 +27,7 @@
                 <div>
                     <h2 class="card-title">{{$.T "Current stock"}}</h2>
                     <p class="mt-1 mb-0 text-xs text-slate-400">
-                        {{$.T "Balances sorted by warehouse and SKU."}}
+                        {{$.T "Click a column heading to sort."}}
                     </p>
                 </div>
                 <span class="pill bg-slate-100 text-slate-500">{{$.T "Available inventory"}}</span>
@@ -34,6 +35,7 @@
             <form id="inventory-filter" action="/inventory" method="get"
                   class="border-b border-slate-200 p-5 dark:border-slate-800" data-inventory-filter>
                 <input name="page_size" type="hidden" value="{{.PageSize}}">
+                {{template "sort-inputs" .}}
                 <div class="grid items-end gap-3 sm:grid-cols-2">
                     <div class="field mb-0">
                         <label for="inventory-filter-warehouse">{{.T "Warehouse"}}</label>
@@ -90,10 +92,10 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>{{$.T "Warehouse"}}</th>
-                            <th>{{$.T "SKU"}}</th>
-                            <th>{{$.T "Product"}}</th>
-                            <th class="text-right">{{$.T "Available"}}</th>
+                            {{template "sort-header" (.SortHeader "warehouse" "Warehouse")}}
+                            {{template "sort-header" (.SortHeader "sku" "SKU")}}
+                            {{template "sort-header" (.SortHeader "product" "Product")}}
+                            {{template "sort-header" (.SortHeader "quantity" "Available" true)}}
                         </tr>
                     </thead>
                     <tbody>

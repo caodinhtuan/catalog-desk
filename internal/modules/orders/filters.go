@@ -4,11 +4,14 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"catalog-desk/internal/repository"
 )
 
 // Filters uses an exclusive upper date bound. Repository compares UTC ISO text,
 // matching the existing orders.created_at storage without casting the column.
 type Filters struct {
+	Sort                       repository.Sort
 	Status                     string
 	CustomerID                 int64
 	CreatedFrom, CreatedBefore time.Time

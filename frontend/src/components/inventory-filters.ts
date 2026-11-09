@@ -29,14 +29,20 @@ export function initializeInventoryFilters(signal: AbortSignal): void {
         }
     }
 
-    async function refresh(): Promise<void> {
+    async function refresh(requestedURL?: URL): Promise<void> {
         pending?.abort();
         const request = new AbortController();
         pending = request;
-        const url = new URL(filters!.action, location.href);
+        const url = requestedURL ?? new URL(filters!.action, location.href);
         const size = (filters!.elements.namedItem('page_size') as HTMLInputElement | null)?.value;
         const pageSize = size || new URL(location.href).searchParams.get('page_size');
         if (pageSize) url.searchParams.set('page_size', pageSize);
+        for (const name of ['sort', 'direction']) {
+            const input = filters!.elements.namedItem(name) as HTMLInputElement | null;
+            const value = requestedURL ? requestedURL.searchParams.get(name) : input?.value || new URL(location.href).searchParams.get(name);
+            if (value) url.searchParams.set(name, value);
+            else url.searchParams.delete(name);
+        }
         for (const name of names) {
             const value = (filters!.elements.namedItem(name) as HTMLSelectElement).value;
             if (value) url.searchParams.set(name, value);
@@ -59,7 +65,21 @@ export function initializeInventoryFilters(signal: AbortSignal): void {
             if (request.signal.aborted || signal.aborted) return;
             results!.innerHTML = next.innerHTML;
             results!.hidden = false;
-            history.replaceState({...history.state}, '', url.href);
+            for (const form of requestedURL ? [filters, adjust] : []) {
+                if (!form) continue;
+                for (const name of ['sort', 'direction']) {
+                    let input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+                    if (!input) {
+                        input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = name;
+                        form.append(input);
+                    }
+                    input.value = url.searchParams.get(name) || '';
+                }
+            }
+            if (requestedURL) history.pushState({...history.state}, '', url.href);
+            else history.replaceState({...history.state}, '', url.href);
         } catch {
             if (!request.signal.aborted && !signal.aborted) error.hidden = false;
         } finally {
@@ -69,6 +89,25 @@ export function initializeInventoryFilters(signal: AbortSignal): void {
             }
         }
     }
+
+    results.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('a[data-sort-link], a[data-page-link]');
+        if (!link) return;
+        event.preventDefault();
+        void refresh(new URL(link.href, location.href));
+    }, {signal});
+
+    results.addEventListener('submit', event => {
+        if (event.defaultPrevented || !(event.target instanceof HTMLFormElement) || !event.target.matches('[data-page-jump-form]')) return;
+        event.preventDefault();
+        const url = new URL(event.target.action, location.href);
+        for (const [key, value] of new FormData(event.target)) {
+            if (typeof value === 'string') url.searchParams.set(key, value);
+        }
+        void refresh(url);
+    }, {signal});
 
     filters.addEventListener('submit', event => {
         if (event.defaultPrevented) return;

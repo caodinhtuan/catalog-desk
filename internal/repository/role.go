@@ -28,8 +28,11 @@ func scanRole(row Scanner) (model.Role, error) {
 	}
 	return v, err
 }
-func (r RoleRepository) Roles(ctx context.Context) ([]model.Role, error) {
-	rows, err := r.DB.QueryContext(ctx, roleSelect+" ORDER BY r.system DESC,r.code")
+func (r RoleRepository) Roles(ctx context.Context, order ...Sort) ([]model.Role, error) {
+	rows, err := r.DB.QueryContext(
+		ctx,
+		roleSelect+" ORDER BY "+OrderBy(order, RoleSortColumns(), "r.system DESC,r.code", "r.code ASC"),
+	)
 	if err != nil {
 		return nil, err
 	}

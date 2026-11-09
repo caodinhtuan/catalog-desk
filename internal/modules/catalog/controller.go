@@ -31,12 +31,14 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	for _, f := range res.Fields {
 		headers = append(headers, f.Label)
 	}
-	records, count, err := c.catalogList(r.Context(), res.Name, query, page, pageSize)
+	p := shared.Page{Title: res.Title, Kind: "list", Resource: res, Headers: headers, Query: query}
+	shared.InitSort(&p, r, repository.CatalogSortColumns(res.Name))
+	records, count, err := c.catalogList(r.Context(), res.Name, query, page, pageSize, p.Sorting)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
 	}
-	p := shared.Page{Title: res.Title, Kind: "list", Resource: res, Rows: records, Headers: headers, Query: query}
+	p.Rows = records
 	p.PageNumber, p.PageSize = page, pageSize
 	p.Total = count
 	p.Start = (page-1)*pageSize + 1

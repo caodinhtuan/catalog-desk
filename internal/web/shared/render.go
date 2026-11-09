@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"html/template"
 	"net/http"
+	"net/url"
 
 	"catalog-desk/internal/i18n"
 	"catalog-desk/internal/model"
@@ -49,6 +50,8 @@ type QuantityEdit struct {
 }
 
 type Page struct {
+	Sorting, RoleSorting                      repository.Sort
+	SortQuery                                 url.Values
 	LookupIntent                              string
 	PaginationFilters                         map[string]string
 	EffectiveActions                          []EffectiveAction
@@ -205,7 +208,12 @@ func (p Page) ValidationMessages() string {
 		"Unable to connect. Please try again.",
 		"Only active products can be added to orders.",
 		"No results found.",
-		"Page Down loads more choices. Enter retries after an error.", "Load more", "Loading…", "Could not load choices.", "Retry", "Choose at most 50 tags.",
+		"Page Down loads more choices. Enter retries after an error.",
+		"Load more",
+		"Loading…",
+		"Could not load choices.",
+		"Retry",
+		"Choose at most 50 tags.",
 		"Please review your information",
 		"Fix {count} fields before continuing.",
 		"This field is required.",

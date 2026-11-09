@@ -30,7 +30,10 @@ func (r CategoryRepository) Get(ctx context.Context, id int64) (model.Category, 
 		),
 	)
 }
-func (r CategoryRepository) List(ctx context.Context, q string, page, size int) ([]model.Category, error) {
+func (r CategoryRepository) List(ctx context.Context, q string, page, size int, order ...Sort) (
+	[]model.Category,
+	error,
+) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
 	rows, err := RecordQuery(
@@ -40,7 +43,8 @@ func (r CategoryRepository) List(ctx context.Context, q string, page, size int) 
 				FROM categories 
                 WHERE `+catalogSearch(q, `name::text,description::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.categories", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(order, CatalogSortColumns("categories"), "id DESC", "id ASC")+
+			" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,

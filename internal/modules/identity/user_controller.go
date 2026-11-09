@@ -15,14 +15,20 @@ import (
 
 func (c *Controller) Users(w http.ResponseWriter, r *http.Request) {
 	p := shared.Page{Title: "Team & access", Kind: "users", Query: strings.TrimSpace(r.URL.Query().Get("q"))}
+	shared.InitSort(&p, r, repository.UserSortColumns())
+	p.RoleSorting = repository.ParseSort(
+		r.URL.Query().Get("role_sort"),
+		r.URL.Query().Get("role_direction"),
+		repository.RoleSortColumns(),
+	)
 	var err error
-	p.Users, err = (repository.UserRepository{DB: c.DB}).Users(r.Context(), p.Query)
+	p.Users, err = (repository.UserRepository{DB: c.DB}).Users(r.Context(), p.Query, p.Sorting)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
 	}
 	if shared.CurrentUser(r).HasPermission("identity.roles:read") {
-		p.Roles, err = (repository.RoleRepository{DB: c.DB}).Roles(r.Context())
+		p.Roles, err = (repository.RoleRepository{DB: c.DB}).Roles(r.Context(), p.RoleSorting)
 	}
 	if err != nil {
 		c.Fail(w, r, err)

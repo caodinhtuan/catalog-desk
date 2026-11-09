@@ -24,6 +24,8 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 		Options:           map[string][]shared.Option{},
 		PaginationFilters: map[string]string{},
 	}
+	shared.InitSort(&p, r, SortColumns())
+	filters.Sort = p.Sorting
 	for _, key := range []string{"status", "customer_id", "created_from", "created_to"} {
 		v := r.URL.Query().Get(key)
 		p.Values[key] = v
@@ -32,7 +34,13 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Listing orders permits customer lookup for its filter, matching create-order dependencies.
-	options, err := c.BoundedOptions(r.Context(), "customers", []string{r.URL.Query().Get("customer_id")}, 0, false)
+	options, err := c.BoundedOptions(
+		r.Context(),
+		"customers",
+		[]string{r.URL.Query().Get("customer_id")},
+		0,
+		false,
+	)
 	if err != nil {
 		c.Fail(w, r, err)
 		return
@@ -46,6 +54,17 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		c.Fail(w, r, err)
 		return
+	}
+	p.Total, err = (Repository{DB: c.DB}).Count(r.Context(), filters)
+	if err != nil {
+		c.Fail(w, r, err)
+		return
+	}
+	p.Start = (page-1)*pageSize + 1
+	p.End = (page-1)*pageSize + min(len(records), pageSize)
+	if len(records) == 0 {
+		p.Start = 0
+		p.End = 0
 	}
 	p.Rows = records
 	if page > 1 {
@@ -81,7 +100,11 @@ func (c *Controller) orderForm(
 		if name == "customer_addresses" {
 			parent = shared.IntForm(r, "customer_id")
 		}
-		field := map[string]string{"customers": "customer_id", "warehouses": "warehouse_id", "customer_addresses": "address_id"}[name]
+		field := map[string]string{
+			"customers":          "customer_id",
+			"warehouses":         "warehouse_id",
+			"customer_addresses": "address_id",
+		}[name]
 		opts, err := c.BoundedOptions(r.Context(), name, []string{r.PostForm.Get(field)}, parent, false)
 		if err != nil {
 			c.Fail(w, r, err)
@@ -183,7 +206,13 @@ func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message s
 		p.Values["edit_status"] = r.PostForm.Get("status")
 		p.Values["edit_quantity"] = r.PostForm.Get("quantity")
 	}
-	opts, err := c.BoundedOptions(repository.WithRecordPermission(r.Context(), "sales.orders:update"), "products", []string{p.Values["product_id"]}, 0, true)
+	opts, err := c.BoundedOptions(
+		repository.WithRecordPermission(r.Context(), "sales.orders:update"),
+		"products",
+		[]string{p.Values["product_id"]},
+		0,
+		true,
+	)
 	if err != nil {
 		c.Fail(w, r, err)
 		return

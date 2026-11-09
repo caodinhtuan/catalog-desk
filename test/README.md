@@ -121,3 +121,17 @@ Business cache integration tests start disposable Redis processes and use isolat
 Run `go test -race ./test/cache` with `TEST_DATABASE_URL` set. The opt-in `make benchmark-db-cache`
 measures actual SQL calls via pgx tracing, pool waits and p50/p95; the report defaults to
 `/tmp/catalog-db-cache-benchmark.json`. This repository workload excludes session and HTTP queries.
+
+### Sorting tables
+
+Với `TEST_DATABASE_URL` trỏ tới DB test riêng:
+
+```sh
+go test -race -count=1 ./test/repository ./test/web -run 'TestSort|TestCatalogSort|TestEveryAdvertisedSort|TestReferenceSorting|TestOtherListSort'
+TABLE_SORT_BROWSER=1 go test -count=1 -run '^TestSortableTablesBrowser$' -v ./test/web
+```
+
+Browser opt-in cần Node/Chrome; dùng schema, server và Chrome profile cô lập.
+Bao phủ cycle asc/desc/none, numeric/reference sorting trước pagination, whitelist SQL,
+search/page-size/history, icon 20px cùng hàng ở light/dark, desktop/mobile viewport,
+và Inventory giữ draft/key khi sort/filter. None khôi phục thứ tự mặc định, không phải sắp xếp ngẫu nhiên.

@@ -1,7 +1,7 @@
 {{define "order"}}
     <div class="mb-4 flex items-center justify-between">
-        <a class="text-xs font-medium text-slate-500" href="/orders">
-            {{$.T "← Back to orders"}}
+        <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500" href="/orders">
+            {{template "icon" "arrow-left"}} <span>{{$.T "Back to orders"}}</span>
         </a>
         {{template "status" ($.Status .Order.Status)}}
     </div>

@@ -1,6 +1,6 @@
 {{define "resource-form"}}
-    <a class="mb-4 inline-flex items-center gap-2 text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
-        {{$.T "← Back to"}} {{$.T .Resource.Title}}
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
+        {{template "icon" "arrow-left"}} <span>{{$.T "Back to"}} {{$.T .Resource.Title}}</span>
     </a>
     <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section class="card">

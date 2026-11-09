@@ -16,6 +16,7 @@
                 </span>
             </h2>
             <form class="flex gap-2" method="get">
+                {{template "sort-inputs" .}}
                 <label class="sr-only" for="q">
                     {{$.T "Search team members"}}
                 </label>
@@ -27,10 +28,10 @@
             <table>
                 <thead>
                 <tr>
-                    <th>{{$.T "Name"}}</th>
-                    <th>{{$.T "Roles"}}</th>
-                    <th>{{$.T "Status"}}</th>
-                    <th>{{$.T "Last sign-in"}}</th>
+                    {{template "sort-header" (.SortHeader "name" "Name")}}
+                    {{template "sort-header" (.SortHeader "roles" "Roles")}}
+                    {{template "sort-header" (.SortHeader "status" "Status")}}
+                    {{template "sort-header" (.SortHeader "last_login" "Last sign-in")}}
                     <th class="text-right">{{$.T "Action"}}</th>
                 </tr>
                 </thead>

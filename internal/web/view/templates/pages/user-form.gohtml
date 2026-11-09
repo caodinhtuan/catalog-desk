@@ -1,6 +1,6 @@
 {{define "user-form"}}
-    <a class="mb-4 inline-block text-xs font-medium text-slate-500" href='{{.ReadURL "identity.users:read" "/users"}}'>
-        {{$.T "← Back to team"}}
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500" href='{{.ReadURL "identity.users:read" "/users"}}'>
+        {{template "icon" "arrow-left"}} <span>{{$.T "Back to team"}}</span>
     </a>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form action="{{.Action}}" class="card max-w-4xl" method="post">

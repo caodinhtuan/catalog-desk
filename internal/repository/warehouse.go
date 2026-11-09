@@ -30,7 +30,10 @@ func (r WarehouseRepository) Get(ctx context.Context, id int64) (model.Warehouse
 		),
 	)
 }
-func (r WarehouseRepository) List(ctx context.Context, q string, page, size int) ([]model.Warehouse, error) {
+func (r WarehouseRepository) List(ctx context.Context, q string, page, size int, order ...Sort) (
+	[]model.Warehouse,
+	error,
+) {
 	size = PageSize(size)
 	page = max(1, min(page, 1000000))
 	rows, err := RecordQuery(
@@ -40,7 +43,8 @@ func (r WarehouseRepository) List(ctx context.Context, q string, page, size int)
 				FROM warehouses 
 				WHERE `+catalogSearch(q, `code::text,name::text,status::text`)+` AND `+
 			ResourcePredicate(ctx, "catalog.warehouses", false)+
-			" ORDER BY id DESC LIMIT $2 OFFSET $3",
+			" ORDER BY "+OrderBy(order, CatalogSortColumns("warehouses"), "id DESC", "id ASC")+
+			" LIMIT $2 OFFSET $3",
 		q,
 		size+1,
 		(page-1)*size,
