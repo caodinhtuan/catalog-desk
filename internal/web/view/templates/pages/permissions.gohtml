@@ -23,12 +23,12 @@
         <div class="table-container">
             <table>
                 <thead>
-                    <tr>
-                        {{template "sort-header" (.SortHeader "name" "Permission")}}
-                        {{template "sort-header" (.SortHeader "group" "Group")}}
-                        {{template "sort-header" (.SortHeader "roles" "Roles")}}
-                        <th>{{.T "Actions"}}</th>
-                    </tr>
+                <tr>
+                    {{template "sort-header" (.SortHeader "name" "Permission")}}
+                    {{template "sort-header" (.SortHeader "group" "Group")}}
+                    {{template "sort-header" (.SortHeader "roles" "Roles")}}
+                    <th>{{.T "Actions"}}</th>
+                </tr>
                 </thead>
                 <tbody>
                 {{range .Permissions}}
@@ -54,8 +54,8 @@
                     </tr>
                 {{else}}
                     <tr>
-                    <td class="empty-state" colspan="4">{{.T "No results found."}}</td>
-                </tr>
+                        <td class="empty-state" colspan="4">{{.T "No results found."}}</td>
+                    </tr>
                 {{end}}
                 </tbody>
             </table>

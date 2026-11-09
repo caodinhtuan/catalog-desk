@@ -1,5 +1,6 @@
 {{define "resource-form"}}
-    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500" href="/{{.Resource.Name}}">
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500"
+       href="/{{.Resource.Name}}">
         {{template "icon" "arrow-left"}} <span>{{$.T "Back to"}} {{$.T .Resource.Title}}</span>
     </a>
     <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
@@ -29,8 +30,7 @@
             </form>
         </section>
         <aside class="space-y-4">
-            <section
-                    class="rounded-xl border border-emerald-100 bg-emerald-50/30 p-5">
+            <section class="rounded-xl border border-emerald-100 bg-emerald-50/30 p-5">
                 <div class="mb-3 text-emerald-700">
                     {{template "icon" "layers"}}
                 </div>

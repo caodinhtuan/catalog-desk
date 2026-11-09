@@ -1,7 +1,7 @@
 {{define "sort-header"}}
     <th class="sortable-column" aria-sort="{{.AriaSort}}">
-        <a class="table-sort" href="{{.URL}}"
-           data-sort-link data-active="{{.Active}}" title="{{.Hint}}" aria-label="{{.Label}}: {{.Hint}}">
+        <a class="table-sort" href="{{.URL}}" data-sort-link data-active="{{.Active}}" title="{{.Hint}}"
+           aria-label="{{.Label}}: {{.Hint}}">
             <span class="whitespace-nowrap {{if .Numeric}}flex-1 text-right{{end}}">{{.Label}}</span>
             <svg class="table-sort-icon" width="20" height="20" viewBox="0 0 16 16" fill="none"
                  stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"

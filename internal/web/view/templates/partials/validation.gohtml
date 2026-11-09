@@ -1,9 +1,9 @@
 {{define "validation-summary"}}
     <section class="validation-summary" data-validation-summary tabindex="-1" role="alert"
-         {{if not .Errors}}hidden{{end}}>
-    <div class="validation-summary-icon">
-        {{template "icon" "alert"}}
-    </div>
+             {{if not .Errors}}hidden{{end}}>
+        <div class="validation-summary-icon">
+            {{template "icon" "alert"}}
+        </div>
         <div class="min-w-0 flex-1">
             <h3 class="validation-summary-title">{{.T "Please review your information"}}</h3>
             <p class="validation-summary-description" data-validation-description>

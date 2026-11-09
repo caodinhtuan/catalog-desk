@@ -1,6 +1,10 @@
 {{define "tag-picker"}}
     <fieldset class="mb-0 mt-2" data-tag-picker data-lookup-url="{{.LookupURL "tags"}}">
-        <noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>
+        <noscript>
+            <p>
+                {{.T "Enable JavaScript to search all choices."}}
+            </p>
+        </noscript>
         <legend class="px-1 text-xs font-semibold">{{.T "Product tags"}}</legend>
         <label class="sr-only" for="tag-search">{{.T "Search tags"}}</label>
         <input id="tag-search" type="search" placeholder='{{.T "Search tags"}}' data-tag-search hidden

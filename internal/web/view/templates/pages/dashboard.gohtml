@@ -15,50 +15,51 @@
     </div>
     <div class="mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {{if .Can "sales.orders:read"}}
-        <section class="card min-w-0">
-            <div class="card-heading">
-                <div>
-                    <h2 class="card-title">{{$.T "Recent orders"}}</h2>
-                    <p class="mt-0.5 mb-0 text-xs text-slate-400">
-                        {{$.T "The latest activity in your workspace"}}
-                    </p>
+            <section class="card min-w-0">
+                <div class="card-heading">
+                    <div>
+                        <h2 class="card-title">{{$.T "Recent orders"}}</h2>
+                        <p class="mt-0.5 mb-0 text-xs text-slate-400">
+                            {{$.T "The latest activity in your workspace"}}
+                        </p>
+                    </div>
+                    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold"
+                       href="/orders">
+                        <span>{{$.T "View all orders"}}</span> {{template "icon" "arrow"}}
+                    </a>
                 </div>
-                <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold" href="/orders">
-                    <span>{{$.T "View all orders"}}</span> {{template "icon" "arrow"}}
-                </a>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr>
-                        <th>{{$.T "Order"}}</th>
-                        <th>{{$.T "Customer"}}</th>
-                        <th>{{$.T "Status"}}</th>
-                        <th class="text-right">{{$.T "Total"}}</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {{range .Recent}}
-                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
-                            <td>
-                                <a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a>
-                            </td>
-                            <td class="font-medium text-slate-700 dark:text-slate-300">{{index .Cells 0}}</td>
-                            <td>{{template "status" ($.Status (index .Cells 1))}}</td>
-                            <td class="text-right font-medium tabular-nums">{{money (index .Cells 2)}}
-                                <small class="text-[10px]">{{$.T "VND"}}</small>
-                            </td>
-                        </tr>
-                    {{else}}
+                <div class="table-container">
+                    <table>
+                        <thead>
                         <tr>
-                            <td class="empty-state" colspan="4">{{$.T "New orders will appear here."}}</td>
+                            <th>{{$.T "Order"}}</th>
+                            <th>{{$.T "Customer"}}</th>
+                            <th>{{$.T "Status"}}</th>
+                            <th class="text-right">{{$.T "Total"}}</th>
                         </tr>
-                    {{end}}
-                    </tbody>
-                </table>
-            </div>
-        </section>
- {{end}}
+                        </thead>
+                        <tbody>
+                        {{range .Recent}}
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                                <td>
+                                    <a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a>
+                                </td>
+                                <td class="font-medium text-slate-700 dark:text-slate-300">{{index .Cells 0}}</td>
+                                <td>{{template "status" ($.Status (index .Cells 1))}}</td>
+                                <td class="text-right font-medium tabular-nums">{{money (index .Cells 2)}}
+                                    <small class="text-[10px]">{{$.T "VND"}}</small>
+                                </td>
+                            </tr>
+                        {{else}}
+                            <tr>
+                                <td class="empty-state" colspan="4">{{$.T "New orders will appear here."}}</td>
+                            </tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {{end}}
         <section class="rounded-xl bg-emerald-950 p-6 text-white">
             <span class="mb-5 inline-flex rounded-lg bg-white/10 p-2.5 text-emerald-200">
                 {{template "icon" "inventory"}}
@@ -72,7 +73,8 @@
             <div class="grid gap-2">
                 {{if .Can "sales.orders:create"}}
                     <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
-                        dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950" href="/orders/new">
+                        dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950"
+                       href="/orders/new">
                         {{$.T "Create an order"}} {{template "icon" "arrow"}}
                     </a>
                 {{end}}
@@ -84,7 +86,8 @@
                 {{end}}
                 {{if .Can "catalog.products:read"}}
                     <a class="btn border-0 bg-white text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950
-                    dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950" href="/products">
+                    dark:bg-white dark:text-emerald-950 dark:hover:bg-emerald-50 dark:hover:text-emerald-950"
+                       href="/products">
                         {{$.T "Explore catalog"}}{{template "icon" "arrow"}}
                     </a>
                 {{end}}
@@ -93,49 +96,51 @@
     </div>
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {{if .Can "inventory.stock:read"}}
-        <section class="card min-w-0">
-            <div class="card-heading">
-                <h2 class="card-title">{{$.T "Stock watch"}}</h2>
-                <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold" href="/inventory">
-                    <span>{{$.T "View inventory"}}</span> {{template "icon" "arrow"}}
-                </a>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr>
-                        <th>{{$.T "Product"}}</th>
-                        <th>{{$.T "SKU"}}</th>
-                        <th>{{$.T "Warehouse"}}</th>
-                        <th class="text-right">{{$.T "Available"}}</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {{range .Rows}}
+            <section class="card min-w-0">
+                <div class="card-heading">
+                    <h2 class="card-title">{{$.T "Stock watch"}}</h2>
+                    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold"
+                       href="/inventory">
+                        <span>{{$.T "View inventory"}}</span> {{template "icon" "arrow"}}
+                    </a>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
                         <tr>
-                            <td>
-                                {{if $.Can "catalog.products:read"}}
-                                    <a class="font-medium text-slate-700 dark:text-slate-300" href="/products/{{.ID}}">
-                                    {{index .Cells 0}}
-                                </a>
-                                {{else}}
-                                    {{index .Cells 0}}
-                                {{end}}
-                            </td>
-                            <td class="text-xs text-slate-400">{{index .Cells 1}}</td>
-                            <td class="text-xs">{{index .Cells 2}}</td>
-                            <td class="text-right font-semibold tabular-nums">{{money (index .Cells 3)}}</td>
+                            <th>{{$.T "Product"}}</th>
+                            <th>{{$.T "SKU"}}</th>
+                            <th>{{$.T "Warehouse"}}</th>
+                            <th class="text-right">{{$.T "Available"}}</th>
                         </tr>
-                    {{else}}
-                        <tr>
-                            <td class="empty-state" colspan="4">{{$.T "No stock balances yet."}}</td>
-                        </tr>
-                    {{end}}
-                    </tbody>
-                </table>
-            </div>
-        </section>
- {{end}}
+                        </thead>
+                        <tbody>
+                        {{range .Rows}}
+                            <tr>
+                                <td>
+                                    {{if $.Can "catalog.products:read"}}
+                                        <a class="font-medium text-slate-700 dark:text-slate-300"
+                                           href="/products/{{.ID}}">
+                                            {{index .Cells 0}}
+                                        </a>
+                                    {{else}}
+                                        {{index .Cells 0}}
+                                    {{end}}
+                                </td>
+                                <td class="text-xs text-slate-400">{{index .Cells 1}}</td>
+                                <td class="text-xs">{{index .Cells 2}}</td>
+                                <td class="text-right font-semibold tabular-nums">{{money (index .Cells 3)}}</td>
+                            </tr>
+                        {{else}}
+                            <tr>
+                                <td class="empty-state" colspan="4">{{$.T "No stock balances yet."}}</td>
+                            </tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {{end}}
         <section class="card p-5">
             <h2 class="card-title mb-4">{{$.T "Your workspace access"}}</h2>
             <div class="mb-4 flex items-center gap-3">

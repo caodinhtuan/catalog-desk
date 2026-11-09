@@ -3,9 +3,9 @@
         <span class="border-b-2 border-emerald-700 pb-3 text-emerald-800">
             {{$.T "General"}}
         </span>
-        {{if .Can "identity.users:read"}}<a class="pb-3 text-slate-500" href="/users">
-            {{$.T "Team &amp; access"}}
-        </a>{{end}}
+        {{if .Can "identity.users:read"}}
+            <a class="pb-3 text-slate-500" href="/users">{{$.T "Team &amp; access"}}</a>
+        {{end}}
     </div>
     <div class="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <div>
@@ -33,7 +33,9 @@
                         <p class="mb-0 text-xs text-slate-400">{{$.T "Business workspace"}}</p>
                     </div>
                 </div>
-                {{range .Fields}}{{template "resource-field" .}}{{end}}
+                {{range .Fields}}
+                    {{template "resource-field" .}}
+                {{end}}
                 <div class="rounded-lg border bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
                     <strong class="text-xs font-medium dark:text-slate-200">
                         {{$.T "Currency · Vietnamese đồng (VND)"}}

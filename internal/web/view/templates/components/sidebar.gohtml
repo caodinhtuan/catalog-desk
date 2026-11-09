@@ -12,7 +12,8 @@
                     <span class="sidebar-brand-subtitle">{{ $.T "Business workspace" }}</span>
                 </span>
             </a>
-            <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true"
+            <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar"
+                    aria-expanded="true"
                     data-expand-label="{{.T "Expand sidebar"}}" data-collapse-label="{{.T "Collapse sidebar"}}"
                     aria-label="{{.T "Collapse sidebar"}}">
                 <span data-sidebar-collapse-icon aria-hidden="true">
@@ -32,8 +33,9 @@
                     </p>
                     {{ $group = .Group }}
                 {{ end }}
-                <a class="nav-link" href="{{ .URL }}" aria-label="{{ $.T .Label }}" data-sidebar-tooltip="{{ $.T .Label }}"
-                    {{ if .Active }}aria-current="page"{{ end }}>
+                <a class="nav-link" href="{{ .URL }}" aria-label="{{ $.T .Label }}"
+                   data-sidebar-tooltip="{{ $.T .Label }}"
+                   {{ if .Active }}aria-current="page"{{ end }}>
                     {{ template "icon" .Icon }}
                     <span data-sidebar-label>{{ $.T .Label }}</span>
                 </a>

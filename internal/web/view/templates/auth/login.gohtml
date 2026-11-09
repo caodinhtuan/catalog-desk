@@ -24,7 +24,9 @@
                 autocomplete="current-password"
                 placeholder='{{ $.T "Enter your password" }}'
                 required maxlength="1024"
-                {{ if index .Errors "password" }}aria-invalid="true" aria-describedby="password-error"{{ end }}>
+                {{ if index .Errors "password" }}
+                    aria-invalid="true" aria-describedby="password-error"
+                {{ end }}>
                 {{ if index .Errors "password" }}
                     <small id="password-error" class="field-error">
                         {{ index .Errors "password" }}

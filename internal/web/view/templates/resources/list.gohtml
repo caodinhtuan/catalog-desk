@@ -15,7 +15,8 @@
                     <span class="pointer-events-none absolute top-3 left-3 text-slate-400">
                         {{template "icon" "search"}}
                     </span>
-                    <input class="pl-10!" id="q" name="q" placeholder='{{.T "Search"}} {{.T .Resource.Title}}' value="{{.Query}}">
+                    <input class="pl-10!" id="q" name="q" placeholder='{{.T "Search"}} {{.T .Resource.Title}}'
+                           value="{{.Query}}">
                 </div>
                 <button class="btn btn-secondary">{{$.T "Search"}}</button>
                 {{if .Query}}

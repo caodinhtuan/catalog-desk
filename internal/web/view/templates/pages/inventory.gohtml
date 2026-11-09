@@ -8,7 +8,9 @@
                 <form action="/inventory" class="p-5" method="post" data-inventory-adjust>
                     {{template "validation-summary" .}}
                     <input name="csrf" type="hidden" value="{{.CSRF}}">
-                    <noscript><p>{{.T "Enable JavaScript to search all choices."}}</p></noscript>
+                    <noscript>
+                        <p>{{.T "Enable JavaScript to search all choices."}}</p>
+                    </noscript>
                 <input name="page_size" type="hidden" value="{{.PageSize}}">
                     {{template "sort-inputs" .}}
                     <input name="key" type="hidden" value='{{index .Values "key"}}'>

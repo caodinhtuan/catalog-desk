@@ -78,5 +78,7 @@
             </table>
         </div>
     </section>
-    {{if .Can "identity.roles:read"}}{{template "role-list" .}}{{end}}
+    {{if .Can "identity.roles:read"}}
+        {{template "role-list" .}}
+    {{end}}
 {{end}}

@@ -1,6 +1,6 @@
 {{ define "layout" }}
-<!doctype html>
-<html lang="{{ .Locale }}" dir="{{ .Language.Direction }}" data-theme="{{ .Theme }}">
+    <!doctype html>
+    <html lang="{{ .Locale }}" dir="{{ .Language.Direction }}" data-theme="{{ .Theme }}">
     <head>
         <meta charset="utf-8">
         <link rel="icon" href="/static/favicon.ico" sizes="16x16 32x32 48x48 64x64">
@@ -15,22 +15,22 @@
         {{ if or (eq .Kind "login") (eq .Kind "register") }}
             {{ template "auth" . }}
         {{ else }}
-        <div class="app-shell">
-            {{ template "sidebar" . }}
-            <div class="app-workspace">
-                {{ template "header" . }}
-                {{ template "mobile-navigation" . }}
-                <main class="app-main {{if or (eq .Kind "list") (eq .Kind "orders")}}app-main--table{{end}}">
-                    {{ template "page-header" . }}
-                    {{ template "alerts" . }}
-                    <div class="page-content {{if or (eq .Kind "list") (eq .Kind "orders")}}page-content--table{{end}}">
-                        {{ template "page-content" . }}
-                    </div>
-                    {{ template "footer" . }}
-                </main>
+            <div class="app-shell">
+                {{ template "sidebar" . }}
+                <div class="app-workspace">
+                    {{ template "header" . }}
+                    {{ template "mobile-navigation" . }}
+                    <main class="app-main {{if or (eq .Kind "list") (eq .Kind "orders")}}app-main--table{{end}}">
+                        {{ template "page-header" . }}
+                        {{ template "alerts" . }}
+                        <div class="page-content {{if or (eq .Kind "list") (eq .Kind "orders")}}page-content--table{{end}}">
+                            {{ template "page-content" . }}
+                        </div>
+                        {{ template "footer" . }}
+                    </main>
+                </div>
             </div>
-        </div>
-    {{ end }}
+        {{ end }}
     </body>
-</html>
+    </html>
 {{ end }}

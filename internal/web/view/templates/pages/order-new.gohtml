@@ -1,5 +1,6 @@
 {{define "order-new"}}
-    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500" href='{{.ReadURL "sales.orders:read" "/orders"}}'>
+    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500"
+       href='{{.ReadURL "sales.orders:read" "/orders"}}'>
         {{template "icon" "arrow-left"}} <span>{{$.T "Back to orders"}}</span>
     </a>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -11,16 +12,25 @@
                 {{template "validation-summary" .}}
                 <input name="csrf" type="hidden" value="{{.CSRF}}">
                 <div class="p-5">
-                    {{range .Fields}}{{if ne .Ref "order-new-address"}}{{template "resource-field" .}}{{end}}{{end}}
-                    <p class="field-help" data-address-hint aria-live="polite">{{.T "Choose a customer to select a delivery address."}}</p>
+                    {{range .Fields}}
+                        {{if ne .Ref "order-new-address"}}
+                            {{template "resource-field" .}}
+                        {{end}}
+                    {{end}}
+                    <p class="field-help" data-address-hint
+                       aria-live="polite">{{.T "Choose a customer to select a delivery address."}}</p>
                     {{if .Can "catalog.customer_addresses:create"}}
-                    <fieldset data-new-address {{if ne (index .Values "address_id") "new"}}hidden disabled{{end}}>
-                        <legend class="px-1 text-xs font-semibold">{{.T "New delivery address"}}</legend>
-                        <div class="grid gap-x-4 sm:grid-cols-2">
-                            {{range .Fields}}{{if eq .Ref "order-new-address"}}{{template "resource-field" .}}{{end}}{{end}}
-                        </div>
-                        <p class="mb-0 text-xs text-slate-500">{{.T "This address will be saved to the customer when the draft order is created."}}</p>
-                    </fieldset>
+                        <fieldset data-new-address {{if ne (index .Values "address_id") "new"}}hidden disabled{{end}}>
+                            <legend class="px-1 text-xs font-semibold">{{.T "New delivery address"}}</legend>
+                            <div class="grid gap-x-4 sm:grid-cols-2">
+                                {{range .Fields}}
+                                    {{if eq .Ref "order-new-address"}}
+                                        {{template "resource-field" .}}
+                                    {{end}}
+                                {{end}}
+                            </div>
+                            <p class="mb-0 text-xs text-slate-500">{{.T "This address will be saved to the customer when the draft order is created."}}</p>
+                        </fieldset>
                     {{end}}
                 </div>
                 <div class="flex justify-end gap-2 border-t px-5 py-4 dark:border-slate-800">

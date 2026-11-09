@@ -31,13 +31,14 @@
     <div class="table-pagination">
         <span class="text-xs text-slate-500">
             {{if .Total}}
-                {{.T "Showing"}} <strong
-                        class="font-medium text-slate-700 dark:text-slate-200">{{money .Start}}–{{money .End}}</strong>
-                {{.T "of"}} <strong
-                        class="font-medium text-slate-700 dark:text-slate-200">{{money .Total}}</strong> {{.T "records"}}
+                {{.T "Showing"}}
+                <strong class="font-medium text-slate-700 dark:text-slate-200">{{money .Start}}–{{money .End}}</strong>
+                {{.T "of"}}
+
+                <strong class="font-medium text-slate-700 dark:text-slate-200">{{money .Total}}</strong> {{.T "records"}}
             {{else if .PageNumber}}
-                {{.T "Page"}} <strong
-                        class="font-medium text-slate-700 dark:text-slate-200">{{money .PageNumber}}</strong>
+                {{.T "Page"}}
+                <strong class="font-medium text-slate-700 dark:text-slate-200">{{money .PageNumber}}</strong>
             {{else}}
                 {{.T "Browse records"}}
             {{end}}
@@ -53,14 +54,16 @@
                 <label class="mb-0! text-xs font-normal! text-slate-500" for="page_size">
                     {{.T "Rows per page"}}
                 </label>
-                <div class="field mb-0! w-22"><div class="control-wrap">
-                    <select id="page_size" name="page_size" data-page-size>
-                        {{$size:=.PageSize}}
-                        {{range .PageSizes}}
-                            <option value="{{.}}" {{if eq . $size}}selected{{end}}>{{.}}</option>
-                        {{end}}
-                    </select>
-                </div></div>
+                <div class="field mb-0! w-22">
+                    <div class="control-wrap">
+                        <select id="page_size" name="page_size" data-page-size>
+                            {{$size:=.PageSize}}
+                            {{range .PageSizes}}
+                                <option value="{{.}}" {{if eq . $size}}selected{{end}}>{{.}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
                 <button class="btn btn-secondary btn-small" data-page-size-apply>{{.T "Apply"}}</button>
             </form>
             {{if gt .TotalPages 1}}
@@ -142,18 +145,18 @@
             {{if eq .Kind "select"}}
                 {{$field := .}}
                 <select id="{{.Name}}" name="{{.Name}}"
-                    {{if .LookupURL}}data-lookup-url="{{.LookupURL}}"{{end}}
-                    {{if .Required}}required{{end}}
-                    {{if .Error}}
-                        aria-invalid="true" aria-describedby="error-{{.Name}}"
-                    {{end}}>
+                        {{if .LookupURL}}data-lookup-url="{{.LookupURL}}"{{end}}
+                        {{if .Required}}required{{end}}
+                        {{if .Error}}
+                    aria-invalid="true" aria-describedby="error-{{.Name}}"
+                        {{end}}>
                     <option value="">
                         {{.T "Select"}} {{.Label}}
                     </option>
                     {{range .Options}}
                         <option value="{{.Value}}" data-status="{{.Status}}"
-                            {{if .ParentValue}}data-parent-value="{{.ParentValue}}"{{end}}
-                            {{if eq .Value $field.Value}}selected{{end}}>
+                                {{if .ParentValue}}data-parent-value="{{.ParentValue}}"{{end}}
+                                {{if eq .Value $field.Value}}selected{{end}}>
                             {{if eq .Value "new"}}{{$.T .Label}}{{else}}{{.Label}}{{end}}
                             {{if and .Status (not $.HideOptionStatus)}}· {{$.T .Status}}{{end}}
                         </option>
@@ -166,29 +169,29 @@
                 {{end}}
             {{else}}
                 <input id="{{.Name}}" name="{{.Name}}" type="{{.Kind}}" value="{{.Value}}"
-                    {{if eq .Ref "register"}}autocomplete="username"{{end}}
-                    {{if eq .Name "full_name"}}autocomplete="name"{{end}}
-                    {{if .Required}}required{{end}}
-                    {{if eq .Kind "number"}}
-                        min="{{.Min}}" step="1"
-                        {{if .Max}}max="{{.Max}}"{{end}}
-                    {{else}}
-                        {{if .Max}}maxlength="{{.Max}}"{{end}}
-                    {{end}}
-                    {{if eq .Kind "password"}}
-                        autocomplete='
+                       {{if eq .Ref "register"}}autocomplete="username"{{end}}
+                        {{if eq .Name "full_name"}}autocomplete="name"{{end}}
+                        {{if .Required}}required{{end}}
+                        {{if eq .Kind "number"}}
+                            min="{{.Min}}" step="1"
+                            {{if .Max}}max="{{.Max}}"{{end}}
+                        {{else}}
+                            {{if .Max}}maxlength="{{.Max}}"{{end}}
+                        {{end}}
+                        {{if eq .Kind "password"}}
+                            autocomplete='
                             {{if or (eq .Name "current_password") (eq .Ref "login")}}
                                 current-password
                             {{else}}
                                 new-password
                             {{end}}'
-                        {{if and (ne .Name "current_password") (ne .Ref "login")}}
-                            minlength="12"
+                            {{if and (ne .Name "current_password") (ne .Ref "login")}}
+                                minlength="12"
+                            {{end}}
                         {{end}}
-                    {{end}}
-                    {{if .Error}}
-                        aria-invalid="true" aria-describedby="error-{{.Name}}"
-                    {{end}}>
+                        {{if .Error}}
+                    aria-invalid="true" aria-describedby="error-{{.Name}}"
+                        {{end}}>
             {{end}}
             <span class="field-state-icon" aria-hidden="true">{{template "icon" "alert"}}</span>
         </div>

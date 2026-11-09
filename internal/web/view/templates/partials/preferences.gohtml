@@ -3,11 +3,12 @@
         <details class="relative" data-language-menu>
             <summary class="btn btn-secondary btn-small cursor-pointer list-none border-0 bg-transparent shadow-none
              [&::-webkit-details-marker]:hidden"
-                    aria-label='{{.T "Language"}}'>
+                     aria-label='{{.T "Language"}}'>
                 {{template "icon" "language"}}
                 <span class="uppercase">{{.Locale}}</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                     aria-hidden="true"><path d="m6 9 6 6 6-6"/>
+                     aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"/>
                 </svg>
             </summary>
             <form method="post" action="/preferences" class="card absolute top-full right-0 z-30 mt-2 min-w-52 p-1.5">
@@ -15,11 +16,11 @@
                 <input type="hidden" name="return_to" value="{{.ReturnTo}}">
                 {{range .Locales}}
                     <button class="locale-option"
-                        name="locale" value="{{.Code}}" lang="{{.Code}}"
-                        {{if eq .Code $.Locale}}
-                            aria-current="true"
-                        {{end}}
-                        >
+                            name="locale" value="{{.Code}}" lang="{{.Code}}"
+                            {{if eq .Code $.Locale}}
+                                aria-current="true"
+                            {{end}}
+                    >
                         {{template "icon" "language"}}
                         <span class="min-w-0 flex-1" dir="{{.Direction}}">{{.Name}}</span>
                         <span class="text-[10px] uppercase opacity-70">{{.Code}}</span>
@@ -34,10 +35,10 @@
             <input type="hidden" name="csrf" value="{{.CSRF}}">
             <input type="hidden" name="return_to" value="{{.ReturnTo}}">
             <button class="btn btn-secondary btn-small border-0 bg-transparent shadow-none" name="theme"
-                value="{{if eq .Theme "light"}}dark{{else}}light{{end}}"
-                data-dark-label='{{.T "Switch to dark mode"}}'
-                data-light-label='{{.T "Switch to light mode"}}'
-                aria-label='
+                    value="{{if eq .Theme "light"}}dark{{else}}light{{end}}"
+                    data-dark-label='{{.T "Switch to dark mode"}}'
+                    data-light-label='{{.T "Switch to light mode"}}'
+                    aria-label='
                 {{if eq .Theme "light"}}
                     {{.T "Switch to dark mode"}}
                 {{else}}
