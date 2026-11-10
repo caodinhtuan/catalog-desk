@@ -190,7 +190,7 @@ func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 	viewer := authenticatedBrowser(t, db, "viewer")
 	seen := map[string]bool{}
 	path := "/inventory?page_size=50&warehouse_id=" + strconv.FormatInt(f.Warehouse, 10)
-	nextLink := regexp.MustCompile(`href="([^"]+)"[^>]*aria-label=['"]Next page['"]`)
+	nextLink := regexp.MustCompile(`class="pagination-number pagination-secondary"[^>]*href="([^"]+)"[^>]*>([0-9]+)</a>`)
 	sku := regexp.MustCompile(`<td class="text-xs text-slate-400">([^<]+)</td>`)
 	for page := 1; page <= 10; page++ {
 		body := viewer.request("GET", path, nil, 200).Body.String()
@@ -205,11 +205,17 @@ func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 			}
 			seen[row[1]] = true
 		}
-		next := nextLink.FindStringSubmatch(table)
-		if next == nil {
+		next := ""
+		for _, link := range nextLink.FindAllStringSubmatch(table, -1) {
+			if link[2] == strconv.Itoa(page+1) {
+				next = link[1]
+				break
+			}
+		}
+		if next == "" {
 			break
 		}
-		path = "/inventory" + html.UnescapeString(next[1])
+		path = "/inventory" + html.UnescapeString(next)
 		if !strings.Contains(path, "warehouse_id=") || !strings.Contains(path, "page_size=50") {
 			t.Fatal("pagination lost filters")
 		}

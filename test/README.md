@@ -134,4 +134,5 @@ TABLE_SORT_BROWSER=1 go test -count=1 -run '^TestSortableTablesBrowser$' -v ./te
 Browser opt-in cần Node/Chrome; dùng schema, server và Chrome profile cô lập.
 Bao phủ cycle asc/desc/none, numeric/reference sorting trước pagination, whitelist SQL,
 search/page-size/history, icon 20px cùng hàng ở light/dark, desktop/mobile viewport,
-và Inventory giữ draft/key khi sort/filter. None khôi phục thứ tự mặc định, không phải sắp xếp ngẫu nhiên.
+First/Last, dropdown và nhập trang khi hơn 100 trang, chiều cao controls 32px,
+và Inventory giữ draft/key khi sort/filter/chuyển trang. None khôi phục thứ tự mặc định, không phải sắp xếp ngẫu nhiên.

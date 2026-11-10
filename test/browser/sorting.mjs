@@ -308,7 +308,7 @@ try {
         );
 
         await js(`
-            document.querySelector('a.pagination-arrow[href*="page=2"]').click()
+            document.querySelector('a.pagination-number[href*="page=2"]').click()
         `);
 
         await until(() =>
@@ -363,6 +363,26 @@ try {
             9,
         );
 
+
+        await navigate('/brands?q=Sort+brand&sort=name&direction=asc&page_size=10');
+        assert.ok(await js(`Array.from(document.querySelectorAll('.table-pagination input,.table-pagination select,.pagination-arrow,.pagination-number')).filter(el=>getComputedStyle(el).display!=='none'&&el.type!=='hidden').every(el=>Math.abs(el.getBoundingClientRect().height-32)<1)`),'paging controls are 32px high');
+        await js(`const picker=document.querySelector('[data-page-number]');picker.value='3';picker.dispatchEvent(new Event('change',{bubbles:true}))`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='3'&&!document.body.hasAttribute('aria-busy')`));
+        assert.equal(await firstBrand(),'Sort brand 021');
+        await js(`document.querySelector('a[aria-label="Last page"]').click()`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='5'&&!document.body.hasAttribute('aria-busy')`));
+        assert.equal(await firstBrand(),'Sort brand 041');
+        assert.ok(await js(`!!document.querySelector('[aria-label="Last page"][aria-disabled="true"]')`));
+        await js(`document.querySelector('a[aria-label="First page"]').click()`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='1'&&!document.body.hasAttribute('aria-busy')`));
+        assert.equal(await firstBrand(),'Sort brand 001');
+        await navigate('/brands?q=Jump+brand&sort=name&direction=asc&page_size=10');
+        assert.equal(await js(`document.querySelectorAll('[data-page-jump-form] select').length`),0);
+        assert.equal(await js(`document.querySelector('[data-page-jump-form] input[name="page"]').max`),'101');
+        await js(`const input=document.querySelector('[data-page-jump-form] input[name="page"]');input.value='101';input.form.requestSubmit()`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='101'&&!document.body.hasAttribute('aria-busy')`));
+        assert.equal(await firstBrand(),'Jump brand 1001');
+        assert.ok(await js(`!!document.querySelector('[aria-label="Last page"][aria-disabled="true"]')`));
         await navigate("/inventory?page_size=10");
 
         await js(`
@@ -452,6 +472,14 @@ try {
             true,
         );
 
+
+        await js(`document.querySelector('a[aria-label="Last page"]').click()`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='3'&&!document.querySelector('[data-inventory-results]').hidden`));
+        assert.equal(await js(`document.querySelector('[data-inventory-adjust] [name=delta]').value`),'17');
+        await js(`const picker=document.querySelector('[data-page-number]');picker.value='2';picker.dispatchEvent(new Event('change',{bubbles:true}))`);
+        await until(()=>js(`new URL(location.href).searchParams.get('page')==='2'&&!document.querySelector('[data-inventory-results]').hidden`));
+        assert.equal(await js(`document.querySelector('[data-inventory-adjust] [name=delta]').value`),'17');
+        assert.ok(await js(`document.querySelector('[data-inventory-adjust] [name=key]').value===window.sortDraftKey`));
         console.log(
             JSON.stringify({
                 viewport: [width, height],
@@ -460,6 +488,10 @@ try {
                 globalPagination: true,
                 search: true,
                 pageSize: true,
+                firstLast: true,
+                jumpPage: true,
+                largePageInput: true,
+                controls32px: true,
                 icons20px: true,
                 headerSingleLine: true,
                 inventoryDraftPreserved: true,

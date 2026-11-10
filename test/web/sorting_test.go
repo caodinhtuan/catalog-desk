@@ -162,6 +162,9 @@ func TestSortableTablesBrowser(t *testing.T) {
 		`INSERT INTO brands(name)
 				SELECT 'Sort brand '||lpad(n::text,3,'0')
 				FROM generate_series(41,1,-1) n;
+                INSERT INTO brands(name) SELECT 'Jump brand '||lpad(n::text,4,'0') FROM generate_series(1,1001) n;
+                INSERT INTO products(category_id,sku,name,price_vnd,status)
+                SELECT (SELECT category_id FROM products ORDER BY id LIMIT 1),'PAGER-'||n,'Pager product '||n,n*10,'active' FROM generate_series(1,28) n;
 
 				INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
 				SELECT w.id,p.id,p.id*10

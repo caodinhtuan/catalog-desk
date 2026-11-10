@@ -49,8 +49,10 @@ Icon 20px nằm bên phải, cùng hàng với tên cột; header đánh dấu t
 Catalog, Orders, Inventory, Users, Roles và Permissions dùng sort phía server trước phân trang;
 search/filters/page size được giữ, đổi sort về page 1. Users và Roles có trạng thái sort riêng.
 Inventory chỉ thay vùng kết quả để giữ adjustment draft và idempotency key.
-Pagination gom Previous/Next + số trang thành một cụm, đánh dấu trang hiện tại và dùng ellipsis khi dài.
-Mobile rút gọn số trang phụ. Chỉ hiển thị trang cuối khi đã có tổng; Orders/Inventory không tạo tổng giả.
+Pagination dùng First/Last và chọn trang trực tiếp; giữ bộ lọc, sort và page size.
+Có tối đa 100 trang dùng dropdown; nhiều hơn dùng ô nhập trang có giới hạn. Các control cùng chiều cao 32px.
+Orders/Inventory đếm bản ghi theo đúng quyền/filters để xác định trang cuối; list vẫn dùng LIMIT page size + 1.
+Mobile rút gọn các nút số trang phụ, giữ trang hiện tại và phần chọn trang.
 
 ## Các hành vi chính
 

@@ -189,8 +189,9 @@
         @apply inline-flex;
     }
 
-    [data-page-size-form] input, [data-page-size-form] select {
-        @apply py-1.5 text-xs;
+    [data-page-size-form] input, [data-page-size-form] select,
+    [data-page-jump-form] input, [data-page-jump-form] select {
+        @apply h-8 py-1.5 text-xs;
     }
 
     .section-label {
