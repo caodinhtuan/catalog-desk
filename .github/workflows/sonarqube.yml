@@ -68,6 +68,11 @@ jobs:
       - name: Run frontend tests
         run: make test-frontend
 
+      - name: Install Redis server for integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes redis-server
+
       - name: Generate Go analysis reports
         run: make sonar-report
 
