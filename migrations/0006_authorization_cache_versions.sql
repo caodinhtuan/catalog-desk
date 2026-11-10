@@ -48,7 +48,8 @@ CREATE FUNCTION bump_all_user_authorization_versions() RETURNS TRIGGER
     LANGUAGE plpgsql AS $$
 BEGIN
 UPDATE users
-SET authorization_version=authorization_version + 1;
+SET authorization_version=authorization_version + 1
+WHERE id IS NOT NULL;
 RETURN NULL;
 END $$;
 CREATE TRIGGER user_roles_truncate_version
