@@ -125,8 +125,19 @@ coi báo cáo là đầy đủ. Không chạy hai job tạo report trong cùng c
 
 ### Đưa vào CI
 
-Pipeline hiện chưa được triển khai trong repo. Khi thêm CI, chạy trên runner truy cập được
-SonarQube server (runner hosted không truy cập được `127.0.0.1` của máy dev):
+Workflow [SonarQube](../../.github/workflows/sonarqube.yml) chạy frontend tests và
+`make sonar-report` cho push lên `main` và pull request. Workflow checkout toàn bộ lịch sử
+Git để SonarQube đọc blame, dùng PostgreSQL/Redis services riêng, và chỉ upload scan khi
+secret có sẵn (pull request từ fork không nhận token). Runner phải truy cập được server;
+URL `127.0.0.1`/`localhost` của máy dev không dùng được trên runner hosted.
+
+Thiết lập repository secrets `SONAR_HOST_URL` và `SONAR_TOKEN` trỏ tới SonarQube mà runner
+truy cập được. Nếu thiếu secrets, job vẫn chạy frontend và Go report nhưng bước Quality Gate
+sẽ bỏ qua; do đó cần cấu hình secrets trước khi coi check này là gate merge. Sau khi chốt tên
+check `SonarQube Quality Gate` qua một lần chạy thực tế, yêu cầu check này trong branch
+protection/ruleset. Cấu hình hosting không nằm trong repo.
+
+Khi chuyển sang CI provider khác, cần giữ các điều kiện sau:
 
 1. Checkout đầy đủ lịch sử Git (`fetch-depth: 0`) để blame/new-code chính xác.
 2. Cài Go theo `go.mod`, Node theo `package.json`, PostgreSQL test riêng và `redis-server`.

@@ -33,6 +33,12 @@ log/EXPLAIN chi tiết đã dọn ngày 09/11/2026.
 [Evidence và lệnh tái lập](../performance/plan-09/README.md). Không thay schema/index/pool;
 staging/production deployment nằm ngoài scope. Gate cuối cập nhật trong checklist Plan 09.
 
+## Plan mới — 10/11/2026
+
+[10 — SonarQube](sonarqube/plan-10-sonarqube-follow-up.md): workflow CI và full Git history đã được cấu hình trong repo.
+Còn pending secrets trỏ tới server CI reachable, chạy workflow thực tế, xác nhận cảnh báo blame, và bật required check
+trong branch protection.
+
 ## Thứ tự tiếp tục
 
 Plan **09A–09F** đã hoàn tất local; xem checklist/evidence để review và chuẩn bị release theo deployment gates.
