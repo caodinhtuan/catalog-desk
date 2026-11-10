@@ -125,31 +125,16 @@ coi báo cáo là đầy đủ. Không chạy hai job tạo report trong cùng c
 
 ### Đưa vào CI
 
-Workflow [SonarQube](../../.github/workflows/sonarqube.yml) chạy frontend tests và
-`make sonar-report` cho push lên `main` và pull request. Workflow checkout toàn bộ lịch sử
-Git để SonarQube đọc blame, dùng PostgreSQL/Redis services riêng, và chỉ upload scan khi
-secret có sẵn (pull request từ fork không nhận token). Runner phải truy cập được server;
-URL `127.0.0.1`/`localhost` của máy dev không dùng được trên runner hosted.
+Workflow [CodeQL](../../.github/workflows/codeql.yml) phân tích Go và JavaScript/TypeScript
+trên push lên `main`, pull request vào `main`, và chạy định kỳ mỗi tuần. GitHub code scanning
+nhận kết quả trực tiếp; không cần SonarQube server hay `SONAR_HOST_URL`/`SONAR_TOKEN` secrets.
+Kết quả và alert được xem trong tab **Security → Code scanning**.
 
-Thiết lập repository secrets `SONAR_HOST_URL` và `SONAR_TOKEN` trỏ tới SonarQube mà runner
-truy cập được. Nếu thiếu secrets, job vẫn chạy frontend và Go report nhưng bước Quality Gate
-sẽ bỏ qua; do đó cần cấu hình secrets trước khi coi check này là gate merge. Sau khi chốt tên
-check `SonarQube Quality Gate` qua một lần chạy thực tế, yêu cầu check này trong branch
-protection/ruleset. Cấu hình hosting không nằm trong repo.
-
-Khi chuyển sang CI provider khác, cần giữ các điều kiện sau:
-
-1. Checkout đầy đủ lịch sử Git (`fetch-depth: 0`) để blame/new-code chính xác.
-2. Cài Go theo `go.mod`, Node theo `package.json`, PostgreSQL test riêng và `redis-server`.
-3. Cài dependencies bằng `npm ci`; cung cấp `TEST_DATABASE_URL` qua environment CI.
-4. Chạy `make test-frontend`, sau đó `make sonar-report`.
-5. Cung cấp `SONAR_HOST_URL` và secret `SONAR_TOKEN`, chạy `make sonar-scan`.
-6. Chặn merge bằng required check tương ứng nếu Quality Gate fail. Lưu reports làm CI artifacts.
-
-Chỉ gửi token cho code/runner đáng tin cậy; job từ fork không nhận secret. Khả năng phân tích
-branch/PR phụ thuộc edition/version server; xác minh trước khi thêm PR decoration.
-SonarQube bổ sung static analysis và quality gate; vẫn giữ `make check`, browser tests và
-các kiểm tra staging hiện có.
+SonarQube vẫn có thể chạy thủ công tại local theo phần hướng dẫn bên trên. GitHub Actions
+dùng CodeQL thay cho SonarQube để không cần runner kết nối server riêng. CodeQL workflow
+được cấu hình cho Go và JavaScript/TypeScript; required check cần bật trong branch protection
+sau khi GitHub hoàn tất lần phân tích đầu tiên. Unit/integration tests vẫn chạy riêng qua
+`make check` hoặc workflow CI khác.
 
 Tham khảo chính thức: [Go analysis](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/languages/go),
 [Go coverage](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/go-test-coverage),

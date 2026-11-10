@@ -1,12 +1,11 @@
-# Plan 10 — Hoàn thiện SonarQube
+# Plan 10 — GitHub CodeQL thay SonarQube trong Actions
 
-**Trạng thái:** Cấu hình repo đã triển khai; chờ secrets/server CI và branch protection  
-**Phạm vi:** xử lý cảnh báo Git blame và tự động hóa SonarQube trong CI.
+**Trạng thái:** Workflow CodeQL đã cấu hình; chờ chạy trên GitHub và bật required check
+**Phạm vi:** thay workflow SonarQube bằng GitHub CodeQL; giữ SonarQube cho phân tích local tùy chọn.
 
 ## Mục tiêu
 
-Giữ Quality Gate hiện đang PASS, giúp phân tích có lịch sử Git đầy đủ, và để mỗi thay đổi được kiểm tra tự động trước
-khi merge.
+Chạy phân tích code Go và JavaScript/TypeScript trên GitHub Actions mà không cần kết nối tới SonarQube server.
 
 ## Hiện trạng đã xác nhận
 
@@ -14,42 +13,36 @@ khi merge.
   Security Hotspot.
 - Compute Engine cảnh báo thiếu blame information ở 58 file.
 - Repo có `make sonar-report`, `make sonar-scan`, cấu hình `sonar-project.properties` và hướng dẫn chạy local.
-- Chưa có workflow trong `.github/workflows`; required check vì vậy chưa được thiết lập.
-- Report gần nhất có 319 test pass và 7 test opt-in bị skip (browser/benchmark).
+- Workflow `.github/workflows/codeql.yml` đã phân tích Go và JavaScript/TypeScript khi push/PR vào `main`, và hàng tuần.
+- GitHub code scanning cần bật/được hỗ trợ trong repository; required check chưa được cấu hình.
 
-## Việc 1 — Khôi phục Git blame cho phân tích
+## Việc 1 — CodeQL workflow
 
-1. Workflow đã checkout full history (`fetch-depth: 0`); checkout hiện tại cũng không shallow.
-2. Danh sách 58 file không có trong report-task; lần scan CI mới sẽ kiểm chứng cảnh báo blame đã hết.
-3. Nếu cảnh báo còn, lấy scanner/Compute Engine logs để xác định file; không tạo commit giả chỉ để làm mất cảnh báo.
+1. Workflow checkout full history, dùng CodeQL action v4 và matrix riêng cho Go với JavaScript/TypeScript.
+2. Go build dùng autobuild; TypeScript/JavaScript dùng build mode none.
+3. Kết quả CodeQL được upload trực tiếp vào GitHub code scanning; không yêu cầu SonarQube URL hay token.
 
-**Hoàn tất khi:** log Compute Engine không còn cảnh báo blame có thể xử lý và Quality Gate vẫn PASS. **Pending:** scan CI thực tế.
+**Hoàn tất khi:** cả hai ngôn ngữ có run thành công và findings hiển thị trong Security → Code scanning. **Pending:** workflow chưa chạy trên GitHub sau thay đổi.
 
-## Việc 2 — CI SonarQube và chặn merge
+## Việc 2 — Chặn merge
 
-1. Workflow `.github/workflows/sonarqube.yml` đã thêm: full checkout, Go/Node, frontend tests, PostgreSQL/Redis services và `make sonar-report`.
-2. Scan chỉ upload trên push hoặc PR từ repo gốc; pull request từ fork không nhận secrets.
-3. Scanner chạy `make sonar-scan` và chờ Quality Gate. Thiếu secrets làm step thất bại để check không xanh giả.
-4. **Pending:** secrets `SONAR_HOST_URL`, `SONAR_TOKEN` phải trỏ tới endpoint CI reachable; chạy workflow thực tế và bật required check `SonarQube Quality Gate` trong branch protection.
+1. Chờ GitHub tạo CodeQL check sau lần workflow chạy thành công.
+2. Bật required check cho CodeQL trong branch protection/ruleset.
+3. SonarQube local, `make sonar` và cấu hình report vẫn giữ cho nhu cầu phân tích tại máy.
+4. **Pending:** xác nhận repository có quyền dùng CodeQL code scanning, rồi bật check trong hosting settings.
 
 ## Thứ tự và điểm cần quyết định
 
-Thực hiện xử lý blame cùng lúc dựng workflow, vì full Git history là một phần của cấu hình CI. Trước khi bật required
-check cần có URL SonarQube mà runner truy cập được và quyền cập nhật branch protection. Nếu chưa có runner/URL hoặc
-quyền quản trị, có thể hoàn thành cấu hình workflow trong repo nhưng ghi các điều kiện vận hành là pending.
+CodeQL dùng GitHub-hosted runner và không cần SonarQube server. Cần quyền bật code scanning và branch protection trên GitHub để hoàn tất gate merge.
 
 ## Rủi ro và cách kiểm soát
 
-- **CI không tới được server:** dùng runner trong mạng phù hợp hoặc endpoint nội bộ được cấp; không coi scan local là
-  bằng chứng CI.
-- **Test dùng nhầm database:** cung cấp database test riêng và disposable; không truyền URL DB nghiệp vụ.
-- **Secret bị lộ qua fork/log:** không cấp secret cho untrusted fork job, không in environment hoặc command chứa token.
-- **Required check bị kẹt vì tên job đổi:** chốt tên check sau lần chạy thử rồi mới bật branch protection.
+- **Code scanning không khả dụng theo plan của repo:** GitHub có thể yêu cầu bật tính năng/plan phù hợp; khi đó workflow upload sẽ lỗi.
+- **Required check bị kẹt vì tên job đổi:** xác nhận tên check sau lần chạy thực tế rồi mới bật branch protection.
 
 ## Bằng chứng cần lưu
 
-- Scan mới: Quality Gate, coverage, issue/hotspot count và cảnh báo blame.
-- Run CI thành công trên PR thử và một lần kiểm tra Quality Gate thất bại có kiểm soát (nếu có thể làm trên project thử
-  nghiệm).
+- Run CodeQL thành công cho Go và JavaScript/TypeScript.
+- Findings/code scanning alerts hiển thị trong Security tab.
 - Tên check được yêu cầu trong branch protection.
 - Cập nhật hướng dẫn hiện hành ở `docs/testing/strategy.md` và trạng thái tại `docs/plans/README.md` sau khi triển khai.

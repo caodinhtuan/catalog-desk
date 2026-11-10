@@ -184,9 +184,8 @@ This works with `go test`, `make test` and `make check`. Integration tests creat
 apply migrations, and remove that schema afterward. Use only a dedicated disposable test database;
 the test role needs permission to create schemas. If `TEST_DATABASE_URL` is unset, integration tests are skipped.
 
-SonarQube setup, token handling and CI integration: [testing guide](docs/testing/strategy.md#sonarqube-cho-go).
-`make sonar` loads `TEST_DATABASE_URL`, `SONAR_HOST_URL`, `SONAR_TOKEN` from `.env`; exported/CI values take priority.
-A running SonarQube server is required. See `.env.example` for the SonarQube keys.
+Local SonarQube setup and token handling: [testing guide](docs/testing/strategy.md#sonarqube-cho-go).
+GitHub Actions uses CodeQL for code scanning and does not require a SonarQube server. `make sonar` remains an optional local scan.
 
 To run only the transactional business tests:
 
