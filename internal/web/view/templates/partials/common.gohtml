@@ -56,7 +56,7 @@
                 </label>
                 <div class="field mb-0! w-22">
                     <div class="control-wrap">
-                        <select id="page_size" name="page_size" data-page-size>
+                        <select class="pagination-select" id="page_size" name="page_size" data-page-size>
                             {{$size:=.PageSize}}
                             {{range .PageSizes}}
                                 <option value="{{.}}" {{if eq . $size}}selected{{end}}>{{.}}</option>
@@ -77,7 +77,7 @@
                     {{if .PageChoices}}
                         <div class="field mb-0! w-22">
                             <div class="control-wrap">
-                                <select id="page_number" name="page" data-page-number>
+                                <select class="pagination-select" id="page_number" name="page" data-page-number>
                                     {{$page:=.PageNumber}}
                                     {{range .PageChoices}}
                                         <option value="{{.}}" {{if eq . $page}}selected{{end}}>{{.}}</option>
@@ -86,7 +86,7 @@
                             </div>
                         </div>
                     {{else}}
-                        <input class="w-22! py-1.5! text-xs!" type="number" id="page_number" name="page"
+                        <input class="pagination-input" type="number" id="page_number" name="page"
                                value="{{.PageNumber}}" min="1" max="{{.TotalPages}}" required>
                     {{end}}
                     <span class="whitespace-nowrap text-xs text-slate-500">{{.T "of"}} {{money .TotalPages}}</span>
@@ -98,12 +98,10 @@
                     <a class="pagination-arrow" data-page-link href="{{.PageURL 1}}"
                        aria-label='{{$.T "First page"}}' title='{{$.T "First page"}}'>
                         {{template "icon" "first-page"}}
-                        <span>{{$.T "First"}}</span>
                     </a>
                 {{else}}
                     <span class="pagination-arrow" aria-disabled="true" aria-label='{{$.T "First page"}}'>
                         {{template "icon" "first-page"}}
-                        <span>{{$.T "First"}}</span>
                     </span>
                 {{end}}
                 {{range .PaginationPages}}
@@ -119,12 +117,10 @@
                 {{if lt .PageNumber .TotalPages}}
                     <a class="pagination-arrow" data-page-link href="{{.PageURL .TotalPages}}"
                        aria-label='{{$.T "Last page"}}' title='{{$.T "Last page"}}'>
-                        <span>{{$.T "Last"}}</span>
                         {{template "icon" "last-page"}}
                     </a>
                 {{else}}
                     <span class="pagination-arrow" aria-disabled="true" aria-label='{{$.T "Last page"}}'>
-                        <span>{{$.T "Last"}}</span>
                         {{template "icon" "last-page"}}
                     </span>
                 {{end}}

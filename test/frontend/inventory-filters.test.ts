@@ -47,6 +47,12 @@ function fixture() {
     const requests: Array<{ url: URL; signal: AbortSignal; finish: (value: unknown) => void }> = [];
     let location = '';
     const context = vm.createContext({
+        require: (name: string) => {
+            assert.equal(name, './autocomplete.ts');
+            return {initializeAutocomplete: (signal: AbortSignal) => {
+                assert.equal(signal.aborted, false);
+            }};
+        },
         URL, AbortController, HTMLSelectElement: Select,
         location: {
             href: 'http://localhost/inventory?page=5&page_size=50', assign() {

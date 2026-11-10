@@ -37,8 +37,8 @@ func New(cfg config.HTTPConfig, handler http.Handler, log *slog.Logger) (*Server
 	}, nil
 }
 
-// Run binds once, then waits until shutdown has drained the active requests.
-func (s *Server) Run(ctx context.Context) error {
+// Run binds once, notifies optional ready callbacks, then waits for shutdown.
+func (s *Server) Run(ctx context.Context, ready ...func(net.Addr)) error {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -46,14 +46,19 @@ func (s *Server) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen HTTP: %w", err)
 	}
-	return s.Serve(ctx, listener)
+	return s.Serve(ctx, listener, ready...)
 }
 
 // Serve takes ownership of listener. It is also usable with an ephemeral test port.
-func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
+func (s *Server) Serve(ctx context.Context, listener net.Listener, ready ...func(net.Addr)) error {
 	done := make(chan error, 1)
 	go func() { done <- s.http.Serve(listener) }()
 	s.log.Info("HTTP server listening", "address", listener.Addr().String())
+	for _, callback := range ready {
+		if callback != nil {
+			callback(listener.Addr())
+		}
+	}
 	select {
 	case err := <-done:
 		// A listener failure can occur while requests are still running.

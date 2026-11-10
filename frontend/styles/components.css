@@ -1,20 +1,28 @@
 @layer components {
 
     .pagination-controls {
-        @apply inline-flex shrink-0 items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900;
+        @apply inline-flex shrink-0 items-center gap-1;
     }
 
     .pagination-arrow, .pagination-number {
-        @apply inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-0 border-r border-slate-200 bg-transparent px-2.5 text-xs font-medium text-slate-600 no-underline transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-700 dark:text-slate-300;
+        @apply inline-flex h-8 min-w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-0 bg-transparent text-xs font-medium text-slate-600 no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:text-slate-300;
     }
 
-    .pagination-controls > :last-child {
-        @apply border-r-0;
+    .pagination-arrow {
+        @apply w-8 p-0;
+    }
+
+    .pagination-arrow > svg {
+        @apply block size-5 shrink-0;
+    }
+
+    .pagination-number {
+        @apply px-2;
     }
 
     .pagination-arrow:not([aria-disabled="true"]):hover,
     a.pagination-number:hover {
-        @apply bg-slate-50 text-slate-900 no-underline dark:bg-slate-800 dark:text-slate-100;
+        @apply bg-slate-100 text-slate-900 no-underline dark:bg-slate-800 dark:text-slate-100;
     }
 
     .pagination-arrow[aria-disabled="true"] {
@@ -22,7 +30,7 @@
     }
 
     .pagination-number[aria-current="page"] {
-        @apply border-emerald-700 bg-emerald-700 font-semibold text-white dark:border-emerald-600 dark:bg-emerald-600 dark:text-white;
+        @apply bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300;
     }
 
     .pagination-secondary {
@@ -145,8 +153,30 @@
         @apply cursor-pointer;
     }
 
+    input[data-autocomplete-input] {
+        @apply rounded-sm border-slate-400 bg-transparent pr-10 shadow-none hover:border-slate-600 focus:border-emerald-600 focus:ring-2 dark:border-slate-500 dark:hover:border-slate-300;
+    }
+
+    input[data-autocomplete-input]::-webkit-search-cancel-button {
+        display: none;
+    }
+
+    .control-wrap:has(> [data-autocomplete-input])::after {
+        content: "";
+        @apply pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 bg-slate-500 transition-transform dark:bg-slate-400;
+        clip-path: polygon(25% 40%, 75% 40%, 50% 65%);
+    }
+
+    .control-wrap:has(> [data-autocomplete-input][aria-expanded="true"])::after {
+        @apply rotate-180 bg-emerald-600 dark:bg-emerald-400;
+    }
+
+    input[data-autocomplete-input]:disabled {
+        @apply cursor-not-allowed opacity-50;
+    }
+
     .autocomplete-options {
-        @apply absolute top-full right-0 left-0 z-40 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900;
+        @apply absolute top-full right-0 left-0 z-40 mt-1 max-h-60 min-w-24 overflow-y-auto overscroll-contain rounded-sm border-0 bg-white py-1 shadow-lg dark:bg-slate-800;
     }
 
     .autocomplete-options[data-placement="top"] {
@@ -154,11 +184,29 @@
     }
 
     .autocomplete-option {
-        @apply flex w-full justify-start whitespace-normal rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm font-normal text-slate-700 shadow-none hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800;
+        @apply flex min-h-10 w-full items-center justify-start gap-3 whitespace-normal rounded-none border-0 bg-transparent px-4 py-2 text-left text-sm font-normal text-slate-700 shadow-none transition-colors hover:bg-slate-100 hover:brightness-100 dark:text-slate-200 dark:hover:bg-slate-700;
     }
 
-    .autocomplete-option[aria-selected="true"], .autocomplete-option[data-active="true"] {
-        @apply dark:bg-emerald-950 dark:text-emerald-300;
+    .autocomplete-option[data-active="true"] {
+        @apply bg-slate-100 dark:bg-slate-700;
+    }
+
+    .autocomplete-option[aria-selected="true"] {
+        @apply bg-emerald-50 font-medium text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900;
+    }
+
+    .autocomplete-option[aria-selected="true"]::after {
+        content: "";
+        @apply ml-auto size-4 shrink-0 bg-current;
+        clip-path: polygon(12% 45%, 35% 68%, 87% 16%, 96% 25%, 35% 86%, 3% 54%);
+    }
+
+    .autocomplete-option[aria-selected="true"][data-active="true"] {
+        @apply bg-emerald-100 dark:bg-emerald-900;
+    }
+
+    input.pagination-select[data-autocomplete-input] {
+        @apply h-8 py-1 pl-3 pr-8 text-xs;
     }
 
     .tag-choice {
@@ -189,9 +237,41 @@
         @apply inline-flex;
     }
 
-    [data-page-size-form] input, [data-page-size-form] select,
-    [data-page-jump-form] input, [data-page-jump-form] select {
-        @apply h-8 py-1.5 text-xs;
+    select:not([multiple]) {
+        @apply cursor-pointer appearance-auto rounded-sm border-slate-400 bg-transparent pr-10 shadow-none transition-colors hover:border-slate-600 focus:border-emerald-600 focus:ring-2 dark:border-slate-500 dark:hover:border-slate-300;
+    }
+
+    select.pagination-select {
+        @apply h-8 py-1 pl-3 pr-8 text-xs;
+    }
+
+    @supports (appearance: base-select) {
+        select.pagination-select,
+        select.pagination-select::picker(select) {
+            appearance: base-select;
+        }
+
+        select.pagination-select::picker(select) {
+            @apply max-h-64 rounded-sm border-0 bg-white py-1 text-sm text-slate-800 shadow-lg dark:bg-slate-800 dark:text-slate-100;
+            margin-block: 4px;
+        }
+
+        select.pagination-select option {
+            @apply min-h-9 cursor-pointer gap-2 px-3 py-2 transition-colors hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:hover:bg-slate-700 dark:focus:bg-slate-700;
+        }
+
+        select.pagination-select option:checked {
+            @apply bg-emerald-50 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300;
+        }
+
+        select.pagination-select option::checkmark {
+            @apply ml-auto text-emerald-700 dark:text-emerald-300;
+            order: 1;
+        }
+    }
+
+    input.pagination-input {
+        @apply h-8 w-22 rounded-md border-slate-300 bg-transparent px-2 py-1 text-center text-xs tabular-nums shadow-none transition-colors hover:border-slate-400 focus:border-emerald-600 dark:border-slate-600 dark:hover:border-slate-500;
     }
 
     .section-label {

@@ -124,6 +124,11 @@ v4 with a responsive
 sidebar, active navigation, data tables, and shared form/error styles.
 
 Open <http://127.0.0.1:8080>. Stop the server with `Ctrl+C`.
+
+When running with `./bin/air -c .air.toml`, every successful start/reload prints the bound host/port,
+local URL, health URL, machine name, OS/architecture, Go version and PID to the terminal.
+The banner appears after the port binds successfully; application/access logs keep their configured files.
+Wildcard listeners (`0.0.0.0` / `::`) show a usable `localhost` URL.
 Check database connectivity through the health endpoint:
 
 ```sh
@@ -301,49 +306,78 @@ blocked deletion returns 409. Inventory displays up to 200 balances.
 
 ## Project structure
 
+Main source directories and development files:
+
 ```text
 .
-├── cmd/web/                         # Thin entry point + run.go (startup/migration/cleanup)
-├── cmd/seed/                        # Thin entry point + run.go (seed/reset/cleanup)
-├── frontend/                        # TypeScript, Tailwind styles and asset build
+├── cmd/
+│   ├── web/                         # CLI entry point, application wiring, migrate/run/cleanup
+│   └── seed/                        # CLI for RBAC bootstrap, demo seed and full reset
+├── frontend/
+│   ├── src/
+│   │   ├── app/                     # SPA navigation and page lifecycle
+│   │   ├── components/              # Forms, lookups, menus, pagination and other UI behavior
+│   │   ├── shared/                  # DOM/types, number formatting and quantity helpers
+│   │   └── main.ts                  # Frontend entry point and component registration
+│   ├── styles/                      # Tailwind source: base, layout, components, validation, theme
+│   ├── images/                      # Source favicons
+│   └── build.ts                     # Bundle TypeScript and copy image assets
 ├── internal/
-│   ├── security/                    # Password hashing and policy codes
-│   ├── i18n/                        # Discovered JSON language packs and English fallback
-│   ├── config/                      # Environment configuration
-│   ├── database/postgres.go         # Configured PostgreSQL pool and bounded startup Ping
-│   ├── server/                      # HTTP lifecycle, route composition, assets, health
-│   ├── logger/                      # Injected slog logger (text/JSON)
-│   ├── modules/identity/            # Login, account, session and RBAC
-│   ├── modules/catalog/             # Catalog HTTP and typed resource adapters
-│   ├── modules/orders/              # Order controller/routes/use cases/repositories
-│   ├── modules/inventory/           # Stock adjustment, balance/movement repositories
-│   ├── model/                       # Typed entities, inputs and shared domain errors
-│   ├── repository/                  # SQL and mapping by database object/table
-│   ├── seed/                        # Repeatable catalog, inventory, and order fixtures
-│   └── web/                         # Shared HTTP platform
-│       ├── workspace/               # Dashboard and settings
-│       ├── middleware/ / shared/    # Request protection and shared response/view code
-│       └── view/                    # Embedded templates and generated static assets
-├── test/                            # All Go tests and isolated database fixtures
-├── migrations/                      # Embedded SQL and migration tracking
-├── .env.example                     # Configuration template
-├── Makefile                         # Local development commands
-├── package.json                     # Tailwind build/watch commands
-├── package-lock.json                # Reproducible frontend dependencies
-├── go.mod
-└── go.sum
+│   ├── authorization/               # Authorization snapshot resolver and Redis adapter
+│   ├── cache/                       # Business read cache, outbox observer and metrics
+│   ├── config/                      # Typed settings, dotenv loading and validation
+│   ├── database/                    # PostgreSQL pool setup and startup health check
+│   ├── i18n/                        # Locale registry, bundled JSON packs and English fallback
+│   ├── logger/                      # Structured app/error/access loggers and file lifecycle
+│   ├── model/                       # Entities, typed inputs, permissions and domain errors
+│   ├── modules/
+│   │   ├── catalog/                 # Catalog/customer/warehouse CRUD and typed resource adapters
+│   │   ├── identity/                # Accounts, sessions, preferences and RBAC
+│   │   ├── inventory/               # Stock adjustment, balance/movement SQL and transactions
+│   │   └── orders/                  # Order HTTP, use cases, SQL and inventory coordination
+│   ├── repository/                  # Shared SQL persistence, read projections and sorting
+│   ├── security/                    # Password hashing and permission-code validation
+│   ├── seed/                        # RBAC/admin bootstrap, demo fixtures and atomic reset
+│   ├── server/                      # HTTP lifecycle, router, assets, health and startup banner
+│   └── web/
+│       ├── middleware/              # Request logging, protection, sessions, permissions and rate limits
+│       ├── shared/                  # Page rendering, forms, lookups, sorting and pagination
+│       ├── workspace/               # Dashboard and settings handlers
+│       └── view/
+│           ├── templates/           # Go HTML layouts, pages, components and resource views
+│           ├── static/              # Generated CSS/JS and favicon assets
+│           └── assets.go            # Embed templates and static assets into the binary
+├── migrations/                      # Embedded versioned SQL and migration runner
+├── test/
+│   ├── browser/                     # Opt-in Chrome/CDP acceptance runners
+│   ├── frontend/                    # TypeScript component tests
+│   ├── server/                      # HTTP lifecycle and startup-banner tests
+│   ├── testutil/                    # Isolated database schemas and shared fixtures
+│   └── ...                          # Go suites grouped by package: repository, web, service, etc.
+├── docs/                            # Topic overviews, operations, plans and benchmark evidence
+├── .air.toml                        # Air build/restart/watch configuration
+├── .env.example                     # Application configuration template
+├── .env.prometheus.example          # Prometheus authentication environment template
+├── prometheus.yml                   # Local Prometheus scrape configuration
+├── Makefile                         # Run, migrate, seed, build and check commands
+├── package.json                     # Frontend build, typecheck and test scripts
+├── package-lock.json                # npm dependency lockfile
+├── pnpm-workspace.yaml              # pnpm workspace configuration
+├── pnpm-lock.yaml                   # pnpm dependency lockfile
+├── tsconfig.json                    # Strict TypeScript configuration
+├── go.mod                           # Go module and dependency versions
+└── go.sum                           # Go dependency checksums
 ```
 
-The structure separates HTTP concerns, SQL persistence, and business rules while keeping the application small enough
-to study. Templates and CSS are embedded, so the binary does not need a separate assets directory at runtime.
+`cmd/` wires the application; feature modules own HTTP/use cases, repositories own SQL, and `model/` holds shared
+contracts. Go tests live under `test/`, including startup-banner tests in `test/server/startup_test.go`.
+The banner formatter is `internal/server/startup.go`; `cmd/web/run.go` prints it after the listener binds successfully.
 
-The catalog portion originated from
-`/var/www/html/rust-simple/apps/catalog-api/migrations/v2/0001_catalog_schema.sql` and is now consolidated with
-accounts, preferences, RBAC and permission definitions in a single initial schema.
-Setup uses this repository's baseline and does not require the Rust checkout. The schema preserves foreign key,
-uniqueness, status, amount, and stock constraints. Most timestamps are UTC text; `product_tags.created_at` is
-`TIMESTAMPTZ`.
-Update queries explicitly maintain `updated_at`.
+Frontend assets are built into `internal/web/view/static/`, then embedded with templates in the Go binary.
+Air runs `make build` before starting `bin/web`; rebuild/restart is required to load changed embedded assets.
+Generated binaries, Air scratch files and runtime logs live in `bin/`, `tmp/` and the configured `LOG_PATH`.
+
+See [documentation overview](docs/README.md) and [test guide](test/README.md) for details.
 
 ## Learning goals and scope
 

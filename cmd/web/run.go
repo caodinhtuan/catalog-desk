@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"os"
 
 	"catalog-desk/internal/authorization"
 	"catalog-desk/internal/cache"
@@ -168,5 +170,9 @@ func run(ctx context.Context, migrate bool) (result error) {
 		return fmt.Errorf("initialize HTTP server: %w", err)
 	}
 
-	return srv.Run(ctx)
+	return srv.Run(ctx, func(address net.Addr) {
+		if err := server.PrintStartup(os.Stdout, address); err != nil {
+			log.App.Warn("Unable to print startup information", "error", err)
+		}
+	})
 }

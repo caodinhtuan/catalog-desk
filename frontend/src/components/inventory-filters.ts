@@ -1,3 +1,5 @@
+import {initializeAutocomplete} from './autocomplete.ts';
+
 // Refresh only stock results so an adjustment draft and its retry key stay intact.
 export function initializeInventoryFilters(signal: AbortSignal): void {
     const filters = document.querySelector<HTMLFormElement>('[data-inventory-filter]');
@@ -65,6 +67,7 @@ export function initializeInventoryFilters(signal: AbortSignal): void {
             if (request.signal.aborted || signal.aborted) return;
             results!.innerHTML = next.innerHTML;
             results!.hidden = false;
+            initializeAutocomplete(signal);
             for (const form of requestedURL ? [filters, adjust] : []) {
                 if (!form) continue;
                 for (const name of ['sort', 'direction']) {

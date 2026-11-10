@@ -105,5 +105,10 @@
         .control-wrap input, .control-wrap select {
             transition: none;
         }
+
+        .control-wrap:has(> [data-autocomplete-input])::after,
+        .autocomplete-option {
+            transition: none;
+        }
     }
 }

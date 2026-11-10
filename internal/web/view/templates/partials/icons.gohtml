@@ -56,13 +56,9 @@
         {{else if eq . "check"}}
             <path d="m5 12 4 4L19 6"/>
         {{else if eq . "first-page"}}
-            <path d="M11 19L4 12L11 5"/>
-            <path d="M4 12H20"/>
-            <path d="M4 5V19"/>
+            <path fill="currentColor" stroke="none" d="M6 6h2v12H6zm11 0 1.41 1.41L13.83 12l4.58 4.59L17 18l-6-6z"/>
         {{else if eq . "last-page"}}
-            <path d="M13 5L20 12L13 19"/>
-            <path d="M4 12H20"/>
-            <path d="M20 5V19"/>
+            <path fill="currentColor" stroke="none" d="M16 6h2v12h-2zM7 6l6 6-6 6-1.41-1.41L10.17 12 5.59 7.41z"/>
         {{else if eq . "chevron-left"}}
             <path d="m15 6-6 6 6 6"/>
         {{else if eq . "chevron-right"}}

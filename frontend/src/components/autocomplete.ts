@@ -1,13 +1,15 @@
 export function initializeAutocomplete(_signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || "{}");
     const t = (key: string) => messages[key] || key;
-    for (const select of document.querySelectorAll<HTMLSelectElement>('.field select:not([data-lookup-url])')) {
+    for (const select of document.querySelectorAll<HTMLSelectElement>('select:not([data-lookup-url]):not([multiple])')) {
+        if (select._autocompleteInput) continue;
         const wrapper = select.closest('.control-wrap');
         if (!wrapper) continue;
         const input = document.createElement('input');
         input.type = 'search';
         input.id = `${select.id}-search`;
         input.dataset.autocompleteInput = '';
+        if (select.classList.contains('pagination-select')) input.classList.add('pagination-select');
         input.autocomplete = 'off';
         input.placeholder = select.options[0]?.textContent?.trim() || '';
         input.disabled = select.disabled;

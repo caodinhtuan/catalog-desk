@@ -4,6 +4,7 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || '{}');
     const t = (key: string) => messages[key] || key;
     for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-lookup-url]')) {
+        if (select._autocompleteInput) continue;
         const wrapper = select.closest('.control-wrap');
         if (!wrapper) continue;
         const search = new LookupSearch(signal);

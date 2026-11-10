@@ -202,3 +202,46 @@ func TestListenerFailureStillDrainsRequests(t *testing.T) {
 		t.Fatal("lost listener error")
 	}
 }
+
+func TestReadyCallbackUsesActualBoundPort(t *testing.T) {
+	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ready") }), time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ready := make(chan net.Addr, 1)
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(ctx, func(addr net.Addr) { ready <- addr }) }()
+	addr := wait(t, ready)
+	_, port, err := net.SplitHostPort(addr.String())
+	if err != nil || port == "0" || port == "" {
+		t.Fatalf("invalid ready address: %s %v", addr, err)
+	}
+	response, err := (&http.Client{Timeout: time.Second}).Get("http://" + addr.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("server not ready: %d", response.StatusCode)
+	}
+	cancel()
+	if err := wait(t, done); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFailedBindDoesNotNotifyReady(t *testing.T) {
+	occupied := listener(t)
+	cfg := config.DefaultHTTP()
+	cfg.Addr = occupied.Addr().String()
+	srv, err := server.New(cfg, http.NotFoundHandler(), quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := false
+	if err = srv.Run(context.Background(), func(net.Addr) { called = true }); err == nil {
+		t.Fatal("expected bind failure")
+	}
+	if called {
+		t.Fatal("ready callback ran before successful bind")
+	}
+}
