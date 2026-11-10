@@ -57,59 +57,7 @@ func policyBackfill(ctx context.Context, db repository.DBTX, mode string) (map[s
 func (s RBAC) CutoverPolicy(ctx context.Context, actor int64) error {
 	return adminTransaction(
 		ctx, s.DB, actor, func(tx *sql.Tx) error {
-			mode, err := (repository.ResourcePermissionRepository{DB: tx}).Mode(ctx)
-			if err != nil {
-				return err
-			}
-			if mode != "compatibility" {
-				return &model.RuleError{Message: "Authorization is already granular."}
-			}
-			changes, preview, err := policyBackfill(ctx, tx, mode)
-			if err != nil {
-				return err
-			}
-			bindings, err := (repository.ResourcePermissionRepository{DB: tx}).Bindings(ctx)
-			if err != nil {
-				return err
-			}
-			if len(preview.MissingBindings) > 0 {
-				return &model.RuleError{Message: "Restore missing action bindings before cutover."}
-			}
-
-			roles, err := (repository.RoleRepository{DB: tx}).Roles(ctx)
-			if err != nil {
-				return err
-			}
-			beforeRoles := roles
-			before := policyDecisions(roles, bindings, "compatibility")
-			for role, codes := range changes {
-				if err = (repository.RolePermissionRepository{DB: tx}).Replace(ctx, role, codes); err != nil {
-					return err
-				}
-			}
-
-			if err = (repository.ResourcePermissionRepository{DB: tx}).Cutover(ctx); err != nil {
-				return err
-			}
-			roles, err = (repository.RoleRepository{DB: tx}).Roles(ctx)
-			if err != nil {
-				return err
-			}
-			after := policyDecisions(roles, bindings, "granular")
-			if !slices.Equal(before, after) {
-				return &model.RuleError{Message: "Effective access changed; cutover was rolled back."}
-			}
-			return appendPolicyAudit(
-				ctx, tx, actor, "policy.cutover", "authorization", struct {
-					Mode      string
-					Roles     []model.Role
-					Decisions []string
-				}{"compatibility", beforeRoles, before}, struct {
-					Mode      string
-					Roles     []model.Role
-					Decisions []string
-				}{"granular", roles, after},
-			)
+			return cutoverPolicy(ctx, tx, actor)
 		},
 	)
 }
@@ -145,33 +93,7 @@ func (s RBAC) BindPermission(ctx context.Context, actor int64, b model.ResourceP
 	}
 	return adminTransaction(
 		ctx, s.DB, actor, func(tx *sql.Tx) error {
-			store := repository.ResourcePermissionRepository{DB: tx}
-			bindings, err := store.Bindings(ctx)
-			if err != nil {
-				return err
-			}
-			var old model.ResourcePermission
-			for _, value := range bindings {
-				if value.Intent() == b.Intent() {
-					old = value
-					break
-				}
-			}
-			if old.Permission == "" {
-				return ErrPermissionDetails
-			}
-			b.Legacy = old.Legacy
-			if err = store.Bind(ctx, b); err != nil {
-				return err
-			}
-			n, err := (repository.UserRepository{DB: tx}).ActiveAdminCount(ctx)
-			if err != nil {
-				return err
-			}
-			if n < 1 {
-				return ErrRoleProtected
-			}
-			return appendPolicyAudit(ctx, tx, actor, "policy.binding.update", b.Intent(), old, b)
+			return bindPermission(ctx, tx, actor, b)
 		},
 	)
 }
@@ -210,4 +132,90 @@ func missingActionBindings(bindings []model.ResourcePermission) []string {
 		}
 	}
 	return missing
+}
+
+func cutoverPolicy(ctx context.Context, tx *sql.Tx, actor int64) error {
+	mode, err := (repository.ResourcePermissionRepository{DB: tx}).Mode(ctx)
+	if err != nil {
+		return err
+	}
+	if mode != "compatibility" {
+		return &model.RuleError{Message: "Authorization is already granular."}
+	}
+	changes, preview, err := policyBackfill(ctx, tx, mode)
+	if err != nil {
+		return err
+	}
+	bindings, err := (repository.ResourcePermissionRepository{DB: tx}).Bindings(ctx)
+	if err != nil {
+		return err
+	}
+	if len(preview.MissingBindings) > 0 {
+		return &model.RuleError{Message: "Restore missing action bindings before cutover."}
+	}
+
+	roles, err := (repository.RoleRepository{DB: tx}).Roles(ctx)
+	if err != nil {
+		return err
+	}
+	beforeRoles := roles
+	before := policyDecisions(roles, bindings, "compatibility")
+	for role, codes := range changes {
+		if err = (repository.RolePermissionRepository{DB: tx}).Replace(ctx, role, codes); err != nil {
+			return err
+		}
+	}
+
+	if err = (repository.ResourcePermissionRepository{DB: tx}).Cutover(ctx); err != nil {
+		return err
+	}
+	roles, err = (repository.RoleRepository{DB: tx}).Roles(ctx)
+	if err != nil {
+		return err
+	}
+	after := policyDecisions(roles, bindings, "granular")
+	if !slices.Equal(before, after) {
+		return &model.RuleError{Message: "Effective access changed; cutover was rolled back."}
+	}
+	return appendPolicyAudit(
+		ctx, tx, actor, "policy.cutover", "authorization", struct {
+			Mode      string
+			Roles     []model.Role
+			Decisions []string
+		}{"compatibility", beforeRoles, before}, struct {
+			Mode      string
+			Roles     []model.Role
+			Decisions []string
+		}{"granular", roles, after},
+	)
+}
+
+func bindPermission(ctx context.Context, tx *sql.Tx, actor int64, b model.ResourcePermission) error {
+	store := repository.ResourcePermissionRepository{DB: tx}
+	bindings, err := store.Bindings(ctx)
+	if err != nil {
+		return err
+	}
+	var old model.ResourcePermission
+	for _, value := range bindings {
+		if value.Intent() == b.Intent() {
+			old = value
+			break
+		}
+	}
+	if old.Permission == "" {
+		return ErrPermissionDetails
+	}
+	b.Legacy = old.Legacy
+	if err = store.Bind(ctx, b); err != nil {
+		return err
+	}
+	n, err := (repository.UserRepository{DB: tx}).ActiveAdminCount(ctx)
+	if err != nil {
+		return err
+	}
+	if n < 1 {
+		return ErrRoleProtected
+	}
+	return appendPolicyAudit(ctx, tx, actor, "policy.binding.update", b.Intent(), old, b)
 }

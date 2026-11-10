@@ -5,13 +5,13 @@ func identityFields(p Page) []FormField {
 	switch p.Kind {
 	case "login":
 		fields = []Field{
-			{Name: "email", Label: "Email address", Kind: "email", Required: true, Max: 254},
+			{Name: "email", Label: emailAddressLabel, Kind: "email", Required: true, Max: 254},
 			{Name: "password", Label: "Password", Kind: "password", Ref: "login", Required: true, Max: 1024},
 		}
 	case "register":
 		fields = []Field{
-			TextField("full_name", "Full name", 120, true),
-			{Name: "email", Label: "Email address", Kind: "email", Ref: "register", Required: true, Max: 254},
+			TextField("full_name", fullNameLabel, 120, true),
+			{Name: "email", Label: emailAddressLabel, Kind: "email", Ref: "register", Required: true, Max: 254},
 			{
 				Name:     "new_password",
 				Label:    "Password",
@@ -24,8 +24,8 @@ func identityFields(p Page) []FormField {
 		}
 	case "profile":
 		fields = []Field{
-			TextField("full_name", "Full name", 120, true),
-			{Name: "email", Label: "Email address", Kind: "email", Required: true, Max: 254},
+			TextField("full_name", fullNameLabel, 120, true),
+			{Name: "email", Label: emailAddressLabel, Kind: "email", Required: true, Max: 254},
 			TextField("job_title", "Job title", 120, false),
 			{Name: "current_password", Label: "Current password", Kind: "password", Max: 1024},
 			{
@@ -83,8 +83,8 @@ func identityFields(p Page) []FormField {
 		}
 	case "user-form":
 		fields = []Field{
-			TextField("full_name", "Full name", 120, true),
-			{Name: "email", Label: "Email address", Kind: "email", Required: true, Max: 254},
+			TextField("full_name", fullNameLabel, 120, true),
+			{Name: "email", Label: emailAddressLabel, Kind: "email", Required: true, Max: 254},
 			StatusField(),
 			{
 				Name:     "password",
@@ -108,3 +108,7 @@ func identityFields(p Page) []FormField {
 	}
 	return out
 }
+
+const emailAddressLabel = "Email address"
+
+const fullNameLabel = "Full name"

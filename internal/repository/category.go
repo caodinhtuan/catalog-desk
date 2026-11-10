@@ -25,7 +25,7 @@ func (r CategoryRepository) Get(ctx context.Context, id int64) (model.Category, 
 			ctx,
 			r.DB,
 			"SELECT id,name,description,created_at,updated_at FROM categories WHERE id=$1 AND "+
-				ResourcePredicate(ctx, "catalog.categories", false),
+				ResourcePredicate(ctx, catalogCategoriesResource, false),
 			id,
 		),
 	)
@@ -42,7 +42,7 @@ func (r CategoryRepository) List(ctx context.Context, q string, page, size int, 
 		`SELECT id,name,description,created_at,updated_at 
 				FROM categories 
                 WHERE `+catalogSearch(q, `name::text,description::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.categories", false)+
+			ResourcePredicate(ctx, catalogCategoriesResource, false)+
 			" ORDER BY "+OrderBy(order, CatalogSortColumns("categories"), "id DESC", "id ASC")+
 			" LIMIT $2 OFFSET $3",
 		q,
@@ -60,7 +60,7 @@ func (r CategoryRepository) Count(ctx context.Context, q string) (int, error) {
 		ctx,
 		r.DB,
 		`SELECT count(*) FROM categories WHERE `+catalogSearch(q, `name::text,description::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.categories", false),
+			ResourcePredicate(ctx, catalogCategoriesResource, false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -70,11 +70,8 @@ func (r CategoryRepository) Save(ctx context.Context, v model.Category) (int64, 
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	permission := "catalog.categories:create"
 	if v.ID > 0 {
 		permission = "catalog.categories:update"
@@ -98,7 +95,7 @@ func (r CategoryRepository) Save(ctx context.Context, v model.Category) (int64, 
 			ctx,
 			tx,
 			`UPDATE categories SET name=$1,description=$2,updated_at=`+TimestampSQL+` WHERE id=$3 AND `+
-				ResourcePredicate(ctx, "catalog.categories", false)+
+				ResourcePredicate(ctx, catalogCategoriesResource, false)+
 				" RETURNING id",
 			v.Name,
 			v.Description,
@@ -117,11 +114,8 @@ func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.categories:delete")
 	if err != nil {
 		return err
@@ -130,7 +124,7 @@ func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
 		ctx,
 		tx,
 		"DELETE FROM categories WHERE id=$1 AND "+
-			ResourcePredicate(ctx, "catalog.categories", false),
+			ResourcePredicate(ctx, catalogCategoriesResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -138,3 +132,5 @@ func (r CategoryRepository) Delete(ctx context.Context, id int64) error {
 	}
 	return commitAndInvalidate(ctx, tx, r.Cache, "categories")
 }
+
+const catalogCategoriesResource = "catalog.categories"

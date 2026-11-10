@@ -44,70 +44,7 @@ func initialRoles() []model.Role {
 	}
 	for i := range roles {
 		for _, intent := range model.RegisteredActions() {
-			resource, action, _ := strings.Cut(intent, ":")
-			profile := resource == "identity.profile"
-			business := strings.HasPrefix(
-				resource,
-				"catalog.",
-			) || resource == "sales.orders" || resource == "inventory.stock"
-			overview := resource == "workspace.dashboard"
-			allowed := profile
-			switch roles[i].Code {
-			case "admin":
-				allowed = true
-			case "manager":
-				allowed = profile || overview || (business && slices.Contains(
-					[]string{
-						"read",
-						"create",
-						"update",
-						"confirm",
-						"cancel",
-						"adjust",
-					}, action,
-				))
-			case "auditor":
-				allowed = profile || overview || (business && action == "read")
-			case "catalog_editor":
-				catalog := slices.Contains(
-					[]string{
-						"catalog.products",
-						"catalog.categories",
-						"catalog.brands",
-						"catalog.tags",
-					}, resource,
-				)
-				allowed = profile || overview || (catalog && slices.Contains(
-					[]string{"read", "create", "update"},
-					action,
-				))
-			case "sales_operator":
-				customer := resource == "catalog.customers" || resource == "catalog.customer_addresses"
-				allowed = profile || overview || (resource == "sales.orders" && slices.Contains(
-					[]string{
-						"read",
-						"create",
-						"update",
-						"confirm",
-						"cancel",
-					}, action,
-				)) || (customer && slices.Contains([]string{"read", "create", "update"}, action)) ||
-					(action == "read" && slices.Contains(
-						[]string{
-							"catalog.products",
-							"catalog.warehouses",
-							"inventory.stock",
-						}, resource,
-					))
-			case "inventory_operator":
-				allowed = profile || overview || (resource == "inventory.stock" && slices.Contains(
-					[]string{
-						"read",
-						"adjust",
-					}, action,
-				)) ||
-					(action == "read" && slices.Contains([]string{"catalog.products", "catalog.warehouses"}, resource))
-			}
+			allowed := initialRoleAllows(roles[i].Code, intent)
 			if allowed {
 				roles[i].Permissions = append(roles[i].Permissions, intent)
 			}
@@ -184,28 +121,8 @@ func initializeRBAC(ctx context.Context, tx *sql.Tx) error {
 	); err != nil {
 		return err
 	}
-	for _, role := range initialRoles() {
-		if _, err = tx.ExecContext(
-			ctx,
-			`INSERT INTO roles(code,name,description,system) VALUES($1,$2,$3,$4)
-   ON CONFLICT(code) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description`,
-			role.Code,
-			role.Name,
-			role.Description,
-			role.System,
-		); err != nil {
-			return err
-		}
-		for _, code := range role.Permissions {
-			if _, err = tx.ExecContext(
-				ctx,
-				`INSERT INTO role_permissions(role_code,permission_code) VALUES($1,$2)`,
-				role.Code,
-				code,
-			); err != nil {
-				return err
-			}
-		}
+	if err = insertInitialRoles(ctx, tx); err != nil {
+		return err
 	}
 	// No users exist, so no legacy access is being changed by this initial mode.
 	if _, err = tx.ExecContext(
@@ -235,3 +152,107 @@ func lockSeedIdentity(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE")
 	return err
 }
+
+func initialRoleAllows(code, intent string) bool {
+	resource, action, _ := strings.Cut(intent, ":")
+	profile := resource == "identity.profile"
+	business := strings.HasPrefix(
+		resource,
+		"catalog.",
+	) || resource == "sales.orders" || resource == inventoryStockResource
+	overview := resource == "workspace.dashboard"
+	allowed := profile
+	switch code {
+	case "admin":
+		allowed = true
+	case "manager":
+		allowed = profile || overview || (business && slices.Contains(
+			[]string{
+				"read",
+				"create",
+				"update",
+				"confirm",
+				"cancel",
+				"adjust",
+			}, action,
+		))
+	case "auditor":
+		allowed = profile || overview || (business && action == "read")
+	case "catalog_editor":
+		catalog := slices.Contains(
+			[]string{
+				catalogProductsResource,
+				"catalog.categories",
+				"catalog.brands",
+				"catalog.tags",
+			}, resource,
+		)
+		allowed = profile || overview || (catalog && slices.Contains(
+			[]string{"read", "create", "update"},
+			action,
+		))
+	case "sales_operator":
+		allowed = profile || overview || salesTemplateAllows(resource, action)
+	case "inventory_operator":
+		allowed = profile || overview || (resource == inventoryStockResource && slices.Contains(
+			[]string{
+				"read",
+				"adjust",
+			}, action,
+		)) ||
+			(action == "read" && slices.Contains([]string{catalogProductsResource, "catalog.warehouses"}, resource))
+	}
+	return allowed
+}
+
+func insertInitialRoles(ctx context.Context, tx *sql.Tx) error {
+	var err error
+	for _, role := range initialRoles() {
+		if _, err = tx.ExecContext(
+			ctx,
+			`INSERT INTO roles(code,name,description,system) VALUES($1,$2,$3,$4)
+   ON CONFLICT(code) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description`,
+			role.Code,
+			role.Name,
+			role.Description,
+			role.System,
+		); err != nil {
+			return err
+		}
+		for _, code := range role.Permissions {
+			if _, err = tx.ExecContext(
+				ctx,
+				`INSERT INTO role_permissions(role_code,permission_code) VALUES($1,$2)`,
+				role.Code,
+				code,
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func salesTemplateAllows(resource, action string) bool {
+	customer := resource == "catalog.customers" || resource == "catalog.customer_addresses"
+	return (resource == "sales.orders" && slices.Contains(
+		[]string{
+			"read",
+			"create",
+			"update",
+			"confirm",
+			"cancel",
+		}, action,
+	)) || (customer && slices.Contains([]string{"read", "create", "update"}, action)) ||
+		(action == "read" && slices.Contains(
+			[]string{
+				catalogProductsResource,
+				"catalog.warehouses",
+				inventoryStockResource,
+			}, resource,
+		))
+}
+
+const inventoryStockResource = "inventory.stock"
+
+const catalogProductsResource = "catalog.products"

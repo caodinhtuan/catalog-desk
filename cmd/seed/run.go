@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -46,6 +47,10 @@ func run(ctx context.Context, mode string, reset bool) (result error) {
 	}()
 	seedCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
+	return executeSeed(seedCtx, db, log, mode, reset)
+}
+
+func executeSeed(seedCtx context.Context, db *sql.DB, log *logger.Logger, mode string, reset bool) error {
 	if reset {
 		if err := seed.ResetAndRun(seedCtx, db); err != nil {
 			return err

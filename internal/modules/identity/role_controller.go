@@ -65,7 +65,7 @@ func (c *Controller) RoleSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(errs) == 0 {
 		err := (RBAC{DB: c.DB}).SaveRole(r.Context(), shared.CurrentUser(r).ID, role, create)
-		if c.CompleteAccessMutation(w, r, err, "/users", "saved") {
+		if c.CompleteAccessMutation(w, r, err, usersPath, "saved") {
 			return
 		}
 		message := roleError(err)
@@ -102,7 +102,7 @@ func roleError(err error) string {
 
 func (c *Controller) RoleDelete(w http.ResponseWriter, r *http.Request) {
 	err := (RBAC{DB: c.DB}).DeleteRole(r.Context(), shared.CurrentUser(r).ID, r.PathValue("code"))
-	if c.CompleteAccessMutation(w, r, err, "/users", "deleted") {
+	if c.CompleteAccessMutation(w, r, err, usersPath, "deleted") {
 		return
 	}
 	roles, e := (repository.RoleRepository{DB: c.DB}).Roles(r.Context())

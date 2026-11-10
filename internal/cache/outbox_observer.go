@@ -39,39 +39,7 @@ func NewOutboxObserver(
 	ctx, cancel := context.WithCancel(ctx)
 	o := &OutboxObserver{cancel: cancel, done: make(chan struct{})}
 	o.snapshot.Store(&OutboxObservation{})
-	go func() {
-		defer close(o.done)
-		timer := time.NewTimer(0)
-		defer timer.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-timer.C:
-			}
-			probe, stop := context.WithTimeout(ctx, timeout)
-			pending, oldest, err := observe(probe)
-			stop()
-			if ctx.Err() != nil {
-				return
-			}
-			next := o.Stats()
-			if err != nil {
-				if next.Successful || next.Errors == 0 {
-					log.Warn("Outbox observation unavailable", "error", err)
-				}
-				next.Successful = false
-				next.Errors++
-			} else {
-				next.Pending = pending
-				next.OldestSeconds = oldest
-				next.LastSuccess = time.Now()
-				next.Successful = true
-			}
-			o.snapshot.Store(&next)
-			timer.Reset(interval)
-		}
-	}()
+	go o.run(ctx, interval, timeout, observe, log)
 	return o, nil
 }
 func (o *OutboxObserver) Stats() OutboxObservation {
@@ -85,4 +53,38 @@ func (o *OutboxObserver) Close() {
 		return
 	}
 	o.once.Do(func() { o.cancel(); <-o.done })
+}
+
+func (o *OutboxObserver) run(ctx context.Context, interval, timeout time.Duration, observe func(context.Context) (int64, int64, error), log *slog.Logger) {
+	defer close(o.done)
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		probe, stop := context.WithTimeout(ctx, timeout)
+		pending, oldest, err := observe(probe)
+		stop()
+		if ctx.Err() != nil {
+			return
+		}
+		next := o.Stats()
+		if err != nil {
+			if next.Successful || next.Errors == 0 {
+				log.Warn("Outbox observation unavailable", "error", err)
+			}
+			next.Successful = false
+			next.Errors++
+		} else {
+			next.Pending = pending
+			next.OldestSeconds = oldest
+			next.LastSuccess = time.Now()
+			next.Successful = true
+		}
+		o.snapshot.Store(&next)
+		timer.Reset(interval)
+	}
 }

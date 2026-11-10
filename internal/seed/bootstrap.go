@@ -21,27 +21,16 @@ type BootstrapAdmin struct{ Name, Email, Password string }
 func Bootstrap(ctx context.Context, db *sql.DB, admin BootstrapAdmin) error {
 	admin.Name = strings.TrimSpace(admin.Name)
 	admin.Email = strings.ToLower(strings.TrimSpace(admin.Email))
-	address, err := mail.ParseAddress(admin.Email)
-	if err != nil || address.Address != admin.Email || len(admin.Email) > 254 {
-		return fmt.Errorf("BOOTSTRAP_ADMIN_EMAIL must be a valid email address")
+	if err := validateBootstrapAdmin(admin); err != nil {
+		return err
 	}
-	if !utf8.ValidString(admin.Name) || utf8.RuneCountInString(admin.Name) < 1 ||
-		utf8.RuneCountInString(admin.Name) > 120 {
-		return fmt.Errorf("BOOTSTRAP_ADMIN_NAME must contain 1 to 120 characters")
-	}
-	if !utf8.ValidString(admin.Password) || utf8.RuneCountInString(admin.Password) < 15 ||
-		len(admin.Password) > 1024 || strings.TrimSpace(admin.Password) == "" {
-		return fmt.Errorf("BOOTSTRAP_ADMIN_PASSWORD must contain at least 15 characters and at most 1024 bytes")
-	}
+
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	if err = lockSeedIdentity(ctx, tx); err != nil {
 		return err
 	}
@@ -53,19 +42,7 @@ func Bootstrap(ctx context.Context, db *sql.DB, admin BootstrapAdmin) error {
 		return err
 	}
 	if initialized {
-		// An exact replay is a no-op, even if an administrator has since edited grants.
-		var same bool
-		if err = tx.QueryRowContext(
-			ctx,
-			`SELECT EXISTS(SELECT 1 FROM authorization_audit WHERE action='seed.bootstrap' AND target_key=$1)`,
-			admin.Email,
-		).Scan(&same); err != nil {
-			return err
-		}
-		if !same {
-			return fmt.Errorf("bootstrap already completed for another account; manage users through the application")
-		}
-		return nil
+		return validateBootstrapReplay(ctx, tx, admin.Email)
 	}
 	var users bool
 	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users)`).Scan(&users); err != nil {
@@ -116,4 +93,37 @@ func Bootstrap(ctx context.Context, db *sql.DB, admin BootstrapAdmin) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+func validateBootstrapAdmin(admin BootstrapAdmin) error {
+	address, err := mail.ParseAddress(admin.Email)
+	if err != nil || address.Address != admin.Email || len(admin.Email) > 254 {
+		return fmt.Errorf("BOOTSTRAP_ADMIN_EMAIL must be a valid email address")
+	}
+	if !utf8.ValidString(admin.Name) || utf8.RuneCountInString(admin.Name) < 1 ||
+		utf8.RuneCountInString(admin.Name) > 120 {
+		return fmt.Errorf("BOOTSTRAP_ADMIN_NAME must contain 1 to 120 characters")
+	}
+	if !utf8.ValidString(admin.Password) || utf8.RuneCountInString(admin.Password) < 15 ||
+		len(admin.Password) > 1024 || strings.TrimSpace(admin.Password) == "" {
+		return fmt.Errorf("BOOTSTRAP_ADMIN_PASSWORD must contain at least 15 characters and at most 1024 bytes")
+	}
+	return nil
+}
+
+func validateBootstrapReplay(ctx context.Context, tx *sql.Tx, email string) error {
+	var err error
+	// An exact replay is a no-op, even if an administrator has since edited grants.
+	var same bool
+	if err = tx.QueryRowContext(
+		ctx,
+		`SELECT EXISTS(SELECT 1 FROM authorization_audit WHERE action='seed.bootstrap' AND target_key=$1)`,
+		email,
+	).Scan(&same); err != nil {
+		return err
+	}
+	if !same {
+		return fmt.Errorf("bootstrap already completed for another account; manage users through the application")
+	}
+	return nil
 }

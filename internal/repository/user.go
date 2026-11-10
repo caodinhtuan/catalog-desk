@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 
 	"catalog-desk/internal/model"
@@ -40,11 +39,8 @@ func (r UserRepository) Users(ctx context.Context, q string, order ...Sort) ([]m
 	if err != nil {
 		return nil, err
 	}
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-		}
-	}(rows)
+	// Closing after reading is best effort; iteration errors are returned by Rows.Err.
+	defer func() { _ = rows.Close() }()
 	var out []model.User
 	for rows.Next() {
 		var u model.User

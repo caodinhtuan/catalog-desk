@@ -50,46 +50,9 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 	}
 	if p.Error != "" && len(p.Errors) == 0 && r.Method == "POST" && (p.Kind != "order" || r.PathValue("action") == "items") {
 		p.Errors = map[string]string{}
-		for _, f := range fields {
-			if f.Ref == "order-new-address" && r.PostForm.Get("address_id") != "new" {
-				continue
-			}
-			if f.Name == "address_id" && r.PostForm.Get(f.Name) == "new" {
-				continue
-			}
-			n := IntForm(r, f.Name)
-			if r.PostForm.Get(f.Name) == "" {
-				p.Errors[f.Name] = "This field is required."
-				continue
-			}
-			if f.Kind == "select" && n < 1 {
-				p.Errors[f.Name] = "Select an option."
-			}
-			if f.Kind == "number" && (n < f.Min || f.Max > 0 && n > int64(f.Max)) {
-				p.Errors[f.Name] = "Enter a valid whole number within the allowed range."
-			}
-			if f.Name == "delta" && n == 0 {
-				p.Errors[f.Name] = "Enter a nonzero quantity."
-			}
-		}
+		validateBusinessFields(p, r, fields)
 		if len(p.Errors) == 0 {
-			key := "delta"
-			if p.Kind == "order-new" {
-				key = "address_id"
-			}
-			if p.Kind == "order" {
-				key = "quantity"
-			}
-			if strings.Contains(p.Error, "active customer") {
-				key = "customer_id"
-			}
-			if strings.Contains(p.Error, "active warehouse") {
-				key = "warehouse_id"
-			}
-			if strings.Contains(p.Error, "active product") {
-				key = "product_id"
-			}
-			p.Errors[key] = p.Error
+			p.Errors[businessErrorField(p)] = p.Error
 		}
 	}
 	for _, f := range fields {
@@ -108,5 +71,54 @@ func prepareBusinessForm(p *Page, r *http.Request) {
 				HideOptionStatus: (p.Kind == "inventory" || p.Kind == "order") && f.Ref == "products",
 			},
 		)
+	}
+}
+
+func validateBusinessFields(p *Page, r *http.Request, fields []Field) {
+	for _, f := range fields {
+		validateBusinessField(p, r, f)
+	}
+}
+
+func businessErrorField(p *Page) string {
+	key := "delta"
+	if p.Kind == "order-new" {
+		key = "address_id"
+	}
+	if p.Kind == "order" {
+		key = "quantity"
+	}
+	if strings.Contains(p.Error, "active customer") {
+		key = "customer_id"
+	}
+	if strings.Contains(p.Error, "active warehouse") {
+		key = "warehouse_id"
+	}
+	if strings.Contains(p.Error, "active product") {
+		key = "product_id"
+	}
+	return key
+}
+
+func validateBusinessField(p *Page, r *http.Request, f Field) {
+	if f.Ref == "order-new-address" && r.PostForm.Get("address_id") != "new" {
+		return
+	}
+	if f.Name == "address_id" && r.PostForm.Get(f.Name) == "new" {
+		return
+	}
+	n := IntForm(r, f.Name)
+	if r.PostForm.Get(f.Name) == "" {
+		p.Errors[f.Name] = "This field is required."
+		return
+	}
+	if f.Kind == "select" && n < 1 {
+		p.Errors[f.Name] = "Select an option."
+	}
+	if f.Kind == "number" && (n < f.Min || f.Max > 0 && n > int64(f.Max)) {
+		p.Errors[f.Name] = "Enter a valid whole number within the allowed range."
+	}
+	if f.Name == "delta" && n == 0 {
+		p.Errors[f.Name] = "Enter a nonzero quantity."
 	}
 }

@@ -18,11 +18,8 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	// Match the migration/seed locks so concurrent commands cannot interleave writes.
 	for _, key := range []int64{723951103, 723951104} {
 		if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", key); err != nil {
@@ -40,6 +37,21 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
+	if err = dropApplicationObjects(ctx, tx, schema, quote); err != nil {
+		return err
+	}
+
+	if err = migrations.ApplyTx(ctx, tx); err != nil {
+		return err
+	}
+	if err = runTx(ctx, tx, true); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func dropApplicationObjects(ctx context.Context, tx *sql.Tx, schema string, quote func(string) string) error {
+	var err error
 	tables := []string{
 		"cache_invalidation_outbox",
 		"authorization_policy",
@@ -79,15 +91,15 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 	}
 	// Dropping users removes it's trigger, but the app-owned trigger function remains.
 	// Keep RESTRICT semantics so unrelated dependencies still prevent a reset.
-	if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+".sync_legacy_user_role()"); err != nil {
+	if _, err = tx.ExecContext(ctx, dropFunctionSQL+quote(schema)+".sync_legacy_user_role()"); err != nil {
 		return fmt.Errorf("reset application trigger function: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+".sync_record_access()"); err != nil {
+	if _, err = tx.ExecContext(ctx, dropFunctionSQL+quote(schema)+".sync_record_access()"); err != nil {
 		return fmt.Errorf("reset record access function: %w", err)
 	}
 	if _, err = tx.ExecContext(
 		ctx,
-		"DROP FUNCTION IF EXISTS "+quote(schema)+".rbac_role_allows(TEXT,TEXT)",
+		dropFunctionSQL+quote(schema)+".rbac_role_allows(TEXT,TEXT)",
 	); err != nil {
 		return err
 	}
@@ -99,15 +111,11 @@ func ResetAndRun(ctx context.Context, db *sql.DB) error {
 		"bump_rbac_authorization_version",
 		"bump_policy_authorization_version",
 	} {
-		if _, err = tx.ExecContext(ctx, "DROP FUNCTION IF EXISTS "+quote(schema)+"."+name+"()"); err != nil {
+		if _, err = tx.ExecContext(ctx, dropFunctionSQL+quote(schema)+"."+name+"()"); err != nil {
 			return err
 		}
 	}
-	if err = migrations.ApplyTx(ctx, tx); err != nil {
-		return err
-	}
-	if err = runTx(ctx, tx, true); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return nil
 }
+
+const dropFunctionSQL = "DROP FUNCTION IF EXISTS "

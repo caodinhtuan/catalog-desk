@@ -38,7 +38,7 @@ func (r ProductRepository) Get(ctx context.Context, id int64) (model.Product, er
 			`SELECT id,category_id,brand_id,sku,name,price_vnd,status,created_at,updated_at 
 				FROM products 
 				WHERE id=$1 AND `+
-				ResourcePredicate(ctx, "catalog.products", false),
+				ResourcePredicate(ctx, catalogProductsResource, false),
 			id,
 		),
 	)
@@ -56,7 +56,7 @@ func (r ProductRepository) List(ctx context.Context, q string, page, size int, o
 				q,
 				`category_id::text,brand_id::text,sku::text, name::text,price_vnd::text,status::text`,
 			)+` AND `+
-			ResourcePredicate(ctx, "catalog.products", false)+
+			ResourcePredicate(ctx, catalogProductsResource, false)+
 			" ORDER BY "+OrderBy(order, CatalogSortColumns("products"), "id DESC", "id ASC")+
 			" LIMIT $2 OFFSET $3",
 		q,
@@ -80,7 +80,7 @@ func (r ProductRepository) Count(ctx context.Context, q string) (int, error) {
 				q,
 				`category_id::text,brand_id::text,sku::text, name::text,price_vnd::text,status::text`,
 			)+` AND `+
-			ResourcePredicate(ctx, "catalog.products", false),
+			ResourcePredicate(ctx, catalogProductsResource, false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -90,11 +90,8 @@ func (r ProductRepository) Save(ctx context.Context, v model.Product, tags []int
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	permission := "catalog.products:create"
 	if v.ID > 0 {
 		permission = "catalog.products:update"
@@ -132,7 +129,7 @@ func (r ProductRepository) Save(ctx context.Context, v model.Product, tags []int
 					    status=$6,
 					    updated_at=`+TimestampSQL+
 				` WHERE id=$7 AND `+
-				ResourcePredicate(ctx, "catalog.products", false)+
+				ResourcePredicate(ctx, catalogProductsResource, false)+
 				" RETURNING id",
 			v.CategoryID,
 			v.BrandID,
@@ -158,11 +155,8 @@ func (r ProductRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.products:delete")
 	if err != nil {
 		return err
@@ -170,7 +164,7 @@ func (r ProductRepository) Delete(ctx context.Context, id int64) error {
 	result, err := RecordExec(
 		ctx,
 		tx,
-		"DELETE FROM products WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.products", false),
+		"DELETE FROM products WHERE id=$1 AND "+ResourcePredicate(ctx, catalogProductsResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -187,7 +181,7 @@ func (r Transaction) ProductForShare(ctx context.Context, id int64) (model.Produ
 			`SELECT id,category_id,brand_id,sku,name,price_vnd,status,created_at,updated_at 
 					FROM products 
 					WHERE id=$1 AND `+
-				ResourcePredicate(ctx, "catalog.products", true)+
+				ResourcePredicate(ctx, catalogProductsResource, true)+
 				" FOR SHARE",
 			id,
 		),
@@ -208,7 +202,7 @@ func (r Transaction) SetOrderProductStatus(ctx context.Context, id, order int64,
 									FROM order_items 
 									WHERE order_id=$3 AND product_id=$2) 
 					AND `+
-			ResourcePredicate(ctx, "catalog.products", false),
+			ResourcePredicate(ctx, catalogProductsResource, false),
 		status,
 		id,
 		order,

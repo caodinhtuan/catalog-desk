@@ -26,14 +26,14 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 		},
 		{
 			"SELECT COALESCE(sum(quantity),0) FROM inventory_balances WHERE " +
-				PermissionPredicate(ctx, "inventory.stock:read"),
+				PermissionPredicate(ctx, inventoryReadPermission),
 			&d.Units,
 		},
 		{
 			`SELECT count(*) 
 				FROM inventory_balances 
                 WHERE quantity<=(SELECT low_stock_threshold FROM workspace_settings WHERE id=1) AND ` +
-				PermissionPredicate(ctx, "inventory.stock:read"),
+				PermissionPredicate(ctx, inventoryReadPermission),
 			&d.Low,
 		},
 	} {
@@ -66,7 +66,7 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 					JOIN products p ON p.id=b.product_id 
 					JOIN warehouses w ON w.id=b.warehouse_id 
 				WHERE `+
-			PermissionPredicate(ctx, "inventory.stock:read")+
+			PermissionPredicate(ctx, inventoryReadPermission)+
 			` ORDER BY b.quantity,p.id LIMIT 5`,
 	)
 	if err != nil {
@@ -75,3 +75,5 @@ func (r DashboardRepository) Get(ctx context.Context) (Dashboard, error) {
 	d.LowStock, err = ScanRows(rows, 5)
 	return d, err
 }
+
+const inventoryReadPermission = "inventory.stock:read"

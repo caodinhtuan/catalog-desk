@@ -156,15 +156,8 @@ func (r LookupRepository) Initial(
 	}
 	seen := map[string]bool{}
 	var out []Option
-	add := func(items []LookupItem) {
-		for _, i := range items {
-			if !seen[i.ID] {
-				seen[i.ID] = true
-				out = append(out, Option{Value: i.ID, Label: i.Label, Status: i.Status, ParentValue: i.ParentID})
-			}
-		}
-	}
-	add(first.Items)
+
+	out = appendLookupOptions(out, seen, first.Items)
 	if len(ids) > 50 {
 		return nil, fmt.Errorf("at most 50 selected IDs")
 	}
@@ -178,7 +171,7 @@ func (r LookupRepository) Initial(
 		if err != nil {
 			return nil, err
 		}
-		add(selected.Items)
+		out = appendLookupOptions(out, seen, selected.Items)
 	}
 	return out, nil
 }
@@ -207,6 +200,20 @@ func ValidateLookup(name string, request LookupRequest) error {
 	if len(request.IDs) > 0 && (request.Cursor != "" || request.Query != "") {
 		return fmt.Errorf("hydrate is independent of search")
 	}
+	return validateLookupCursor(name, request)
+}
+
+func appendLookupOptions(out []Option, seen map[string]bool, items []LookupItem) []Option {
+	for _, i := range items {
+		if !seen[i.ID] {
+			seen[i.ID] = true
+			out = append(out, Option{Value: i.ID, Label: i.Label, Status: i.Status, ParentValue: i.ParentID})
+		}
+	}
+	return out
+}
+
+func validateLookupCursor(name string, request LookupRequest) error {
 	scope := lookupScope(name, request)
 	if request.Cursor != "" {
 		data, err := base64.RawURLEncoding.DecodeString(request.Cursor)

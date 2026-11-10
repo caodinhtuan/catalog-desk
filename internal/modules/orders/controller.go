@@ -163,7 +163,7 @@ func (c *Controller) Create(w http.ResponseWriter, r *http.Request) {
 		c.orderForm(w, r, c.UserError(r, err), 422)
 		return
 	}
-	shared.Redirect(w, r, "/orders/"+strconv.FormatInt(id, 10), "saved")
+	shared.Redirect(w, r, orderPathPrefix+strconv.FormatInt(id, 10), "saved")
 }
 func (c *Controller) Detail(w http.ResponseWriter, r *http.Request) { c.orderPage(w, r, "", 200) }
 func (c *Controller) orderPage(w http.ResponseWriter, r *http.Request, message string, status int) {
@@ -256,7 +256,7 @@ func (c *Controller) Action(w http.ResponseWriter, r *http.Request) {
 		c.orderPage(w, r, c.UserError(r, err), 422)
 		return
 	}
-	shared.Redirect(w, r, "/orders/"+strconv.FormatInt(id, 10), notice)
+	shared.Redirect(w, r, orderPathPrefix+strconv.FormatInt(id, 10), notice)
 }
 
 func (c *Controller) ProductStatus(w http.ResponseWriter, r *http.Request) {
@@ -291,5 +291,7 @@ func (c *Controller) ProductStatus(w http.ResponseWriter, r *http.Request) {
 		c.orderPage(w, r, c.UserError(r, err), 422)
 		return
 	}
-	shared.Redirect(w, r, "/orders/"+strconv.FormatInt(orderID, 10), "product-status-updated")
+	shared.Redirect(w, r, orderPathPrefix+strconv.FormatInt(orderID, 10), "product-status-updated")
 }
+
+const orderPathPrefix = "/orders/"

@@ -17,6 +17,134 @@ go test ./test/security -run '^$' -bench 'BenchmarkPassword' -benchmem
 make check gồm frontend tests/typecheck, go vet và Go race suite. Regression tests bao phủ role union, scoped SQL,
 IDOR/FK injection, stale authorization, cutover/bindings/wildcards, concurrency, migrations và UI form responses.
 
+## QA trước mỗi commit
+
+Chạy trước mỗi commit code. Tham chiếu của checkout này là [Makefile](../../Makefile),
+[package.json](../../package.json), [test guide](../../test/README.md) và cấu hình
+[SonarQube](../../sonar-project.properties). Các file `skills/ship/SKILL.md`,
+`skills/lint-fix/SKILL.md`, `rules/core/git-workflow.md` trong mẫu Laravel chưa có
+trong repo này; không coi chúng là hướng dẫn đang được áp dụng.
+
+Thứ tự: format Go đã thay đổi → build/typecheck → frontend tests → Go vet/race tests
+→ SonarQube khi có server. Checkout chưa cấu hình ESLint/Prettier; dùng đúng
+`npm run typecheck`, không dùng các lệnh PHP/Pint hay `npm run lint:changed` từ mẫu.
+
+```bash
+# Format các file Go đã sửa, staged hoặc mới tạo; bỏ file đã xóa.
+# NUL delimiters giữ nguyên đường dẫn có khoảng trắng.
+{
+  git diff --name-only --diff-filter=ACMR -z HEAD -- '*.go'
+  git ls-files --others --exclude-standard -z -- '*.go'
+} | xargs -0 -r gofmt -w
+
+# Xem lại thay đổi do format, kể cả phần chưa stage.
+git diff --check
+git diff
+git diff --cached
+
+# Build assets, TypeScript typecheck và compile Go.
+make build
+
+# Typecheck/frontend tests, go vet, full Go race suite.
+make check
+
+# Khi server/scanner/token đã sẵn sàng, tạo reports mới và chờ Quality Gate.
+make sonar
+```
+
+Chạy từng bước và dừng khi có lỗi. Review diff sau khi format/build trước khi stage;
+không tự stage, commit hoặc push. `make check` có thể dùng test cache; khi cần kiểm tra
+Go hoàn toàn mới, chạy `go test -race -count=1 ./...`.
+
+Nếu chạy SonarQube trong cùng lượt QA, có thể thay `make check` bằng
+`make test-frontend` rồi `make sonar`: `sonar-report` đã chạy `go vet` và Go race tests
+với `-count=1`, coverage, nên không cần chạy lại cả Go suite. Lệnh này vẫn build lại
+assets để report dùng đúng phiên bản frontend được embed.
+
+Trước khi kiểm tra đầy đủ phải cung cấp `TEST_DATABASE_URL` trỏ DB test disposable
+và có `redis-server`. Nếu chưa có SonarQube, ghi rõ **SonarQube chưa chạy**;
+không gọi kết quả là Quality Gate pass. Khi đã cấu hình SonarQube mà scan/gate lỗi,
+xử lý lỗi trước commit, không bỏ qua bằng `|| true`.
+
+Workflow này là checklist thủ công, chưa cài Git hook hoặc required check trên GitHub.
+Scanner cũng hỗ trợ các OS khác; Linux là môi trường ưu tiên theo workflow của Tuấn.
+
+## SonarQube cho Go
+
+Luồng kiểm tra: build assets → `go vet` → Go race tests + coverage → SonarScanner → Quality Gate.
+SonarQube phân tích issues/security/duplication và nhận coverage từ Go; scanner không tự chạy tests.
+Phạm vi hiện tại là Go trong `cmd/`, `internal/` và tests trong `test/`; TypeScript vẫn có
+`make test-frontend`. Không scan JS/CSS đã bundle, dependency hoặc log/artifact.
+
+### Chuẩn bị server một lần
+
+1. Dùng SonarQube server của team hoặc cài instance riêng, tách khỏi process Go/Air.
+   Go module hiện dùng Go 1.26: chọn server/analyzer có hỗ trợ phiên bản này.
+2. Nếu cài trực tiếp trên host, theo [hướng dẫn ZIP chính thức](https://docs.sonarsource.com/sonarqube-community-build/server-installation/from-zip-file/overview),
+   kiểm tra Java/OS theo đúng release và dùng PostgreSQL database/user riêng cho SonarQube.
+   ZIP đang được SonarSource thông báo sẽ bỏ trong tương lai; nếu không muốn vận hành server
+   trên máy dev, dùng instance tập trung của team. Database SonarQube khác cả DB ứng dụng và DB test.
+3. Mở UI server (mặc định `http://127.0.0.1:9000`), đổi mật khẩu admin nếu mới cài,
+   tạo project key `catalog-desk`, main branch trùng branch chính của repo.
+4. Tạo **project analysis token**, gán Quality Gate **Sonar way** cho project.
+   Bắt đầu kiểm soát **new code** để tránh phải sửa mọi issue cũ trong lần áp dụng đầu tiên;
+   cấu hình mốc new code ở UI, review Security Hotspots trước khi chấp nhận.
+5. Cài SonarScanner CLI tương thích server. `sonar-scanner --version` xác nhận CLI,
+   không xác nhận server đang chạy. Repo không lưu URL/token và không tự tạo tài khoản/server.
+
+### Chạy local
+
+Trong `.env` (không commit), điền:
+
+```dotenv
+TEST_DATABASE_URL=postgres://test_user:YOUR_PASSWORD@127.0.0.1:5432/catalog_test?sslmode=disable
+SONAR_HOST_URL=http://127.0.0.1:9000
+SONAR_TOKEN=YOUR_PROJECT_ANALYSIS_TOKEN
+```
+
+```sh
+make sonar
+```
+
+Go và `redis-server` phải có trên host. `cmd/sonar` dùng chung `config.LoadEnv` để đọc
+`.env` trước khi chạy report/scanner; không source `.env` như shell script. Environment
+đã export hoặc truyền từ CI có ưu tiên hơn `.env`, kể cả giá trị rỗng. Token được truyền
+qua environment của scanner, không đưa vào tham số dòng lệnh. Không dùng DB nghiệp vụ
+làm `TEST_DATABASE_URL`.
+
+| Lệnh | Kết quả |
+|---|---|
+| `make sonar-report` | Build assets, vet, race tests và tạo `tmp/sonar/coverage.out`, `tmp/sonar/tests.json` |
+| `make sonar-scan` | Upload source/report có sẵn, chờ Quality Gate; không chạy lại tests |
+| `make sonar` | Tạo report mới rồi scan tuần tự; gate fail làm lệnh fail |
+
+Report và `.scannerwork/` không commit. Tạo report thất bại sẽ bỏ report cũ để tránh upload
+coverage từ lần chạy trước. Kiểm tra các test `skip` trong JSON: browser/benchmark opt-in
+được phép skip mặc định; dependency hoặc integration test skip cần được xử lý trước khi
+coi báo cáo là đầy đủ. Không chạy hai job tạo report trong cùng checkout.
+
+### Đưa vào CI
+
+Pipeline hiện chưa được triển khai trong repo. Khi thêm CI, chạy trên runner truy cập được
+SonarQube server (runner hosted không truy cập được `127.0.0.1` của máy dev):
+
+1. Checkout đầy đủ lịch sử Git (`fetch-depth: 0`) để blame/new-code chính xác.
+2. Cài Go theo `go.mod`, Node theo `package.json`, PostgreSQL test riêng và `redis-server`.
+3. Cài dependencies bằng `npm ci`; cung cấp `TEST_DATABASE_URL` qua environment CI.
+4. Chạy `make test-frontend`, sau đó `make sonar-report`.
+5. Cung cấp `SONAR_HOST_URL` và secret `SONAR_TOKEN`, chạy `make sonar-scan`.
+6. Chặn merge bằng required check tương ứng nếu Quality Gate fail. Lưu reports làm CI artifacts.
+
+Chỉ gửi token cho code/runner đáng tin cậy; job từ fork không nhận secret. Khả năng phân tích
+branch/PR phụ thuộc edition/version server; xác minh trước khi thêm PR decoration.
+SonarQube bổ sung static analysis và quality gate; vẫn giữ `make check`, browser tests và
+các kiểm tra staging hiện có.
+
+Tham khảo chính thức: [Go analysis](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/languages/go),
+[Go coverage](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/go-test-coverage),
+[test execution JSON](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/test-execution-parameters#go),
+[SonarScanner CLI](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/scanners/sonarscanner).
+
 - [Hướng dẫn và danh mục tests](../../test/README.md)
 - [Password benchmark và cách đọc kết quả](../performance/overview.md#password)
 - [Query budgets/server resource evidence](../architecture/README.md#server)

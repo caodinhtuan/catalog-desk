@@ -165,27 +165,7 @@ func (l *RateLimiter) Wrap(next http.Handler) http.Handler {
 			sum := sha256.Sum256([]byte(ip.Unmap().String()))
 			key := hex.EncodeToString(sum[:])
 			allowed, retry := l.shadow(key, time.Now())
-			mode := "local"
-			if l.client != nil {
-				mode = "fallback"
-				if use, probe := l.redisPermit(time.Now()); use {
-					ctx, cancel := context.WithTimeout(r.Context(), l.timeout)
-					values, e := l.client.Eval(
-						ctx,
-						ipLimitScript,
-						[]string{l.prefix + key},
-						l.cfg.Window.Milliseconds(),
-					).Int64Slice()
-					cancel()
-					valid := e == nil && len(values) == 2 && values[0] > 0 && values[1] >= 0
-					l.redisResult(!valid, probe)
-					if valid {
-						allowed = values[0] <= int64(l.cfg.Requests)
-						retry = time.Duration(values[1]) * time.Millisecond
-						mode = "redis"
-					}
-				}
-			}
+			allowed, retry, mode := l.redisLimit(r.Context(), key, allowed, retry)
 			if r.Context().Err() != nil {
 				return
 			}
@@ -199,4 +179,29 @@ func (l *RateLimiter) Wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		},
 	)
+}
+
+func (l *RateLimiter) redisLimit(ctx context.Context, key string, allowed bool, retry time.Duration) (bool, time.Duration, string) {
+	mode := "local"
+	if l.client != nil {
+		mode = "fallback"
+		if use, probe := l.redisPermit(time.Now()); use {
+			ctx, cancel := context.WithTimeout(ctx, l.timeout)
+			values, e := l.client.Eval(
+				ctx,
+				ipLimitScript,
+				[]string{l.prefix + key},
+				l.cfg.Window.Milliseconds(),
+			).Int64Slice()
+			cancel()
+			valid := e == nil && len(values) == 2 && values[0] > 0 && values[1] >= 0
+			l.redisResult(!valid, probe)
+			if valid {
+				allowed = values[0] <= int64(l.cfg.Requests)
+				retry = time.Duration(values[1]) * time.Millisecond
+				mode = "redis"
+			}
+		}
+	}
+	return allowed, retry, mode
 }

@@ -48,7 +48,7 @@ func (r Repository) Get(ctx context.Context, id int64) (model.OrderDetail, error
 			    JOIN customers c ON c.id=o.customer_id 
 			    JOIN warehouses w ON w.id=o.warehouse_id 
 			WHERE o.id=$1 AND `+
-			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders")),
+			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, salesOrdersResource)),
 		id,
 	).Scan(
 		&o.ID,
@@ -75,7 +75,7 @@ func (r Repository) Items(ctx context.Context, id int64) ([]model.OrderLine, err
 				FROM order_items i 
 				JOIN products p ON p.id=i.product_id 
 				WHERE i.order_id=$1 AND `+
-			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))+
+			repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, salesOrdersResource))+
 			` ORDER BY i.product_id`,
 		id,
 	)
@@ -104,7 +104,7 @@ func SortColumns() map[string]string {
 
 // List and Count share the same permission and filter predicates.
 func listPredicate(ctx context.Context, filters []Filters, args []any) (string, []any) {
-	predicate := repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, "sales.orders"))
+	predicate := repository.PermissionPredicate(ctx, repository.RecordPermission(ctx, salesOrdersResource))
 	add := func(clause string, value any) {
 		args = append(args, value)
 		predicate += fmt.Sprintf(" AND "+clause, len(args))
@@ -133,3 +133,5 @@ func (r Repository) Count(ctx context.Context, filters ...Filters) (int, error) 
 	err := repository.RecordQueryRow(ctx, r.DB, "SELECT count(*) FROM orders o WHERE "+predicate, args...).Scan(&count)
 	return count, err
 }
+
+const salesOrdersResource = "sales.orders"

@@ -61,11 +61,8 @@ func (r CacheInvalidationRepository) drainBatch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	rows, err := tx.QueryContext(
 		ctx,
 		`SELECT id,resource 

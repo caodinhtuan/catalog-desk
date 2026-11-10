@@ -25,7 +25,7 @@ func (r BrandRepository) Get(ctx context.Context, id int64) (model.Brand, error)
 			ctx,
 			r.DB,
 			"SELECT id,name,created_at,updated_at FROM brands WHERE id=$1 AND "+
-				ResourcePredicate(ctx, "catalog.brands", false),
+				ResourcePredicate(ctx, catalogBrandsResource, false),
 			id,
 		),
 	)
@@ -39,7 +39,7 @@ func (r BrandRepository) List(ctx context.Context, q string, page, size int, ord
 		`SELECT id,name,created_at,updated_at
 				FROM brands 
 				WHERE `+catalogSearch(q, `name::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.brands", false)+
+			ResourcePredicate(ctx, catalogBrandsResource, false)+
 			" ORDER BY "+OrderBy(order, CatalogSortColumns("brands"), "id DESC", "id ASC")+
 			" LIMIT $2 OFFSET $3",
 		q,
@@ -59,29 +59,18 @@ func (r BrandRepository) Count(ctx context.Context, q string) (int, error) {
 		`SELECT count(*) 
 			FROM brands 
 			WHERE `+catalogSearch(q, `name::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.brands", false),
+			ResourcePredicate(ctx, catalogBrandsResource, false),
 		q,
 	).Scan(&n)
 	return n, err
 }
 func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error) {
-	tx, err := r.DB.BeginTx(ctx, nil)
+	ctx, tx, err := beginCatalogSave(ctx, r.DB, catalogBrandsResource, v.ID)
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
-	permission := "catalog.brands:create"
-	if v.ID > 0 {
-		permission = "catalog.brands:update"
-	}
-	ctx, err = RefreshBusinessAuthorization(ctx, tx, permission)
-	if err != nil {
-		return 0, err
-	}
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 
 	var id int64
 	if v.ID == 0 {
@@ -91,7 +80,7 @@ func (r BrandRepository) Save(ctx context.Context, v model.Brand) (int64, error)
 			ctx,
 			tx,
 			"UPDATE brands SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+
-				ResourcePredicate(ctx, "catalog.brands", false)+
+				ResourcePredicate(ctx, catalogBrandsResource, false)+
 				" RETURNING id",
 			v.Name,
 			v.ID,
@@ -109,11 +98,8 @@ func (r BrandRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.brands:delete")
 	if err != nil {
 		return err
@@ -122,7 +108,7 @@ func (r BrandRepository) Delete(ctx context.Context, id int64) error {
 		ctx,
 		tx,
 		"DELETE FROM brands WHERE id=$1 AND "+
-			ResourcePredicate(ctx, "catalog.brands", false),
+			ResourcePredicate(ctx, catalogBrandsResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -130,3 +116,5 @@ func (r BrandRepository) Delete(ctx context.Context, id int64) error {
 	}
 	return commitAndInvalidate(ctx, tx, r.Cache, "brands")
 }
+
+const catalogBrandsResource = "catalog.brands"

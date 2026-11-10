@@ -45,7 +45,7 @@ func (c *Controller) PermissionForm(w http.ResponseWriter, r *http.Request) {
 			Kind:       "permission-form",
 			Permission: p,
 			ID:         p.Code,
-			Action:     shared.AccessAction("/permissions", p.Code),
+			Action:     shared.AccessAction(permissionsPath, p.Code),
 			Values: map[string]string{
 				"slug":        p.Code,
 				"name":        p.Name,
@@ -79,7 +79,7 @@ func (c *Controller) PermissionSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(errs) == 0 {
 		err := (RBAC{DB: c.DB}).SavePermission(r.Context(), shared.CurrentUser(r).ID, p, create)
-		if c.CompleteAccessMutation(w, r, err, "/permissions", "saved") {
+		if c.CompleteAccessMutation(w, r, err, permissionsPath, "saved") {
 			return
 		}
 		field := "name"
@@ -102,7 +102,7 @@ func (c *Controller) PermissionSave(w http.ResponseWriter, r *http.Request) {
 			Kind:       "permission-form",
 			Permission: p,
 			ID:         id,
-			Action:     shared.AccessAction("/permissions", id),
+			Action:     shared.AccessAction(permissionsPath, id),
 			Values: map[string]string{
 				"slug":        code,
 				"name":        p.Name,
@@ -120,7 +120,7 @@ func permissionError(err error) string {
 
 func (c *Controller) PermissionDelete(w http.ResponseWriter, r *http.Request) {
 	err := (RBAC{DB: c.DB}).DeletePermission(r.Context(), shared.CurrentUser(r).ID, r.PathValue("code"))
-	if c.CompleteAccessMutation(w, r, err, "/permissions", "deleted") {
+	if c.CompleteAccessMutation(w, r, err, permissionsPath, "deleted") {
 		return
 	}
 	permissions, e := (repository.PermissionRepository{DB: c.DB}).Permissions(r.Context(), "")
@@ -135,3 +135,5 @@ func (c *Controller) PermissionDelete(w http.ResponseWriter, r *http.Request) {
 		409,
 	)
 }
+
+const permissionsPath = "/permissions"

@@ -2,6 +2,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 )
 
@@ -13,11 +14,8 @@ const TimestampSQL = `to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.
 
 // Collect closes the cursor and propagates row/scan errors.
 func Collect[T any](rows *sql.Rows, scan func(Scanner) (T, error)) ([]T, error) {
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-		}
-	}(rows)
+	// Closing after reading is best effort; iteration errors are returned by Rows.Err.
+	defer func() { _ = rows.Close() }()
 	var out []T
 	for rows.Next() {
 		v, err := scan(rows)
@@ -64,11 +62,8 @@ type Option struct {
 
 // ScanRows builds the shared table projection without feature-specific SQL.
 func ScanRows(rows *sql.Rows, count int) ([]Row, error) {
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-		}
-	}(rows)
+	// Closing after reading is best effort; iteration errors are returned by Rows.Err.
+	defer func() { _ = rows.Close() }()
 	var out []Row
 	for rows.Next() {
 		v := make([]string, count)
@@ -82,4 +77,23 @@ func ScanRows(rows *sql.Rows, count int) ([]Row, error) {
 		out = append(out, Row{ID: v[0], Cells: v[1:]})
 	}
 	return out, rows.Err()
+}
+
+// beginCatalogSave keeps the permission lock and subsequent write in one transaction.
+// The caller owns the returned transaction only after authorization succeeds.
+func beginCatalogSave(ctx context.Context, db *sql.DB, resource string, id int64) (context.Context, *sql.Tx, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return ctx, nil, err
+	}
+	action := "create"
+	if id > 0 {
+		action = "update"
+	}
+	authorized, err := RefreshBusinessAuthorization(ctx, tx, resource+":"+action)
+	if err != nil {
+		_ = tx.Rollback()
+		return ctx, nil, err
+	}
+	return authorized, tx, nil
 }

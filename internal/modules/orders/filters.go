@@ -31,6 +31,17 @@ func ParseFilters(values url.Values) (Filters, map[string]string) {
 			f.CustomerID = id
 		}
 	}
+	parseFilterDates(values, &f, errs)
+	if !f.CreatedFrom.IsZero() && !f.CreatedBefore.IsZero() && f.CreatedFrom.After(f.CreatedBefore) {
+		errs["created_to"] = "End date must be on or after start date."
+	}
+	if !f.CreatedBefore.IsZero() {
+		f.CreatedBefore = f.CreatedBefore.AddDate(0, 0, 1)
+	}
+	return f, errs
+}
+
+func parseFilterDates(values url.Values, f *Filters, errs map[string]string) {
 	zone := time.FixedZone("Asia/Ho_Chi_Minh", 7*60*60)
 	for _, v := range []struct {
 		key string
@@ -45,11 +56,4 @@ func ParseFilters(values url.Values) (Filters, map[string]string) {
 			}
 		}
 	}
-	if !f.CreatedFrom.IsZero() && !f.CreatedBefore.IsZero() && f.CreatedFrom.After(f.CreatedBefore) {
-		errs["created_to"] = "End date must be on or after start date."
-	}
-	if !f.CreatedBefore.IsZero() {
-		f.CreatedBefore = f.CreatedBefore.AddDate(0, 0, 1)
-	}
-	return f, errs
 }

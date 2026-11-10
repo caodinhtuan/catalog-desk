@@ -38,11 +38,8 @@ func (r ReferenceLabels) ForIDs(ctx context.Context, name string, values []strin
 	if err != nil {
 		return nil, err
 	}
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-		}
-	}(rows)
+	// Closing after reading is best effort; iteration errors are returned by Rows.Err.
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id, label string
 		if err := rows.Scan(&id, &label); err != nil {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net"
@@ -52,24 +53,10 @@ func run(ctx context.Context, migrate bool) (result error) {
 			}
 		}
 	}()
-	if migrate {
-		migrationCtx, cancel := context.WithTimeout(ctx, cfg.HTTP.StartupTimeout)
-		defer cancel()
-		if err := migrations.Apply(migrationCtx, db); err != nil {
-			return err
-		}
-		log.App.Info("Database migrations applied")
-		return nil
-	}
-	limiter, err := middleware.NewRateLimiter(cfg.RateLimit, cfg.Redis)
-	if err != nil {
-		return err
-	}
-	defer func(limiter *middleware.RateLimiter) {
-		err := limiter.Close()
-		if err != nil {
-		}
-	}(limiter)
+	return runDatabase(ctx, cfg, db, log, migrate)
+}
+
+func runAuthorized(ctx context.Context, cfg config.Config, db *sql.DB, log *logger.Logger, limiter *middleware.RateLimiter) error {
 	var resolver *authorization.Resolver
 	// Authorization Redis
 	if cfg.Redis.URL != "" {
@@ -112,6 +99,10 @@ func run(ctx context.Context, migrate bool) (result error) {
 		defer resolver.Close()
 	}
 
+	return serve(ctx, cfg, db, log, limiter, resolver)
+}
+
+func serve(ctx context.Context, cfg config.Config, db *sql.DB, log *logger.Logger, limiter *middleware.RateLimiter, resolver *authorization.Resolver) error {
 	// Business cache
 	businessCache, err := cache.New(
 		cfg.DBCache,
@@ -175,4 +166,27 @@ func run(ctx context.Context, migrate bool) (result error) {
 			log.App.Warn("Unable to print startup information", "error", err)
 		}
 	})
+}
+
+func runDatabase(ctx context.Context, cfg config.Config, db *sql.DB, log *logger.Logger, migrate bool) error {
+	if migrate {
+		migrationCtx, cancel := context.WithTimeout(ctx, cfg.HTTP.StartupTimeout)
+		defer cancel()
+		if err := migrations.Apply(migrationCtx, db); err != nil {
+			return err
+		}
+		log.App.Info("Database migrations applied")
+		return nil
+	}
+	limiter, err := middleware.NewRateLimiter(cfg.RateLimit, cfg.Redis)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := limiter.Close(); err != nil {
+			log.App.Error("Failed to close rate limiter", "error", err)
+		}
+	}()
+	return runAuthorized(ctx, cfg, db, log, limiter)
+
 }

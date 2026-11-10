@@ -235,7 +235,7 @@ func Entries(resource string) []string {
 	switch resource {
 	case "workspace_settings":
 		return []string{
-			"workspace:settings",
+			workspaceSettingsKey,
 		}
 
 	case "products":
@@ -263,7 +263,7 @@ func Entries(resource string) []string {
 // isKnownEntry prevents arbitrary cache keys from being passed to Read.
 func isKnownEntry(entry string) bool {
 	switch entry {
-	case "workspace:settings",
+	case workspaceSettingsKey,
 		"options:products:all",
 		"options:products:active",
 		"options:customer_addresses:all",
@@ -285,7 +285,7 @@ func (c *Cache) key(entry string) string {
 }
 
 func (c *Cache) ttl(entry string) time.Duration {
-	if entry == "workspace:settings" {
+	if entry == workspaceSettingsKey {
 		return c.cfg.WorkspaceTTL
 	}
 
@@ -382,45 +382,7 @@ func (c *Cache) read(
 	string,
 	error,
 ) {
-	var token string
-	var payload string
-
-	// Only access Redis when the cache is ready and the retry window passed.
-	if c.ready.Load() && time.Now().UnixNano() >= c.retryAfter.Load() {
-		var random [16]byte
-
-		if _, err := rand.Read(random[:]); err != nil {
-			// Random token generation is not a reason to fail the request.
-			// Skip Redis and fall back to the bounded database loader.
-			c.stats.failures.Add(1)
-
-			c.log.Error(
-				"Failed to generate business cache token; using database fallback",
-				"error", err,
-			)
-		} else {
-			probe, cancel := context.WithTimeout(ctx, c.timeout)
-
-			values, err := readScript.Run(
-				probe,
-				c.client,
-				[]string{c.key(entry)},
-				hex.EncodeToString(random[:]),
-				c.ttl(entry).Milliseconds(),
-				c.cfg.MaxBytes,
-			).Slice()
-
-			cancel()
-
-			if err == nil && len(values) == 2 {
-				token, _ = values[0].(string)
-				payload, _ = values[1].(string)
-			} else {
-				c.redisFailure()
-			}
-		}
-	}
-
+	token, payload := c.readRedis(ctx, entry)
 	if payload != "" && json.Valid([]byte(payload)) {
 		c.stats.hits.Add(1)
 		return []byte(payload), token, nil
@@ -438,63 +400,7 @@ func (c *Cache) read(
 	result := c.group.DoChan(
 		c.key(entry)+":"+token,
 		func() (any, error) {
-			// Bound concurrent database loads.
-			select {
-			case c.loads <- struct{}{}:
-				defer func() {
-					<-c.loads
-				}()
-
-			default:
-				c.stats.rejected.Add(1)
-				return nil, ErrBusy
-			}
-
-			// A canceled HTTP request must not cancel a shared load
-			// needed by other waiters. LoadTimeout still bounds it.
-			loadCtx, cancel := context.WithTimeout(
-				context.WithoutCancel(ctx),
-				c.cfg.LoadTimeout,
-			)
-			defer cancel()
-
-			c.stats.loads.Add(1)
-
-			data, err := load(loadCtx)
-			if err != nil {
-				return nil, err
-			}
-
-			// Only fill the cache if:
-			// - a Redis token was obtained;
-			// - the value is within the configured size limit;
-			// - the cache is still ready.
-			//
-			// fillScript verifies the token so an old database load
-			// cannot overwrite data after invalidation.
-			if token != "" &&
-				len(data) <= c.cfg.MaxBytes &&
-				c.ready.Load() {
-
-				writeCtx, stop := context.WithTimeout(loadCtx, c.timeout)
-
-				_, err = fillScript.Run(
-					writeCtx,
-					c.client,
-					[]string{c.key(entry)},
-					token,
-					data,
-					c.ttl(entry).Milliseconds(),
-				).Result()
-
-				stop()
-
-				if err != nil {
-					c.redisFailure()
-				}
-			}
-
-			return data, nil
+			return c.loadShared(ctx, entry, token, load)
 		},
 	)
 
@@ -650,73 +556,180 @@ func (c *Cache) Start(
 
 	c.lifecycleMu.Unlock()
 
-	go func() {
-		defer c.wg.Done()
+	go c.runWorker(ctx, drain)
+}
 
-		delay := time.Duration(0)
-		wasFailed := false
+func (c *Cache) readRedis(ctx context.Context, entry string) (string, string) {
+	var token string
+	var payload string
 
-		for {
-			timer := time.NewTimer(delay)
+	// Only access Redis when the cache is ready and the retry window passed.
+	if c.ready.Load() && time.Now().UnixNano() >= c.retryAfter.Load() {
+		var random [16]byte
 
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
+		if _, err := rand.Read(random[:]); err != nil {
+			// Random token generation is not a reason to fail the request.
+			// Skip Redis and fall back to the bounded database loader.
+			c.stats.failures.Add(1)
 
-			case <-timer.C:
-			}
-
-			batchCtx, cancel := context.WithTimeout(
-				ctx,
-				c.cfg.LoadTimeout,
+			c.log.Error(
+				"Failed to generate business cache token; using database fallback",
+				"error", err,
 			)
+		} else {
+			probe, cancel := context.WithTimeout(ctx, c.timeout)
 
-			done, backlog, oldest, err := drain(batchCtx)
+			values, err := readScript.Run(
+				probe,
+				c.client,
+				[]string{c.key(entry)},
+				hex.EncodeToString(random[:]),
+				c.ttl(entry).Milliseconds(),
+				c.cfg.MaxBytes,
+			).Slice()
 
 			cancel()
 
-			if backlog >= 0 {
-				c.stats.backlog.Store(backlog)
-				c.stats.oldest.Store(oldest)
-			}
-
-			if err != nil {
-				c.ready.Store(false)
-
-				if !wasFailed && ctx.Err() == nil {
-					c.log.Warn(
-						"Business cache worker unavailable; reads use database fallback",
-						"error", err,
-					)
-				}
-
-				wasFailed = true
-
-				delay = min(
-					max(delay*2, time.Second),
-					30*time.Second,
-				)
-
-				continue
-			}
-
-			if wasFailed {
-				c.log.Info("Business cache worker recovered")
-			}
-
-			wasFailed = false
-
-			if done {
-				c.ready.Store(true)
-				delay = c.cfg.InvalidationInterval
+			if err == nil && len(values) == 2 {
+				token, _ = values[0].(string)
+				payload, _ = values[1].(string)
 			} else {
-				// Do not serve cache hits while invalidation events remain.
-				c.ready.Store(false)
-
-				// Avoid excessive polling while the backlog is being processed.
-				delay = 100 * time.Millisecond
+				c.redisFailure()
 			}
 		}
-	}()
+	}
+
+	return token, payload
 }
+
+func (c *Cache) loadShared(ctx context.Context, entry, token string, load func(context.Context) ([]byte, error)) (any, error) {
+	// Bound concurrent database loads.
+	select {
+	case c.loads <- struct{}{}:
+		defer func() {
+			<-c.loads
+		}()
+
+	default:
+		c.stats.rejected.Add(1)
+		return nil, ErrBusy
+	}
+
+	// A canceled HTTP request must not cancel a shared load
+	// needed by other waiters. LoadTimeout still bounds it.
+	loadCtx, cancel := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		c.cfg.LoadTimeout,
+	)
+	defer cancel()
+
+	c.stats.loads.Add(1)
+
+	data, err := load(loadCtx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Only fill the cache if:
+	// - a Redis token was obtained;
+	// - the value is within the configured size limit;
+	// - the cache is still ready.
+	//
+	// fillScript verifies the token so an old database load
+	// cannot overwrite data after invalidation.
+	if token != "" &&
+		len(data) <= c.cfg.MaxBytes &&
+		c.ready.Load() {
+
+		writeCtx, stop := context.WithTimeout(loadCtx, c.timeout)
+
+		_, err = fillScript.Run(
+			writeCtx,
+			c.client,
+			[]string{c.key(entry)},
+			token,
+			data,
+			c.ttl(entry).Milliseconds(),
+		).Result()
+
+		stop()
+
+		if err != nil {
+			c.redisFailure()
+		}
+	}
+
+	return data, nil
+}
+
+func (c *Cache) runWorker(ctx context.Context, drain func(context.Context) (bool, int64, int64, error)) {
+	defer c.wg.Done()
+
+	delay := time.Duration(0)
+	wasFailed := false
+
+	for {
+		timer := time.NewTimer(delay)
+
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+
+		case <-timer.C:
+		}
+
+		batchCtx, cancel := context.WithTimeout(
+			ctx,
+			c.cfg.LoadTimeout,
+		)
+
+		done, backlog, oldest, err := drain(batchCtx)
+
+		cancel()
+
+		if backlog >= 0 {
+			c.stats.backlog.Store(backlog)
+			c.stats.oldest.Store(oldest)
+		}
+
+		if err != nil {
+			c.ready.Store(false)
+
+			if !wasFailed && ctx.Err() == nil {
+				c.log.Warn(
+					"Business cache worker unavailable; reads use database fallback",
+					"error", err,
+				)
+			}
+
+			wasFailed = true
+
+			delay = min(
+				max(delay*2, time.Second),
+				30*time.Second,
+			)
+
+			continue
+		}
+
+		if wasFailed {
+			c.log.Info("Business cache worker recovered")
+		}
+
+		wasFailed = false
+
+		if done {
+			c.ready.Store(true)
+			delay = c.cfg.InvalidationInterval
+		} else {
+			// Do not serve cache hits while invalidation events remain.
+			c.ready.Store(false)
+
+			// Avoid excessive polling while the backlog is being processed.
+			delay = 100 * time.Millisecond
+		}
+	}
+}
+
+const workspaceSettingsKey = "workspace:settings"

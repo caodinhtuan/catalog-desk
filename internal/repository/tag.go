@@ -27,7 +27,7 @@ func (r TagRepository) Get(ctx context.Context, id int64) (model.Tag, error) {
 			`SELECT id,name,created_at,updated_at
 				FROM tags
 				WHERE id=$1 AND `+
-				ResourcePredicate(ctx, "catalog.tags", false),
+				ResourcePredicate(ctx, catalogTagsResource, false),
 			id,
 		),
 	)
@@ -41,7 +41,7 @@ func (r TagRepository) List(ctx context.Context, q string, page, size int, order
 		`SELECT id,name,created_at,updated_at
 				FROM tags
 				WHERE `+catalogSearch(q, `name::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.tags", false)+
+			ResourcePredicate(ctx, catalogTagsResource, false)+
 			" ORDER BY "+OrderBy(order, CatalogSortColumns("tags"), "id DESC", "id ASC")+
 			" LIMIT $2 OFFSET $3",
 		q,
@@ -59,29 +59,18 @@ func (r TagRepository) Count(ctx context.Context, q string) (int, error) {
 		ctx,
 		r.DB,
 		"SELECT count(*) FROM tags WHERE "+catalogSearch(q, `name::text`)+" AND "+
-			ResourcePredicate(ctx, "catalog.tags", false),
+			ResourcePredicate(ctx, catalogTagsResource, false),
 		q,
 	).Scan(&n)
 	return n, err
 }
 func (r TagRepository) Save(ctx context.Context, v model.Tag) (int64, error) {
-	tx, err := r.DB.BeginTx(ctx, nil)
+	ctx, tx, err := beginCatalogSave(ctx, r.DB, catalogTagsResource, v.ID)
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
-	permission := "catalog.tags:create"
-	if v.ID > 0 {
-		permission = "catalog.tags:update"
-	}
-	ctx, err = RefreshBusinessAuthorization(ctx, tx, permission)
-	if err != nil {
-		return 0, err
-	}
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 
 	var id int64
 	if v.ID == 0 {
@@ -91,7 +80,7 @@ func (r TagRepository) Save(ctx context.Context, v model.Tag) (int64, error) {
 			ctx,
 			tx,
 			"UPDATE tags SET name=$1,updated_at="+TimestampSQL+" WHERE id=$2 AND "+
-				ResourcePredicate(ctx, "catalog.tags", false)+
+				ResourcePredicate(ctx, catalogTagsResource, false)+
 				" RETURNING id",
 			v.Name,
 			v.ID,
@@ -109,11 +98,8 @@ func (r TagRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.tags:delete")
 	if err != nil {
 		return err
@@ -121,7 +107,7 @@ func (r TagRepository) Delete(ctx context.Context, id int64) error {
 	result, err := RecordExec(
 		ctx,
 		tx,
-		"DELETE FROM tags WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.tags", false),
+		"DELETE FROM tags WHERE id=$1 AND "+ResourcePredicate(ctx, catalogTagsResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -129,3 +115,5 @@ func (r TagRepository) Delete(ctx context.Context, id int64) error {
 	}
 	return commitAndInvalidate(ctx, tx, r.Cache, "tags")
 }
+
+const catalogTagsResource = "catalog.tags"

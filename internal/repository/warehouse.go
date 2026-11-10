@@ -25,7 +25,7 @@ func (r WarehouseRepository) Get(ctx context.Context, id int64) (model.Warehouse
 			ctx,
 			r.DB,
 			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
-				ResourcePredicate(ctx, "catalog.warehouses", false),
+				ResourcePredicate(ctx, catalogWarehousesResource, false),
 			id,
 		),
 	)
@@ -42,7 +42,7 @@ func (r WarehouseRepository) List(ctx context.Context, q string, page, size int,
 		`SELECT id,code,name,status,created_at,updated_at 
 				FROM warehouses 
 				WHERE `+catalogSearch(q, `code::text,name::text,status::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.warehouses", false)+
+			ResourcePredicate(ctx, catalogWarehousesResource, false)+
 			" ORDER BY "+OrderBy(order, CatalogSortColumns("warehouses"), "id DESC", "id ASC")+
 			" LIMIT $2 OFFSET $3",
 		q,
@@ -62,7 +62,7 @@ func (r WarehouseRepository) Count(ctx context.Context, q string) (int, error) {
 		`SELECT count(*) 
 		FROM warehouses 
 		WHERE `+catalogSearch(q, `code::text,name::text,status::text`)+` AND `+
-			ResourcePredicate(ctx, "catalog.warehouses", false),
+			ResourcePredicate(ctx, catalogWarehousesResource, false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -72,11 +72,8 @@ func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	permission := "catalog.warehouses:create"
 	if v.ID > 0 {
 		permission = "catalog.warehouses:update"
@@ -101,7 +98,7 @@ func (r WarehouseRepository) Save(ctx context.Context, v model.Warehouse) (int64
 			ctx,
 			tx,
 			"UPDATE warehouses SET code=$1,name=$2,status=$3,updated_at="+TimestampSQL+" WHERE id=$4 AND "+
-				ResourcePredicate(ctx, "catalog.warehouses", false)+
+				ResourcePredicate(ctx, catalogWarehousesResource, false)+
 				" RETURNING id",
 			v.Code,
 			v.Name,
@@ -121,11 +118,8 @@ func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.warehouses:delete")
 	if err != nil {
 		return err
@@ -133,7 +127,7 @@ func (r WarehouseRepository) Delete(ctx context.Context, id int64) error {
 	result, err := RecordExec(
 		ctx,
 		tx,
-		"DELETE FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, "catalog.warehouses", false),
+		"DELETE FROM warehouses WHERE id=$1 AND "+ResourcePredicate(ctx, catalogWarehousesResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {
@@ -148,7 +142,7 @@ func (r Transaction) WarehouseForShare(ctx context.Context, id int64) (model.War
 			ctx,
 			r.Tx,
 			"SELECT id,code,name,status,created_at,updated_at FROM warehouses WHERE id=$1 AND "+
-				ResourcePredicate(ctx, "catalog.warehouses", true)+
+				ResourcePredicate(ctx, catalogWarehousesResource, true)+
 				" FOR SHARE",
 			id,
 		),

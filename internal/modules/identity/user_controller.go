@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -42,8 +43,8 @@ func (c *Controller) UserNew(w http.ResponseWriter, r *http.Request) {
 		r,
 		shared.Page{
 			Title:         "Add team member",
-			Kind:          "user-form",
-			Action:        "/users",
+			Kind:          userFormKind,
+			Action:        usersPath,
 			Values:        map[string]string{"role": "viewer", "status": "active"},
 			SelectedRoles: map[string]bool{"viewer": true},
 			Errors:        map[string]string{},
@@ -79,7 +80,7 @@ func (c *Controller) UserEdit(w http.ResponseWriter, r *http.Request) {
 		r,
 		shared.Page{
 			Title:         "Edit team member",
-			Kind:          "user-form",
+			Kind:          userFormKind,
 			ID:            strconv.FormatInt(id, 10),
 			Action:        "/users/" + strconv.FormatInt(id, 10),
 			Values:        values,
@@ -105,17 +106,9 @@ func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 	}
 	errs := identityErrors(values)
 	roles, roleErr := normalizeUserRoles(r.PostForm["roles"], values["role"])
-	if roleErr != nil {
-		errs["role"] = "Choose at least one valid role (up to 32)."
-	} else {
-		count, err := (repository.RoleRepository{DB: c.DB}).CountCodes(r.Context(), roles)
-		if err != nil {
-			c.Fail(w, r, err)
-			return
-		}
-		if count != len(roles) {
-			errs["role"] = "Choose a valid role."
-		}
+	if err := c.validateSubmittedRoles(r.Context(), roles, roleErr, errs); err != nil {
+		c.Fail(w, r, err)
+		return
 	}
 
 	if values["status"] != "active" && values["status"] != "inactive" {
@@ -127,17 +120,11 @@ func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 			errs["password"] = message
 		}
 	}
-	selected := roles
-	if roleErr != nil {
-		selected = r.PostForm["roles"]
-		if selected == nil {
-			selected = []string{values["role"]}
-		}
-	}
+	selected := userFormRoleSelection(r, roles, roleErr, values["role"])
 	p := shared.Page{
 		Title:         "Add team member",
-		Kind:          "user-form",
-		Action:        "/users",
+		Kind:          userFormKind,
+		Action:        usersPath,
 		Values:        values,
 		SelectedRoles: selectedRoleCodes(selected),
 		Errors:        errs,
@@ -163,25 +150,10 @@ func (c *Controller) UserSave(w http.ResponseWriter, r *http.Request) {
 			Password: password,
 		},
 	)
-	if errors.Is(err, sql.ErrNoRows) {
-		shared.RenderError(w, r, http.StatusNotFound)
+	if c.userSaveFailure(w, r, &p, err) {
 		return
 	}
-	if err != nil {
-		if errors.Is(err, ErrLastAdmin) {
-			p.Error = err.Error()
-			p.Errors["role"] = err.Error()
-		} else if errors.Is(err, ErrForbidden) {
-			c.Render(w, r, shared.Page{Title: "Access restricted", Kind: "forbidden"}, 403)
-			return
-		} else {
-			p.Error = c.UserError(r, err)
-			p.Errors["email"] = "Check that this email is available."
-		}
-		c.Render(w, r, p, 422)
-		return
-	}
-	shared.Redirect(w, r, "/users", "saved")
+	shared.Redirect(w, r, usersPath, "saved")
 }
 
 func selectedRoleCodes(codes []string) map[string]bool {
@@ -190,4 +162,67 @@ func selectedRoleCodes(codes []string) map[string]bool {
 		selected[code] = true
 	}
 	return selected
+}
+
+func (c *Controller) userSaveFailure(w http.ResponseWriter, r *http.Request, p *shared.Page, err error) bool {
+	if errors.Is(err, sql.ErrNoRows) {
+		shared.RenderError(w, r, http.StatusNotFound)
+		return true
+	}
+	if err != nil {
+		if errors.Is(err, ErrLastAdmin) {
+			p.Error = err.Error()
+			p.Errors["role"] = err.Error()
+		} else if errors.Is(err, ErrForbidden) {
+			c.Render(w, r, shared.Page{Title: "Access restricted", Kind: "forbidden"}, 403)
+			return true
+		} else {
+			p.Error = c.UserError(r, err)
+			p.Errors["email"] = "Check that this email is available."
+		}
+		c.Render(w, r, *p, 422)
+		return true
+	}
+	return false
+}
+
+func (c *Controller) validateUserRoleCodes(ctx context.Context, roles []string) (string, error) {
+	count, err := (repository.RoleRepository{DB: c.DB}).CountCodes(ctx, roles)
+	if err != nil {
+		return "", err
+	}
+	if count != len(roles) {
+		return "Choose a valid role.", nil
+	}
+	return "", nil
+}
+
+func userFormRoleSelection(r *http.Request, roles []string, roleErr error, legacy string) []string {
+	selected := roles
+	if roleErr != nil {
+		selected = r.PostForm["roles"]
+		if selected == nil {
+			selected = []string{legacy}
+		}
+	}
+	return selected
+}
+
+const userFormKind = "user-form"
+
+const usersPath = "/users"
+
+func (c *Controller) validateSubmittedRoles(ctx context.Context, roles []string, roleErr error, errs map[string]string) error {
+	if roleErr != nil {
+		errs["role"] = "Choose at least one valid role (up to 32)."
+		return nil
+	}
+	message, err := c.validateUserRoleCodes(ctx, roles)
+	if err != nil {
+		return err
+	}
+	if message != "" {
+		errs["role"] = message
+	}
+	return nil
 }

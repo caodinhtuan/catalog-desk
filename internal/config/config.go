@@ -43,60 +43,11 @@ func Load() (Config, error) {
 	c.Logging.Format = env("LOG_FORMAT", c.Logging.Format)
 	c.Logging.Path = env("LOG_PATH", c.Logging.Path)
 	c.Logging.Timezone = env("LOG_TIMEZONE", c.Logging.Timezone)
-	durations := []struct {
-		key   string
-		value *time.Duration
-	}{
-		{"RATE_LIMIT_WINDOW", &c.RateLimit.Window},
-		{"HTTP_STARTUP_TIMEOUT", &c.HTTP.StartupTimeout},
-		{"HTTP_READ_HEADER_TIMEOUT", &c.HTTP.ReadHeaderTimeout},
-		{"HTTP_READ_TIMEOUT", &c.HTTP.ReadTimeout},
-		{"HTTP_WRITE_TIMEOUT", &c.HTTP.WriteTimeout},
-		{"HTTP_IDLE_TIMEOUT", &c.HTTP.IdleTimeout},
-		{"HTTP_SHUTDOWN_TIMEOUT", &c.HTTP.ShutdownTimeout},
-		{"HTTP_REQUEST_TIMEOUT", &c.HTTP.RequestTimeout},
-		{"HTTP_HEALTH_TIMEOUT", &c.HTTP.HealthTimeout},
-		{"REDIS_TIMEOUT", &c.Redis.Timeout},
-		{"DB_CACHE_WORKSPACE_TTL", &c.DBCache.WorkspaceTTL},
-		{"DB_CACHE_OPTIONS_TTL", &c.DBCache.OptionsTTL},
-		{"DB_CACHE_LOAD_TIMEOUT", &c.DBCache.LoadTimeout},
-		{"DB_CACHE_INVALIDATION_INTERVAL", &c.DBCache.InvalidationInterval},
-		{"DB_CACHE_OUTBOX_OBSERVATION_INTERVAL", &c.DBCache.OutboxObservationInterval},
-		{"DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT", &c.DBCache.OutboxObservationTimeout},
-		{"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout},
-		{"AUTHZ_CACHE_TTL", &c.Redis.TTL},
-		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime},
-		{"DB_CONN_MAX_IDLE_TIME", &c.Database.ConnMaxIdleTime},
+	if err := c.loadDurations(); err != nil {
+		return Config{}, err
 	}
-	for _, setting := range durations {
-		if raw, ok := os.LookupEnv(setting.key); ok {
-			value, err := time.ParseDuration(raw)
-			if err != nil {
-				return Config{}, fmt.Errorf("%s must be a duration with a unit (for example 5s)", setting.key)
-			}
-			*setting.value = value
-		}
-	}
-	for _, setting := range []struct {
-		key   string
-		value *int
-	}{
-		{"RATE_LIMIT_REQUESTS", &c.RateLimit.Requests},
-		{"REDIS_POOL_SIZE", &c.Redis.PoolSize},
-		{"DB_CACHE_MAX_LOADS", &c.DBCache.MaxLoads},
-		{"DB_CACHE_MAX_BYTES", &c.DBCache.MaxBytes},
-		{"AUTHZ_MAX_LOADS", &c.Redis.MaxLoads},
-		{"AUTHZ_MAX_SNAPSHOT_BYTES", &c.Redis.MaxSnapshotBytes},
-		{"DB_MAX_OPEN_CONNS", &c.Database.MaxOpenConns},
-		{"DB_MAX_IDLE_CONNS", &c.Database.MaxIdleConns},
-	} {
-		if raw, ok := os.LookupEnv(setting.key); ok {
-			value, err := strconv.Atoi(raw)
-			if err != nil {
-				return Config{}, fmt.Errorf("%s must be an integer", setting.key)
-			}
-			*setting.value = value
-		}
+	if err := c.loadIntegers(); err != nil {
+		return Config{}, err
 	}
 	if err := c.Validate(); err != nil {
 		return Config{}, err
@@ -143,4 +94,68 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func (c *Config) loadDurations() error {
+	durations := []struct {
+		key   string
+		value *time.Duration
+	}{
+		{"RATE_LIMIT_WINDOW", &c.RateLimit.Window},
+		{"HTTP_STARTUP_TIMEOUT", &c.HTTP.StartupTimeout},
+		{"HTTP_READ_HEADER_TIMEOUT", &c.HTTP.ReadHeaderTimeout},
+		{"HTTP_READ_TIMEOUT", &c.HTTP.ReadTimeout},
+		{"HTTP_WRITE_TIMEOUT", &c.HTTP.WriteTimeout},
+		{"HTTP_IDLE_TIMEOUT", &c.HTTP.IdleTimeout},
+		{"HTTP_SHUTDOWN_TIMEOUT", &c.HTTP.ShutdownTimeout},
+		{"HTTP_REQUEST_TIMEOUT", &c.HTTP.RequestTimeout},
+		{"HTTP_HEALTH_TIMEOUT", &c.HTTP.HealthTimeout},
+		{"REDIS_TIMEOUT", &c.Redis.Timeout},
+		{"DB_CACHE_WORKSPACE_TTL", &c.DBCache.WorkspaceTTL},
+		{"DB_CACHE_OPTIONS_TTL", &c.DBCache.OptionsTTL},
+		{"DB_CACHE_LOAD_TIMEOUT", &c.DBCache.LoadTimeout},
+		{"DB_CACHE_INVALIDATION_INTERVAL", &c.DBCache.InvalidationInterval},
+		{"DB_CACHE_OUTBOX_OBSERVATION_INTERVAL", &c.DBCache.OutboxObservationInterval},
+		{"DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT", &c.DBCache.OutboxObservationTimeout},
+		{"AUTHZ_LOAD_TIMEOUT", &c.Redis.LoadTimeout},
+		{"AUTHZ_CACHE_TTL", &c.Redis.TTL},
+		{"DB_CONN_MAX_LIFETIME", &c.Database.ConnMaxLifetime},
+		{"DB_CONN_MAX_IDLE_TIME", &c.Database.ConnMaxIdleTime},
+	}
+	for _, setting := range durations {
+		if raw, ok := os.LookupEnv(setting.key); ok {
+			value, err := time.ParseDuration(raw)
+			if err != nil {
+				return fmt.Errorf("%s must be a duration with a unit (for example 5s)", setting.key)
+			}
+			*setting.value = value
+		}
+	}
+	return nil
+}
+
+func (c *Config) loadIntegers() error {
+	for _, setting := range []struct {
+		key   string
+		value *int
+	}{
+		{"RATE_LIMIT_REQUESTS", &c.RateLimit.Requests},
+		{"REDIS_POOL_SIZE", &c.Redis.PoolSize},
+		{"DB_CACHE_MAX_LOADS", &c.DBCache.MaxLoads},
+		{"DB_CACHE_MAX_BYTES", &c.DBCache.MaxBytes},
+		{"AUTHZ_MAX_LOADS", &c.Redis.MaxLoads},
+		{"AUTHZ_MAX_SNAPSHOT_BYTES", &c.Redis.MaxSnapshotBytes},
+		{"DB_MAX_OPEN_CONNS", &c.Database.MaxOpenConns},
+		{"DB_MAX_IDLE_CONNS", &c.Database.MaxIdleConns},
+	} {
+		if raw, ok := os.LookupEnv(setting.key); ok {
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				return fmt.Errorf("%s must be an integer", setting.key)
+			}
+			*setting.value = value
+		}
+	}
+
+	return nil
 }

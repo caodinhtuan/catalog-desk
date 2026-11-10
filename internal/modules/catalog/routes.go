@@ -17,12 +17,14 @@ func (c *Controller) RegisterRoutes(routes shared.Routes) {
 				},
 			)
 		}
-		registerResource("GET", "", "catalog."+res.Name+":read", c.List)
-		registerResource("GET", "/new", "catalog."+res.Name+":create", c.NewForm)
-		registerResource("POST", "", "catalog."+res.Name+":create", c.Create)
-		registerResource("GET", "/{id}", "catalog."+res.Name+":read", c.Detail)
-		registerResource("GET", "/{id}/edit", "catalog."+res.Name+":update", c.Edit)
-		registerResource("POST", "/{id}", "catalog."+res.Name+":update", c.Update)
-		registerResource("POST", "/{id}/delete", "catalog."+res.Name+":delete", c.Delete)
+		registerResource("GET", "", catalogResourcePrefix+res.Name+":read", c.List)
+		registerResource("GET", "/new", catalogResourcePrefix+res.Name+":create", c.NewForm)
+		registerResource("POST", "", catalogResourcePrefix+res.Name+":create", c.Create)
+		registerResource("GET", "/{id}", catalogResourcePrefix+res.Name+":read", c.Detail)
+		registerResource("GET", "/{id}/edit", catalogResourcePrefix+res.Name+":update", c.Edit)
+		registerResource("POST", "/{id}", catalogResourcePrefix+res.Name+":update", c.Update)
+		registerResource("POST", "/{id}/delete", catalogResourcePrefix+res.Name+":delete", c.Delete)
 	}
 }
+
+const catalogResourcePrefix = "catalog."

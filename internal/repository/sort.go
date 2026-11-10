@@ -34,15 +34,15 @@ func CatalogSortColumns(resource string) map[string]string {
 	columns := map[string]string{"id": "id"}
 	switch resource {
 	case "categories":
-		columns["name"] = "lower(name)"
+		columns["name"] = lowerNameSQL
 		columns["description"] = "lower(description)"
 	case "brands", "tags":
-		columns["name"] = "lower(name)"
+		columns["name"] = lowerNameSQL
 	case "products":
 		columns["category_id"] = "(SELECT lower(c.name) FROM categories c WHERE c.id=products.category_id)"
 		columns["brand_id"] = "(SELECT lower(b.name) FROM brands b WHERE b.id=products.brand_id)"
 		columns["sku"] = "lower(sku)"
-		columns["name"] = "lower(name)"
+		columns["name"] = lowerNameSQL
 		columns["price_vnd"] = "price_vnd"
 		columns["status"] = "status"
 	case "customers":
@@ -56,7 +56,7 @@ func CatalogSortColumns(resource string) map[string]string {
 		}
 	case "warehouses":
 		columns["code"] = "lower(code)"
-		columns["name"] = "lower(name)"
+		columns["name"] = lowerNameSQL
 		columns["status"] = "status"
 	}
 	return columns
@@ -87,3 +87,5 @@ func PermissionSortColumns() map[string]string {
 		"roles": "(SELECT count(*) FROM role_permissions rp WHERE rp.permission_code=p.code)",
 	}
 }
+
+const lowerNameSQL = "lower(name)"

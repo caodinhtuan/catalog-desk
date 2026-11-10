@@ -31,7 +31,7 @@ func (r orderTx) OrderForUpdate(ctx context.Context, id int64) (model.Order, err
 		`SELECT id,customer_id,warehouse_id,status,total_vnd,recipient_name,phone,address_line,city,created_at,updated_at 
 				FROM orders 
 				WHERE id=$1 AND `+
-			repository.ResourcePredicate(ctx, "sales.orders", false)+
+			repository.ResourcePredicate(ctx, salesOrdersResource, false)+
 			" FOR UPDATE",
 		id,
 	).Scan(

@@ -126,22 +126,8 @@ func decode(data []byte, id int64, v repository.AuthorizationVersion) (projectio
 	if (p.Mode != "granular" && p.Mode != "compatibility") || p.Bindings == nil || p.Roles == nil {
 		return p, errors.New("invalid authorization projection")
 	}
-	seen := map[string]bool{}
-	for _, role := range p.Roles {
-		if role.Code == "" || seen[role.Code] {
-			return p, errors.New("invalid cached role")
-		}
-		seen[role.Code] = true
-		for _, code := range role.Permissions {
-			if code == "" {
-				return p, errors.New("invalid cached grant")
-			}
-		}
-	}
-	for key, b := range p.Bindings {
-		if key != b.Intent() || b.Permission == "" || strings.Contains(b.Permission, "*") {
-			return p, errors.New("invalid cached binding")
-		}
+	if err := validateProjection(p); err != nil {
+		return p, err
 	}
 	return p, nil
 }
@@ -187,48 +173,7 @@ func (r *Resolver) Session(ctx context.Context, raw string) (*model.User, error)
 	// Shared work outlives an individual waiter, but is independently deadline bounded.
 	result := r.group.DoChan(
 		key, func() (any, error) {
-			select {
-			case r.loads <- struct{}{}:
-				defer func() { <-r.loads }()
-			default:
-				r.stats.rejected.Add(1)
-				return nil, ErrBusy
-			}
-			loadCtx, stop := context.WithTimeout(r.lifetime, r.cfg.LoadTimeout)
-			defer stop()
-			r.stats.loads.Add(1)
-			user, version, e := r.source.AuthorizationSnapshot(loadCtx, state.User.ID)
-			if e != nil {
-				return nil, e
-			}
-			if version.Epoch != state.Version.Epoch || version.UserEpoch != state.Version.UserEpoch {
-				return nil, sql.ErrNoRows
-			}
-			b, e := encode(user, version)
-			if e != nil {
-				return nil, e
-			}
-			if len(b) <= r.cfg.MaxSnapshotBytes {
-				// Cache under the version read WITH the snapshot, never under the earlier gate.
-				setCtx, stopSet := context.WithTimeout(loadCtx, r.cfg.Timeout)
-				start := time.Now()
-				e = r.store.Set(
-					setCtx,
-					r.key(user.ID, version),
-					b,
-					r.cfg.TTL+time.Duration(rand.Int64N(int64(r.cfg.TTL/10)+1)),
-				)
-				stopSet()
-				r.stats.redisNanos.Add(uint64(time.Since(start)))
-				if e != nil {
-					r.stats.errors.Add(1)
-				} else {
-					r.stats.bytes.Add(uint64(len(b)))
-				}
-			} else {
-				r.stats.oversized.Add(1)
-			}
-			return loaded{b, version}, nil
+			return r.loadSnapshot(state)
 		},
 	)
 	select {
@@ -252,3 +197,69 @@ func (r *Resolver) Session(ctx context.Context, raw string) (*model.User, error)
 
 // Close cancels bounded background fills after HTTP requests have drained.
 func (r *Resolver) Close() { r.stop() }
+
+func validateProjection(p projection) error {
+	seen := map[string]bool{}
+	for _, role := range p.Roles {
+		if role.Code == "" || seen[role.Code] {
+			return errors.New("invalid cached role")
+		}
+		seen[role.Code] = true
+		for _, code := range role.Permissions {
+			if code == "" {
+				return errors.New("invalid cached grant")
+			}
+		}
+	}
+	for key, b := range p.Bindings {
+		if key != b.Intent() || b.Permission == "" || strings.Contains(b.Permission, "*") {
+			return errors.New("invalid cached binding")
+		}
+	}
+	return nil
+}
+
+func (r *Resolver) loadSnapshot(state repository.SessionState) (any, error) {
+	select {
+	case r.loads <- struct{}{}:
+		defer func() { <-r.loads }()
+	default:
+		r.stats.rejected.Add(1)
+		return nil, ErrBusy
+	}
+	loadCtx, stop := context.WithTimeout(r.lifetime, r.cfg.LoadTimeout)
+	defer stop()
+	r.stats.loads.Add(1)
+	user, version, e := r.source.AuthorizationSnapshot(loadCtx, state.User.ID)
+	if e != nil {
+		return nil, e
+	}
+	if version.Epoch != state.Version.Epoch || version.UserEpoch != state.Version.UserEpoch {
+		return nil, sql.ErrNoRows
+	}
+	b, e := encode(user, version)
+	if e != nil {
+		return nil, e
+	}
+	if len(b) <= r.cfg.MaxSnapshotBytes {
+		// Cache under the version read WITH the snapshot, never under the earlier gate.
+		setCtx, stopSet := context.WithTimeout(loadCtx, r.cfg.Timeout)
+		start := time.Now()
+		e = r.store.Set(
+			setCtx,
+			r.key(user.ID, version),
+			b,
+			r.cfg.TTL+time.Duration(rand.Int64N(int64(r.cfg.TTL/10)+1)),
+		)
+		stopSet()
+		r.stats.redisNanos.Add(uint64(time.Since(start)))
+		if e != nil {
+			r.stats.errors.Add(1)
+		} else {
+			r.stats.bytes.Add(uint64(len(b)))
+		}
+	} else {
+		r.stats.oversized.Add(1)
+	}
+	return loaded{b, version}, nil
+}

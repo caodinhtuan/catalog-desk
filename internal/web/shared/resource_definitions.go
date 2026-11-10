@@ -20,8 +20,8 @@ type Resource struct {
 	Fields                []Field
 }
 
-func TextField(name, label string, max int, required bool) Field {
-	return Field{Name: name, Label: label, Kind: "text", Max: max, Required: required}
+func TextField(name, label string, maxLength int, required bool) Field {
+	return Field{Name: name, Label: label, Kind: "text", Max: maxLength, Required: required}
 }
 func RefField(name, label, resourceName string, required bool) Field {
 	return Field{Name: name, Label: label, Kind: "select", Ref: resourceName, Required: required}
@@ -69,7 +69,7 @@ var Resources = []Resource{
 		"customer",
 		[]Field{
 			TextField("email", "Email", 254, true),
-			TextField("full_name", "Full name", 200, true),
+			TextField("full_name", fullNameLabel, 200, true),
 			StatusField(),
 		},
 	},
@@ -116,47 +116,70 @@ func ValidateFields(r Resource, values map[string]string) map[string]string {
 			}
 			continue
 		}
-		switch {
-		case f.Kind == "number" || (f.Kind == "select" && f.Ref != "status"):
-			n, err := strconv.ParseInt(v, 10, 64)
-			_min := f.Min
-			if f.Kind == "select" {
-				_min = 1
-			}
-			if err != nil || n < _min {
-				errors[f.Name] = fmt.Sprintf("Enter a whole number of at least %d.", _min)
-			}
-		case f.Ref == "status":
-			if v != "active" && v != "inactive" {
-				errors[f.Name] = "Choose active or inactive."
-			}
-		default:
-			if f.Max > 0 && utf8.RuneCountInString(v) > f.Max {
-				errors[f.Name] = fmt.Sprintf("Use at most %d characters.", f.Max)
-			}
-			if f.Name == "sku" || f.Name == "code" {
-				v = strings.ToUpper(v)
-				values[f.Name] = v
-				if len(v) < 3 || strings.IndexFunc(
-					v,
-					func(c rune) bool { return !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') },
-				) >= 0 {
-					errors[f.Name] = "Use 3–32 uppercase letters, digits, or hyphens."
-				}
-			}
-			if f.Name == "email" {
-				a, err := mail.ParseAddress(v)
-				if err != nil || a.Address != v || strings.ContainsAny(v, " \t\r\n") || strings.IndexFunc(
-					v,
-					func(c rune) bool { return c < 32 || c > 126 },
-				) >= 0 {
-					errors[f.Name] = "Enter a valid email address."
-				}
-			}
-			if f.Name == "phone" && utf8.RuneCountInString(v) < 3 {
-				errors[f.Name] = "Use at least 3 characters."
-			}
+		if message := validateField(f, v, values); message != "" {
+			errors[f.Name] = message
 		}
 	}
 	return errors
+}
+
+func validateField(f Field, v string, values map[string]string) string {
+	message := ""
+	switch {
+	case f.Kind == "number" || (f.Kind == "select" && f.Ref != "status"):
+		n, err := strconv.ParseInt(v, 10, 64)
+		minimum := f.Min
+		if f.Kind == "select" {
+			minimum = 1
+		}
+		if err != nil || n < minimum {
+			message = fmt.Sprintf("Enter a whole number of at least %d.", minimum)
+		}
+	case f.Ref == "status":
+		if v != "active" && v != "inactive" {
+			message = "Choose active or inactive."
+		}
+	default:
+		return validateTextField(f, v, values)
+	}
+
+	return message
+}
+
+func validateTextField(f Field, v string, values map[string]string) string {
+	message := ""
+	if f.Max > 0 && utf8.RuneCountInString(v) > f.Max {
+		message = fmt.Sprintf("Use at most %d characters.", f.Max)
+	}
+	if result := validateCodeField(f, v, values); result != "" {
+		message = result
+	}
+	if f.Name == "email" {
+		a, err := mail.ParseAddress(v)
+		if err != nil || a.Address != v || strings.ContainsAny(v, " \t\r\n") || strings.IndexFunc(
+			v,
+			func(c rune) bool { return c < 32 || c > 126 },
+		) >= 0 {
+			message = "Enter a valid email address."
+		}
+	}
+	if f.Name == "phone" && utf8.RuneCountInString(v) < 3 {
+		message = "Use at least 3 characters."
+	}
+	return message
+}
+
+func validateCodeField(f Field, v string, values map[string]string) string {
+	message := ""
+	if f.Name == "sku" || f.Name == "code" {
+		v = strings.ToUpper(v)
+		values[f.Name] = v
+		if len(v) < 3 || strings.IndexFunc(
+			v,
+			func(c rune) bool { return !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') },
+		) >= 0 {
+			message = "Use 3–32 uppercase letters, digits, or hyphens."
+		}
+	}
+	return message
 }

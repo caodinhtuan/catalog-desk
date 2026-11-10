@@ -36,7 +36,7 @@ func (r CustomerAddressRepository) Get(ctx context.Context, id int64) (model.Cus
 			`SELECT id,customer_id,recipient_name,phone,address_line,city,created_at,updated_at 
 			FROM customer_addresses
 			WHERE id=$1 AND `+
-				ResourcePredicate(ctx, "catalog.customer_addresses", false),
+				ResourcePredicate(ctx, catalogCustomerAddressesResource, false),
 			id,
 		),
 	)
@@ -56,7 +56,7 @@ func (r CustomerAddressRepository) List(ctx context.Context, q string, page, siz
 			q,
 			`customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`,
 		)+` AND `+
-			ResourcePredicate(ctx, "catalog.customer_addresses", false)+
+			ResourcePredicate(ctx, catalogCustomerAddressesResource, false)+
 			" ORDER BY "+OrderBy(
 			order,
 			CatalogSortColumns("customer_addresses"),
@@ -83,7 +83,7 @@ func (r CustomerAddressRepository) Count(ctx context.Context, q string) (int, er
 			catalogSearch(
 				q,
 				`customer_id::text,recipient_name::text, phone::text,address_line::text,city::text`,
-			)+` AND `+ResourcePredicate(ctx, "catalog.customer_addresses", false),
+			)+` AND `+ResourcePredicate(ctx, catalogCustomerAddressesResource, false),
 		q,
 	).Scan(&n)
 	return n, err
@@ -93,11 +93,8 @@ func (r CustomerAddressRepository) Save(ctx context.Context, v model.CustomerAdd
 	if err != nil {
 		return 0, err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	permission := "catalog.customer_addresses:create"
 	if v.ID > 0 {
 		permission = "catalog.customer_addresses:update"
@@ -133,7 +130,7 @@ func (r CustomerAddressRepository) Save(ctx context.Context, v model.CustomerAdd
 					    city=$5,
 						updated_at=`+TimestampSQL+` 
 				WHERE id=$6 AND `+
-				ResourcePredicate(ctx, "catalog.customer_addresses", false)+
+				ResourcePredicate(ctx, catalogCustomerAddressesResource, false)+
 				" RETURNING id",
 			v.CustomerID,
 			v.RecipientName,
@@ -155,11 +152,8 @@ func (r CustomerAddressRepository) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "catalog.customer_addresses:delete")
 	if err != nil {
 		return err
@@ -168,7 +162,7 @@ func (r CustomerAddressRepository) Delete(ctx context.Context, id int64) error {
 		ctx,
 		tx,
 		`DELETE FROM customer_addresses WHERE id=$1 AND `+
-			ResourcePredicate(ctx, "catalog.customer_addresses", false),
+			ResourcePredicate(ctx, catalogCustomerAddressesResource, false),
 		id,
 	)
 	if err = Affected(result, err); err != nil {

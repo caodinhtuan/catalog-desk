@@ -174,6 +174,8 @@ go run ./cmd/web
 | `./bin/air -c .air.toml`                          | Build frontend + Go and restart automatically when source changes (local Air binary required). |
 | `make test`                                      | Run unit and database integration tests.                      |
 | `make check`                                     | Run `go vet` and the full test suite with Go's race detector. |
+| `make sonar-report`                              | Generate fresh Go race-test and coverage reports for SonarQube. |
+| `make sonar`                                     | Generate reports, scan Go code and wait for the Quality Gate. |
 | `make build`                                     | Build the executable at `bin/web`.                            |
 | `gofmt -w cmd internal migrations/migrations.go` | Format Go source code.                                        |
 
@@ -181,6 +183,10 @@ Go integration tests load `.env` through the shared test helper and use only `TE
 This works with `go test`, `make test` and `make check`. Integration tests create a unique schema per test,
 apply migrations, and remove that schema afterward. Use only a dedicated disposable test database;
 the test role needs permission to create schemas. If `TEST_DATABASE_URL` is unset, integration tests are skipped.
+
+SonarQube setup, token handling and CI integration: [testing guide](docs/testing/strategy.md#sonarqube-cho-go).
+`make sonar` loads `TEST_DATABASE_URL`, `SONAR_HOST_URL`, `SONAR_TOKEN` from `.env`; exported/CI values take priority.
+A running SonarQube server is required. See `.env.example` for the SonarQube keys.
 
 To run only the transactional business tests:
 
@@ -312,7 +318,8 @@ Main source directories and development files:
 .
 ├── cmd/
 │   ├── web/                         # CLI entry point, application wiring, migrate/run/cleanup
-│   └── seed/                        # CLI for RBAC bootstrap, demo seed and full reset
+│   ├── seed/                        # CLI for RBAC bootstrap, demo seed and full reset
+│   └── sonar/                       # Load dotenv and run SonarQube reports/scanner
 ├── frontend/
 │   ├── src/
 │   │   ├── app/                     # SPA navigation and page lifecycle
@@ -355,6 +362,8 @@ Main source directories and development files:
 │   ├── testutil/                    # Isolated database schemas and shared fixtures
 │   └── ...                          # Go suites grouped by package: repository, web, service, etc.
 ├── docs/                            # Topic overviews, operations, plans and benchmark evidence
+├── scripts/sonar-report.sh           # Generate Go analysis reports against a disposable test DB
+├── sonar-project.properties         # Go scan scope, report paths and Quality Gate settings
 ├── .air.toml                        # Air build/restart/watch configuration
 ├── .env.example                     # Application configuration template
 ├── .env.prometheus.example          # Prometheus authentication environment template

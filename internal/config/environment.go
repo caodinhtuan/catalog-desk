@@ -21,20 +21,7 @@ func LoadEnv() error {
 		filename := filepath.Join(dir, ".env")
 		data, err := os.ReadFile(filename)
 		if err == nil {
-			values, err := godotenv.Parse(bytes.NewReader(data))
-			if err != nil {
-				// Parser errors may include a raw line containing credentials.
-				return fmt.Errorf("parse %s: invalid dotenv syntax", filename)
-			}
-			for key, value := range values {
-				if _, exists := os.LookupEnv(key); exists {
-					continue
-				}
-				if err := os.Setenv(key, value); err != nil {
-					return fmt.Errorf("set environment variable %s: %w", key, err)
-				}
-			}
-			return nil
+			return applyEnv(filename, data)
 		}
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("read %s: %w", filename, err)
@@ -48,4 +35,21 @@ func LoadEnv() error {
 		}
 		dir = parent
 	}
+}
+
+func applyEnv(filename string, data []byte) error {
+	values, err := godotenv.Parse(bytes.NewReader(data))
+	if err != nil {
+		// Parser errors may include a raw line containing credentials.
+		return fmt.Errorf("parse %s: invalid dotenv syntax", filename)
+	}
+	for key, value := range values {
+		if _, exists := os.LookupEnv(key); exists {
+			continue
+		}
+		if err := os.Setenv(key, value); err != nil {
+			return fmt.Errorf("set environment variable %s: %w", key, err)
+		}
+	}
+	return nil
 }

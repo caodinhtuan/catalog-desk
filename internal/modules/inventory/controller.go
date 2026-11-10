@@ -15,21 +15,10 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 	if r.Method == http.MethodPost {
 		values = r.PostForm
 	}
-	filters := map[string]int64{}
-	for _, name := range []string{"warehouse_id", "product_id"} {
-		raw := values.Get(name)
-		if raw == "" {
-			continue
-		}
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || id < 1 {
-			if r.Method == http.MethodGet {
-				shared.RenderError(w, r, http.StatusBadRequest)
-				return
-			}
-			id = -1 // Invalid POST selection must not broaden the table to all balances.
-		}
-		filters[name] = id
+	filters, valid := inventoryFilters(values, r.Method)
+	if !valid {
+		shared.RenderError(w, r, http.StatusBadRequest)
+		return
 	}
 	page, pageSize := shared.Pagination(r)
 	if r.Method == http.MethodPost {
@@ -95,20 +84,7 @@ func (c *Controller) inventoryPage(w http.ResponseWriter, r *http.Request, messa
 		c.Fail(w, r, err)
 		return
 	}
-	p.Start = (page-1)*pageSize + 1
-	p.End = (page-1)*pageSize + min(len(p.Rows), pageSize)
-	if len(p.Rows) == 0 {
-		p.Start = 0
-		p.End = 0
-	}
-
-	if page > 1 {
-		p.Previous = page - 1
-	}
-	if len(p.Rows) > pageSize {
-		p.Rows = p.Rows[:pageSize]
-		p.Next = page + 1
-	}
+	paginateInventory(&p, page, pageSize)
 	c.Render(w, r, p, status)
 }
 func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
@@ -139,4 +115,41 @@ func (c *Controller) Adjust(w http.ResponseWriter, r *http.Request) {
 		query.Set("direction", sort.Direction)
 	}
 	http.Redirect(w, r, "/inventory?"+query.Encode(), http.StatusSeeOther)
+}
+
+func inventoryFilters(values url.Values, method string) (map[string]int64, bool) {
+	filters := map[string]int64{}
+	for _, name := range []string{"warehouse_id", "product_id"} {
+		raw := values.Get(name)
+		if raw == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id < 1 {
+			if method == http.MethodGet {
+				return nil, false
+			}
+			id = -1 // Invalid POST selection must not broaden the table to all balances.
+		}
+		filters[name] = id
+	}
+	return filters, true
+}
+
+func paginateInventory(p *shared.Page, page, pageSize int) {
+	p.Start = (page-1)*pageSize + 1
+	p.End = (page-1)*pageSize + min(len(p.Rows), pageSize)
+	if len(p.Rows) == 0 {
+		p.Start = 0
+		p.End = 0
+	}
+
+	if page > 1 {
+		p.Previous = page - 1
+	}
+	if len(p.Rows) > pageSize {
+		p.Rows = p.Rows[:pageSize]
+		p.Next = page + 1
+	}
+
 }

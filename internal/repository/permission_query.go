@@ -8,13 +8,13 @@ import (
 )
 
 var recordTables = map[string]string{
-	"categories":         "catalog.categories",
-	"brands":             "catalog.brands",
-	"tags":               "catalog.tags",
-	"products":           "catalog.products",
-	"customers":          "catalog.customers",
-	"customer_addresses": "catalog.customer_addresses",
-	"warehouses":         "catalog.warehouses",
+	"categories":         catalogCategoriesResource,
+	"brands":             catalogBrandsResource,
+	"tags":               catalogTagsResource,
+	"products":           catalogProductsResource,
+	"customers":          catalogCustomersResource,
+	"customer_addresses": catalogCustomerAddressesResource,
+	"warehouses":         catalogWarehousesResource,
 	"orders":             "sales.orders",
 }
 
@@ -39,15 +39,15 @@ func operationCode(ctx context.Context, resource string, lookup bool) string {
 }
 func dependency(source, target string) bool {
 	switch source {
-	case "catalog.products":
-		return target == "catalog.categories" || target == "catalog.brands" || target == "catalog.tags"
-	case "catalog.customer_addresses":
-		return target == "catalog.customers"
+	case catalogProductsResource:
+		return target == catalogCategoriesResource || target == catalogBrandsResource || target == catalogTagsResource
+	case catalogCustomerAddressesResource:
+		return target == catalogCustomersResource
 	case "sales.orders":
-		return target == "catalog.customers" || target == "catalog.customer_addresses" ||
-			target == "catalog.warehouses" || target == "catalog.products"
+		return target == catalogCustomersResource || target == catalogCustomerAddressesResource ||
+			target == catalogWarehousesResource || target == catalogProductsResource
 	case "inventory.stock":
-		return target == "catalog.warehouses" || target == "catalog.products"
+		return target == catalogWarehousesResource || target == catalogProductsResource
 	}
 	return false
 }
@@ -125,3 +125,11 @@ func WithRecordPermission(ctx context.Context, code string) context.Context {
 	}
 	return model.WithAuthorization(ctx, user, code)
 }
+
+const catalogCustomerAddressesResource = "catalog.customer_addresses"
+
+const catalogCustomersResource = "catalog.customers"
+
+const catalogProductsResource = "catalog.products"
+
+const catalogWarehousesResource = "catalog.warehouses"

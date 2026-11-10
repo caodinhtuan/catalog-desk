@@ -23,7 +23,7 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	cookies := []*http.Cookie{}
+	var cookies []*http.Cookie
 	if setLocale {
 		cookies = append(cookies, &http.Cookie{Name: "catalog_locale", Value: locale})
 	}
@@ -38,7 +38,10 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 		c.MaxAge = 365 * 86400
 		http.SetCookie(w, c)
 	}
-	path := r.PostForm.Get("return_to")
+	http.Redirect(w, r, preferenceReturnPath(r.PostForm.Get("return_to")), 303)
+}
+
+func preferenceReturnPath(path string) string {
 	// Only allow known local destinations. Ignore absolute and protocol-relative URLs.
 	if len(path) == 0 || path[0] != '/' || (len(path) > 1 && path[1] == '/') {
 		path = "/"
@@ -49,5 +52,5 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	http.Redirect(w, r, path, 303)
+	return path
 }

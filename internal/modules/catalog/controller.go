@@ -54,37 +54,28 @@ func (c *Controller) List(w http.ResponseWriter, r *http.Request) {
 		p.Rows = records[:pageSize]
 		p.Next = page + 1
 	}
-	for i, f := range res.Fields {
-		if f.Ref != "" && f.Ref != "status" {
-			ids := make([]string, 0, len(p.Rows))
-			for _, row := range p.Rows {
-				ids = append(ids, row.Cells[i])
-			}
-			labels, err := (repository.ReferenceLabels{DB: c.DB}).ForIDs(r.Context(), f.Ref, ids)
-			if err != nil {
-				c.Fail(w, r, err)
-				return
-			}
-
-			for j := range p.Rows {
-				if v, ok := labels[p.Rows[j].Cells[i]]; ok {
-					p.Rows[j].Cells[i] = v
-				}
-			}
-		}
+	if err := c.populateReferenceLabels(r.Context(), res, &p); err != nil {
+		c.Fail(w, r, err)
+		return
 	}
 	c.Render(w, r, p, 200)
 }
+
+type formState struct {
+	values  map[string]string
+	errors  map[string]string
+	message string
+}
+
 func (c *Controller) form(
 	w http.ResponseWriter,
 	r *http.Request,
 	res shared.Resource,
 	id string,
-	values map[string]string,
-	errs map[string]string,
-	message string,
+	state formState,
 	status int,
 ) {
+	values, errs, message := state.values, state.errors, state.message
 	p := shared.Page{
 		Title:        "New " + res.Singular,
 		Kind:         "form",
@@ -106,58 +97,14 @@ func (c *Controller) form(
 	if id != "" {
 		action = "update"
 	}
-	p.LookupIntent = "catalog." + res.Name + ":" + action
-	for _, f := range res.Fields {
-		ff := shared.FormField{Field: f, Value: values[f.Name], Error: errs[f.Name]}
-		if f.Kind == "select" {
-			var opts []shared.Option
-			var err error
-			if f.Ref == "status" {
-				opts = shared.StatusOptions()
-			} else {
-				opts, err = c.BoundedOptions(r.Context(), f.Ref, []string{values[f.Name]}, 0, false)
-				ff.LookupURL = shared.LookupURL(p.LookupIntent, f.Ref)
-			}
-			if err != nil {
-				c.Fail(w, r, err)
-				return
-			}
-			ff.Options = opts
-		}
-		p.Fields = append(p.Fields, ff)
+	p.LookupIntent = catalogResourcePrefix + res.Name + ":" + action
+	if err := c.populateFormFields(r.Context(), res, values, errs, &p); err != nil {
+		c.Fail(w, r, err)
+		return
 	}
-	if res.Name == "products" {
-		if r.Method == "POST" {
-			for _, t := range r.PostForm["tags"] {
-				p.SelectedTags[t] = true
-			}
-		} else if id != "" {
-			productID, err := strconv.ParseInt(id, 10, 64)
-			if err != nil {
-				c.Fail(w, r, err)
-				return
-			}
-			tags, err := (repository.ProductRepository{DB: c.DB, Cache: c.Cache}).Tags(r.Context(), productID)
-			if err != nil {
-				c.Fail(w, r, err)
-				return
-			}
-			for _, tag := range tags {
-				p.SelectedTags[tag.Value] = true
-			}
-		}
-	}
-	if res.Name == "products" {
-		ids := []string{}
-		for id := range p.SelectedTags {
-			ids = append(ids, id)
-		}
-		var err error
-		p.Tags, err = c.BoundedOptions(r.Context(), "tags", ids, 0, false)
-		if err != nil {
-			c.Fail(w, r, err)
-			return
-		}
+	if err := c.populateProductTags(r, res, id, &p); err != nil {
+		c.Fail(w, r, err)
+		return
 	}
 
 	c.Render(w, r, p, status)
@@ -167,7 +114,7 @@ func (c *Controller) NewForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c.form(w, r, res, "", map[string]string{"status": "active"}, nil, "", 200)
+	c.form(w, r, res, "", formState{values: map[string]string{"status": "active"}}, 200)
 }
 func (c *Controller) Edit(w http.ResponseWriter, r *http.Request) {
 	res, id, values, ok := c.resourceRecord(w, r)
@@ -175,7 +122,7 @@ func (c *Controller) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c.form(w, r, res, strconv.FormatInt(id, 10), values, nil, "", 200)
+	c.form(w, r, res, strconv.FormatInt(id, 10), formState{values: values}, 200)
 }
 func (c *Controller) load(ctx context.Context, res shared.Resource, id int64) (map[string]string, error) {
 	return c.catalogGet(ctx, res.Name, id)
@@ -208,26 +155,20 @@ func (c *Controller) save(w http.ResponseWriter, r *http.Request, update bool) {
 	}
 	errs := shared.ValidateFields(res, values)
 	if len(errs) > 0 {
-		c.form(w, r, res, idText, values, errs, "Please check the highlighted fields.", 422)
+		c.form(w, r, res, idText, formState{values, errs, "Please check the highlighted fields."}, 422)
 		return
 	}
-	var tags []int64
-	if res.Name == "products" {
-		for _, tag := range r.PostForm["tags"] {
-			n, e := strconv.ParseInt(tag, 10, 64)
-			if e != nil || n < 1 {
-				c.form(w, r, res, idText, values, nil, "Choose valid tags.", 422)
-				return
-			}
-			tags = append(tags, n)
-		}
+	tags, valid := parseProductTags(res.Name, r.PostForm["tags"])
+	if !valid {
+		c.form(w, r, res, idText, formState{values, nil, "Choose valid tags."}, 422)
+		return
 	}
 	_, err = c.catalogSave(r.Context(), res.Name, id, values, tags)
 	if shared.ScopedFailure(w, r, err) {
 		return
 	}
 	if err != nil {
-		c.form(w, r, res, idText, values, constraintErrors(err, res), c.UserError(r, err), 422)
+		c.form(w, r, res, idText, formState{values, constraintErrors(err, res), c.UserError(r, err)}, 422)
 		return
 	}
 	shared.Redirect(w, r, "/"+res.Name, "saved")
@@ -252,7 +193,7 @@ func (c *Controller) Delete(w http.ResponseWriter, r *http.Request) {
 			c.Fail(w, r, e)
 			return
 		}
-		c.form(w, r, res, strconv.FormatInt(id, 10), values, nil, c.UserError(r, err), 409)
+		c.form(w, r, res, strconv.FormatInt(id, 10), formState{values, nil, c.UserError(r, err)}, 409)
 		return
 	}
 	shared.Redirect(w, r, "/"+res.Name, "deleted")
@@ -283,4 +224,103 @@ func constraintErrors(err error, res shared.Resource) map[string]string {
 		}
 	}
 	return out
+}
+
+func (c *Controller) populateReferenceLabels(ctx context.Context, res shared.Resource, p *shared.Page) error {
+	for i, f := range res.Fields {
+		if f.Ref == "" || f.Ref == "status" {
+			continue
+		}
+		{
+			ids := make([]string, 0, len(p.Rows))
+			for _, row := range p.Rows {
+				ids = append(ids, row.Cells[i])
+			}
+			labels, err := (repository.ReferenceLabels{DB: c.DB}).ForIDs(ctx, f.Ref, ids)
+			if err != nil {
+				return err
+			}
+
+			for j := range p.Rows {
+				if v, ok := labels[p.Rows[j].Cells[i]]; ok {
+					p.Rows[j].Cells[i] = v
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (c *Controller) populateFormFields(ctx context.Context, res shared.Resource, values, errs map[string]string, p *shared.Page) error {
+	for _, f := range res.Fields {
+		ff := shared.FormField{Field: f, Value: values[f.Name], Error: errs[f.Name]}
+		if f.Kind == "select" {
+			var opts []shared.Option
+			var err error
+			if f.Ref == "status" {
+				opts = shared.StatusOptions()
+			} else {
+				opts, err = c.BoundedOptions(ctx, f.Ref, []string{values[f.Name]}, 0, false)
+				ff.LookupURL = shared.LookupURL(p.LookupIntent, f.Ref)
+			}
+			if err != nil {
+				return err
+			}
+			ff.Options = opts
+		}
+		p.Fields = append(p.Fields, ff)
+	}
+	return nil
+}
+
+func (c *Controller) populateProductTags(r *http.Request, res shared.Resource, id string, p *shared.Page) error {
+	if res.Name != "products" {
+		return nil
+	}
+	{
+		if r.Method == "POST" {
+			for _, t := range r.PostForm["tags"] {
+				p.SelectedTags[t] = true
+			}
+		} else if id != "" {
+			productID, err := strconv.ParseInt(id, 10, 64)
+			if err != nil {
+				return err
+			}
+			tags, err := (repository.ProductRepository{DB: c.DB, Cache: c.Cache}).Tags(r.Context(), productID)
+			if err != nil {
+				return err
+			}
+			for _, tag := range tags {
+				p.SelectedTags[tag.Value] = true
+			}
+		}
+	}
+	{
+		ids := []string{}
+		for id := range p.SelectedTags {
+			ids = append(ids, id)
+		}
+		var err error
+		p.Tags, err = c.BoundedOptions(r.Context(), "tags", ids, 0, false)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func parseProductTags(resource string, raw []string) ([]int64, bool) {
+	var tags []int64
+	if resource == "products" {
+		for _, tag := range raw {
+			n, e := strconv.ParseInt(tag, 10, 64)
+			if e != nil || n < 1 {
+				return nil, false
+			}
+			tags = append(tags, n)
+		}
+	}
+	return tags, true
 }

@@ -118,17 +118,7 @@ func (a *Base) renderPage(w http.ResponseWriter, r *http.Request, p Page, status
 	}
 	prepareBusinessForm(&p, r)
 	p.Fields = identityFields(p)
-	for i := range p.Fields {
-		p.Fields[i].Locale = p.Locale
-		p.Fields[i].Label = p.T(p.Fields[i].Label)
-		p.Fields[i].Error = p.T(p.Fields[i].Error)
-		p.Fields[i].Help = p.T(p.Fields[i].Help)
-		if p.Fields[i].Ref == "status" || p.Fields[i].Ref == "roles" {
-			for j := range p.Fields[i].Options {
-				p.Fields[i].Options[j].Label = p.T(p.Fields[i].Options[j].Label)
-			}
-		}
-	}
+	translateFields(&p)
 	p.Error = p.T(p.Error)
 	for key, value := range p.Errors {
 		p.Errors[key] = p.T(value)
@@ -183,7 +173,7 @@ func (p Page) FieldLabel(key string) string {
 		}
 	}
 	labels := map[string]string{
-		"email":        "Email address",
+		"email":        emailAddressLabel,
 		"password":     "Password",
 		"warehouse_id": "Warehouse",
 		"product_id":   "Product",
@@ -248,4 +238,19 @@ func (p Page) PolicyName(code string) string {
 		return p.T(name)
 	}
 	return code
+}
+
+func translateFields(p *Page) {
+	for i := range p.Fields {
+		p.Fields[i].Locale = p.Locale
+		p.Fields[i].Label = p.T(p.Fields[i].Label)
+		p.Fields[i].Error = p.T(p.Fields[i].Error)
+		p.Fields[i].Help = p.T(p.Fields[i].Help)
+		if p.Fields[i].Ref == "status" || p.Fields[i].Ref == "roles" {
+			for j := range p.Fields[i].Options {
+				p.Fields[i].Options[j].Label = p.T(p.Fields[i].Options[j].Label)
+			}
+		}
+	}
+
 }

@@ -33,19 +33,7 @@ func ObserveWithErrorLogger(accessLog, errorLog *slog.Logger, next http.Handler)
 			started := time.Now()
 			defer func() {
 				recovered := recover()
-				abort := false
-				if recovered != nil {
-					if recovered == http.ErrAbortHandler {
-						abort = true
-					} else {
-						errorLog.Error("request panicked", "request_id", id)
-						if recorder.status == 0 {
-							shared.RenderError(recorder, r, http.StatusInternalServerError)
-						} else {
-							abort = true
-						}
-					}
-				}
+				abort := recoverResponse(recovered, recorder, r, errorLog, id)
 				status := recorder.status
 				if status == 0 {
 					status = http.StatusOK
@@ -128,4 +116,21 @@ func (w *responseRecorder) ReadFrom(reader io.Reader) (int64, error) {
 	}
 	w.bytes += int(n)
 	return n, err
+}
+
+func recoverResponse(recovered any, recorder *responseRecorder, r *http.Request, errorLog *slog.Logger, id string) bool {
+	abort := false
+	if recovered != nil {
+		if recovered == http.ErrAbortHandler {
+			abort = true
+		} else {
+			errorLog.Error("request panicked", "request_id", id)
+			if recorder.status == 0 {
+				shared.RenderError(recorder, r, http.StatusInternalServerError)
+			} else {
+				abort = true
+			}
+		}
+	}
+	return abort
 }

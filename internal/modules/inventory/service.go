@@ -24,31 +24,16 @@ func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, ke
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = repository.RefreshBusinessAuthorization(ctx, tx, "inventory.stock:adjust")
 	if err != nil {
 		return err
 	}
 
 	store := Transaction{Tx: tx}
-	catalog := repository.Transaction{Tx: tx}
-	w, err := catalog.WarehouseForShare(ctx, warehouse)
-	if err != nil {
+	if err := validateAdjustmentParties(ctx, tx, warehouse, product); err != nil {
 		return err
-	}
-	if w.Status != "active" {
-		return &model.RuleError{Message: "Choose an active warehouse."}
-	}
-	p, err := catalog.ProductForShare(ctx, product)
-	if err != nil {
-		return err
-	}
-	if p.Status != "active" {
-		return &model.RuleError{Message: "Choose an active product."}
 	}
 	// Serialize retries for this warehouse/key, including requests for different products.
 	if err = store.LockAdjustment(ctx, warehouse, key); err != nil {
@@ -64,6 +49,33 @@ func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, ke
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+	if err := applyAdjustment(ctx, store, warehouse, product, delta, key); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func validateAdjustmentParties(ctx context.Context, tx *sql.Tx, warehouse, product int64) error {
+	catalog := repository.Transaction{Tx: tx}
+	w, err := catalog.WarehouseForShare(ctx, warehouse)
+	if err != nil {
+		return err
+	}
+	if w.Status != "active" {
+		return &model.RuleError{Message: "Choose an active warehouse."}
+	}
+	p, err := catalog.ProductForShare(ctx, product)
+	if err != nil {
+		return err
+	}
+	if p.Status != "active" {
+		return &model.RuleError{Message: "Choose an active product."}
+	}
+	return nil
+}
+
+func applyAdjustment(ctx context.Context, store Transaction, warehouse, product, delta int64, key string) error {
+	var err error
 	if err = store.EnsureBalance(ctx, warehouse, product); err != nil {
 		return err
 	}
@@ -89,5 +101,5 @@ func (s Service) Adjust(ctx context.Context, warehouse, product, delta int64, ke
 	); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }

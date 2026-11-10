@@ -60,26 +60,10 @@ func readPacks(source fs.FS) (catalog, error) {
 		if err != nil {
 			return nil, err
 		}
-		var p pack
-		if err = json.Unmarshal(data, &p); err != nil {
-			return nil, fmt.Errorf("locale %s: %w", code, err)
+		p, err := decodePack(code, data)
+		if err != nil {
+			return nil, err
 		}
-		if strings.TrimSpace(p.Name) == "" {
-			return nil, fmt.Errorf("locale %s needs a native name", code)
-		}
-		if p.Direction == "" {
-			p.Direction = "ltr"
-		}
-		if p.Direction != "ltr" && p.Direction != "rtl" {
-			return nil, fmt.Errorf("invalid direction for locale %s", code)
-		}
-		normalized := map[string]string{}
-		for key, value := range p.Messages {
-			if value != "" {
-				normalized[normalize(key)] = value
-			}
-		}
-		p.Messages = normalized
 		values[code] = p
 	}
 	return values, nil
@@ -160,4 +144,29 @@ func Translate(locale, key string) string {
 		return value
 	}
 	return key
+}
+
+func decodePack(code string, data []byte) (pack, error) {
+	var err error
+	var p pack
+	if err = json.Unmarshal(data, &p); err != nil {
+		return pack{}, fmt.Errorf("locale %s: %w", code, err)
+	}
+	if strings.TrimSpace(p.Name) == "" {
+		return pack{}, fmt.Errorf("locale %s needs a native name", code)
+	}
+	if p.Direction == "" {
+		p.Direction = "ltr"
+	}
+	if p.Direction != "ltr" && p.Direction != "rtl" {
+		return pack{}, fmt.Errorf("invalid direction for locale %s", code)
+	}
+	normalized := map[string]string{}
+	for key, value := range p.Messages {
+		if value != "" {
+			normalized[normalize(key)] = value
+		}
+	}
+	p.Messages = normalized
+	return p, nil
 }

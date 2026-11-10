@@ -46,17 +46,7 @@ func (c *Controller) Login(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	u, err := (Identity{DB: c.DB}).Login(r.Context(), email, password, ip)
 	if err != nil {
-		if errors.Is(err, ErrCredentials) || errors.Is(err, ErrThrottled) {
-			p.Error = loginErrorMessage(err)
-			code := 422
-			if errors.Is(err, ErrThrottled) {
-				code = 429
-				w.Header().Set("Retry-After", "900")
-			}
-			c.Render(w, r, p, code)
-		} else {
-			c.Fail(w, r, err)
-		}
+		c.loginFailure(w, r, p, err)
 		return
 	}
 	raw, err := (Identity{DB: c.DB}).NewSession(r.Context(), u.ID, u.CredentialVersion)
@@ -123,4 +113,18 @@ func (c *Controller) Access(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Render(w, r, p, 200)
+}
+
+func (c *Controller) loginFailure(w http.ResponseWriter, r *http.Request, p shared.Page, err error) {
+	if errors.Is(err, ErrCredentials) || errors.Is(err, ErrThrottled) {
+		p.Error = loginErrorMessage(err)
+		code := 422
+		if errors.Is(err, ErrThrottled) {
+			code = 429
+			w.Header().Set("Retry-After", "900")
+		}
+		c.Render(w, r, p, code)
+	} else {
+		c.Fail(w, r, err)
+	}
 }

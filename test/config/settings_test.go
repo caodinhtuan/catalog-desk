@@ -1,6 +1,9 @@
 package config_test
 
 import (
+	"crypto/rand"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,9 +91,18 @@ func TestLoadTypedOverridesAndInvalidValues(t *testing.T) {
 }
 
 func TestRedisConfigurationRejectsUnboundedAndCredentialLeaks(t *testing.T) {
+	// Ephemeral test data: never connect to Redis or use a stored credential.
+	username, password := rand.Text(), rand.Text()
+	invalidScheme := url.URL{
+		Scheme: "https", Host: "example.test", User: url.UserPassword(username, password),
+	}
+	invalidQuery := url.URL{
+		Scheme: "redis", Host: "example.test:6379", Path: "/0",
+		User: url.UserPassword(username, password), RawQuery: "max_retries=99",
+	}
 	for _, change := range []func(*config.RedisConfig){
-		func(c *config.RedisConfig) { c.URL = "https://secret:password@example.test" },
-		func(c *config.RedisConfig) { c.URL = "redis://secret:password@localhost:6379/0?max_retries=99" },
+		func(c *config.RedisConfig) { c.URL = invalidScheme.String() },
+		func(c *config.RedisConfig) { c.URL = invalidQuery.String() },
 		func(c *config.RedisConfig) { c.PoolSize = 0 },
 		func(c *config.RedisConfig) { c.MaxLoads = 0 },
 		func(c *config.RedisConfig) { c.Timeout = 0 },
@@ -101,6 +113,8 @@ func TestRedisConfigurationRejectsUnboundedAndCredentialLeaks(t *testing.T) {
 		change(&c)
 		if e := c.Validate(); e == nil {
 			t.Fatal("invalid Redis config accepted")
+		} else if strings.Contains(e.Error(), username) || strings.Contains(e.Error(), password) {
+			t.Fatal("Redis validation error exposed test credentials")
 		}
 	}
 }

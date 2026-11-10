@@ -17,11 +17,8 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	if err = ApplyTx(ctx, tx); err != nil {
 		return err
 	}
@@ -62,14 +59,7 @@ func ApplyTx(ctx context.Context, tx *sql.Tx) error {
 		if applied[entry.Name()] {
 			continue
 		}
-		body, err := files.ReadFile(entry.Name())
-		if err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, string(body)); err != nil {
-			return fmt.Errorf("migration %s: %w", entry.Name(), err)
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO schema_migrations(version) VALUES($1)`, entry.Name()); err != nil {
+		if err := applyMigration(ctx, tx, entry.Name()); err != nil {
 			return err
 		}
 	}
@@ -82,11 +72,8 @@ func appliedVersions(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-		}
-	}(rows)
+	// Iteration errors are returned by Rows.Err; deferred cleanup is best effort.
+	defer func() { _ = rows.Close() }()
 	applied := make(map[string]bool)
 	for rows.Next() {
 		var version string
@@ -118,6 +105,20 @@ func RequireCurrentTx(ctx context.Context, tx *sql.Tx) error {
 		if _, err = files.ReadFile(version); err != nil {
 			return fmt.Errorf("unavailable migration %q; use the matching binary before seeding", version)
 		}
+	}
+	return nil
+}
+
+func applyMigration(ctx context.Context, tx *sql.Tx, version string) error {
+	body, err := files.ReadFile(version)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, string(body)); err != nil {
+		return fmt.Errorf("migration %s: %w", version, err)
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO schema_migrations(version) VALUES($1)`, version); err != nil {
+		return err
 	}
 	return nil
 }

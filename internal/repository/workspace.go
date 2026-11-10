@@ -29,11 +29,8 @@ func (r WorkspaceRepository) Save(ctx context.Context, v model.WorkspaceSettings
 	if err != nil {
 		return err
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	// Rollback is harmless after commit; preserve the original transaction error.
+	defer func() { _ = tx.Rollback() }()
 	ctx, err = RefreshBusinessAuthorization(ctx, tx, "workspace.settings:update")
 	if err != nil {
 		return err

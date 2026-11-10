@@ -3,9 +3,9 @@ package identity
 import "catalog-desk/internal/web/shared"
 
 func (c *Controller) registerAccessRoutes(routes shared.Routes) {
-	routes.Protected("GET /authorization", "identity.rbac:manage", c.Authorization)
-	routes.Protected("POST /authorization/bindings", "identity.rbac:manage", c.SaveBinding)
-	routes.Protected("POST /authorization/cutover", "identity.rbac:manage", c.Cutover)
+	routes.Protected("GET /authorization", manageRBACPermission, c.Authorization)
+	routes.Protected("POST /authorization/bindings", manageRBACPermission, c.SaveBinding)
+	routes.Protected("POST /authorization/cutover", manageRBACPermission, c.Cutover)
 	routes.Protected("GET /permissions", "identity.permissions:read", c.PermissionsList)
 	routes.Protected("GET /permissions/new", "identity.permissions:create", c.PermissionForm)
 	routes.Protected("GET /permissions/{code}/edit", "identity.permissions:update", c.PermissionForm)
@@ -18,3 +18,5 @@ func (c *Controller) registerAccessRoutes(routes shared.Routes) {
 	routes.Protected("POST /roles/{code}", "identity.roles:update", c.RoleSave)
 	routes.Protected("POST /roles/{code}/delete", "identity.roles:delete", c.RoleDelete)
 }
+
+const manageRBACPermission = "identity.rbac:manage"

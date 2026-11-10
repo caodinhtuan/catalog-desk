@@ -1,5 +1,6 @@
 # Go loads .env. Environment and Make command-line overrides are forwarded automatically.
 TEST_ARGS ?= ./...
+SONAR_SCANNER ?= sonar-scanner
 
 .PHONY: run migrate seed seed-demo seed-reset test test-frontend check build assets css css-watch prometheus-run
 run: assets
@@ -27,6 +28,14 @@ css-watch:
 	npm run watch:css
 build: assets
 	go build -trimpath -o bin/web ./cmd/web
+
+.PHONY: sonar-report sonar-scan sonar
+sonar-report: assets
+	go run ./cmd/sonar report
+sonar-scan:
+	go run ./cmd/sonar scan "$(SONAR_SCANNER)"
+sonar: sonar-report
+	$(MAKE) sonar-scan
 
 prometheus-run:
 	@set -a && \

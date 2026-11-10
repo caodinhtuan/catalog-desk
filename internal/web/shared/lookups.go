@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -84,65 +85,90 @@ func (a *Base) RegisterLookups(routes Routes) {
 			routes.Protected(
 				"GET /lookups/"+binding.Context+"/"+resource,
 				binding.Permission,
-				func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Cache-Control", "no-store")
-					q := r.URL.Query()
-					req := repository.LookupRequest{
-						Query:      q.Get("q"),
-						Cursor:     q.Get("cursor"),
-						ActiveOnly: binding.ActiveProducts,
-					}
-					bad := false
-					for key, values := range q {
-						if len(values) != 1 ||
-							!strings.Contains("|q|limit|cursor|ids|customer_id|", "|"+key+"|") {
-							bad = true
-						}
-					}
-					if raw := q.Get("limit"); raw != "" {
-						n, e := strconv.Atoi(raw)
-						if e != nil || n < 1 || n > 50 {
-							bad = true
-						}
-						req.Limit = n
-					}
-					if raw := q.Get("customer_id"); raw != "" {
-						n, e := strconv.ParseInt(raw, 10, 64)
-						if e != nil || n < 1 {
-							bad = true
-						}
-						req.CustomerID = n
-					}
-					if raw, exists := q["ids"]; exists {
-						for v := range strings.SplitSeq(raw[0], ",") {
-							n, e := strconv.ParseInt(v, 10, 64)
-							if e != nil || n < 1 {
-								bad = true
-							}
-							req.IDs = append(req.IDs, n)
-						}
-					}
-					if len(req.Cursor) > 512 || len(req.IDs) > 50 || len(req.Query) > 800 {
-						bad = true
-					}
-					if bad {
-						http.Error(w, "Invalid lookup request", http.StatusBadRequest)
-						return
-					}
-					// Validation failures are client errors; DB errors retain the normal 500 path.
-					if err := repository.ValidateLookup(resource, req); err != nil {
-						http.Error(w, "Invalid lookup request", http.StatusBadRequest)
-						return
-					}
-					result, err := (repository.LookupRepository{DB: a.DB}).Search(r.Context(), resource, req)
-					if err != nil {
-						a.Fail(w, r, err)
-						return
-					}
-					w.Header().Set("Content-Type", "application/json")
-					_ = json.NewEncoder(w).Encode(result)
-				},
+				a.lookupHandler(binding, resource),
 			)
 		}
 	}
+}
+
+func (a *Base) lookupHandler(binding LookupBinding, resource string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		req, bad := parseLookupRequest(r, binding.ActiveProducts)
+		if bad {
+			http.Error(w, "Invalid lookup request", http.StatusBadRequest)
+			return
+		}
+		// Validation failures are client errors; DB errors retain the normal 500 path.
+		if err := repository.ValidateLookup(resource, req); err != nil {
+			http.Error(w, "Invalid lookup request", http.StatusBadRequest)
+			return
+		}
+		result, err := (repository.LookupRepository{DB: a.DB}).Search(r.Context(), resource, req)
+		if err != nil {
+			a.Fail(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+	}
+}
+
+func parseLookupRequest(r *http.Request, active bool) (repository.LookupRequest, bool) {
+	q := r.URL.Query()
+	req := repository.LookupRequest{
+		Query:      q.Get("q"),
+		Cursor:     q.Get("cursor"),
+		ActiveOnly: active,
+	}
+	bad := false
+	bad = invalidLookupKeys(q)
+	if raw := q.Get("limit"); raw != "" {
+		n, e := strconv.Atoi(raw)
+		if e != nil || n < 1 || n > 50 {
+			bad = true
+		}
+		req.Limit = n
+	}
+	if raw := q.Get("customer_id"); raw != "" {
+		n, e := strconv.ParseInt(raw, 10, 64)
+		if e != nil || n < 1 {
+			bad = true
+		}
+		req.CustomerID = n
+	}
+	if raw, exists := q["ids"]; exists {
+		var invalid bool
+		req.IDs, invalid = parseLookupIDs(raw[0])
+		bad = bad || invalid
+	}
+	if len(req.Cursor) > 512 || len(req.IDs) > 50 || len(req.Query) > 800 {
+		bad = true
+	}
+
+	return req, bad
+}
+
+func parseLookupIDs(raw string) ([]int64, bool) {
+	var ids []int64
+	bad := false
+	for v := range strings.SplitSeq(raw, ",") {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 {
+			bad = true
+		}
+		ids = append(ids, n)
+	}
+	return ids, bad
+}
+
+func invalidLookupKeys(q url.Values) bool {
+	bad := false
+	for key, values := range q {
+		if len(values) != 1 ||
+			!strings.Contains("|q|limit|cursor|ids|customer_id|", "|"+key+"|") {
+			bad = true
+		}
+	}
+	return bad
 }
