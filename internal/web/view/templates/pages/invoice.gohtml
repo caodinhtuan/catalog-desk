@@ -1,0 +1,135 @@
+{{define "invoice-document"}}
+    <!doctype html>
+    <html lang="{{.Locale}}" dir="{{.Language.Direction}}" data-theme="light">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>{{.Title}}</title>
+        <link href="/static/app.css" rel="stylesheet">
+        <script src="/static/invoice.js" defer></script>
+    </head>
+    <body class="invoice-body">
+    <header class="invoice-toolbar">
+        {{if .Invoice}}
+            <a class="btn btn-secondary" href="/orders/{{.Invoice.Order.ID}}">
+                {{template "icon" "arrow-left"}}{{.T "Back to order"}}
+                #{{.Invoice.Order.ID}}
+            </a>
+            <button type="button" class="btn" data-print-invoice hidden>
+                {{template "icon" "printer"}}{{.T "Print / Save PDF"}}
+            </button>
+        {{else}}
+            <a class="btn btn-secondary" href="/orders">
+                {{template "icon" "arrow-left"}}{{.T "Back to orders"}}
+            </a>
+        {{end}}
+        <p>{{.T "Choose a printer or Save as PDF. Use A4 and turn off browser headers and footers for a clean copy."}}</p>
+        <noscript>
+            <p>
+                {{.T "Use your browser's Print menu to print or save this invoice as PDF."}}
+            </p>
+        </noscript>
+    </header>
+    {{if .Error}}
+        <main class="invoice-sheet">
+            <h1>{{.T "Invoice unavailable"}}</h1>
+            <p role="alert">{{.T .Error}}</p>
+        </main>
+    {{else}}
+        {{with .Invoice}}
+            <main class="invoice-sheet" data-invoice-status="{{.Order.Status}}">
+                <header class="invoice-heading">
+                    <div>
+                        <p class="invoice-eyebrow">{{$.T "Seller"}}</p>
+                        <h2 class="invoice-seller">{{.Seller.Name}}</h2>
+                        {{if .Seller.ContactEmail}}<p>{{.Seller.ContactEmail}}</p>{{end}}
+                    </div>
+                    <div>
+                        <h1>{{$.T "Invoice"}}</h1>
+                        <p class="invoice-reference">ORD-{{.Order.ID}}</p>
+                        <p class="invoice-status">
+                            {{if eq .Order.Status "draft"}}
+                                {{$.T "DRAFT"}}
+                            {{else if eq .Order.Status "cancelled"}}
+                                {{$.T "CANCELLED"}}
+                            {{else}}
+                                {{$.T "Confirmed"}}
+                            {{end}}
+                        </p>
+                    </div>
+                </header>
+                {{if eq .Order.Status "draft"}}
+                    <p class="invoice-notice">{{$.T "Draft order. Details and amounts may change."}}</p>
+                {{end}}
+                {{if eq .Order.Status "cancelled"}}
+                    <p class="invoice-notice">{{$.T "Cancelled order. This copy is for reference only."}}</p>
+                {{end}}
+                <div class="invoice-details">
+                    <section>
+                        <h2>{{$.T "Customer & delivery"}}</h2>
+                        <p class="invoice-customer">{{.Order.Customer}}</p>
+                        <p>{{.Order.Recipient}} · {{.Order.Phone}}</p>
+                        <p>{{.Order.Address}}, {{.Order.City}}</p>
+                    </section>
+                    <dl>
+                        <dt>{{$.T "Order created"}}</dt>
+                        <dd>{{datetime .Order.Created $.Locale}}</dd>
+                        <dt>{{$.T "Preview generated"}}</dt>
+                        <dd>{{datetime .Previewed $.Locale}}</dd>
+                        <dt>{{$.T "Warehouse"}}</dt>
+                        <dd>{{.Order.Warehouse}}</dd>
+                    </dl>
+                </div>
+                <div class="invoice-table-scroll" tabindex="0" role="region" aria-label="{{$.T "Invoice items"}}">
+                    <table class="invoice-table">
+                        <caption class="sr-only">{{$.T "Invoice items"}} · ORD-{{.Order.ID}} · {{$.T "VND"}}</caption>
+                        <colgroup>
+                            <col class="invoice-col-number">
+                            <col class="invoice-col-sku">
+                            <col>
+                            <col class="invoice-col-quantity">
+                            <col class="invoice-col-price">
+                            <col class="invoice-col-total">
+                        </colgroup>
+                        <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">{{$.T "SKU"}}</th>
+                            <th scope="col">{{$.T "Product"}}</th>
+                            <th scope="col" class="invoice-numeric">{{$.T "Quantity"}}</th>
+                            <th scope="col" class="invoice-numeric">{{$.T "Unit price"}}</th>
+                            <th scope="col" class="invoice-numeric">{{$.T "Amount"}}</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {{range .Lines}}
+                            <tr>
+                                <td>{{.Number}}</td>
+                                <td>{{.SKU}}</td>
+                                <td>{{.Name}}</td>
+                                <td class="invoice-numeric">{{$.InvoiceMoney .Quantity}}</td>
+                                <td class="invoice-numeric">{{$.InvoiceMoney .UnitPrice}}</td>
+                                <td class="invoice-numeric">{{$.InvoiceMoney .Total}}</td>
+                            </tr>
+                        {{else}}
+                            <tr>
+                                <td colspan="6">{{$.T "This order has no items."}}</td>
+                            </tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <section class="invoice-summary" aria-label="{{$.T "Order total"}}">
+                    <span>{{$.T "Total"}} ({{$.T "VND"}})</span>
+                    <strong>{{$.InvoiceMoney .Order.Total}}</strong>
+                </section>
+                <footer class="invoice-footer">
+                    <p>{{$.T "Order reference copy. Not a tax invoice or proof of payment."}}</p>
+                    <p>{{$.T "Seller and customer names reflect current records. Delivery and item details are saved with the order."}}</p>
+                </footer>
+            </main>
+        {{end}}
+    {{end}}
+    </body>
+    </html>
+{{end}}

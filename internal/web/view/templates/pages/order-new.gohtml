@@ -34,8 +34,10 @@
                     {{end}}
                 </div>
                 <div class="flex justify-end gap-2 border-t px-5 py-4 dark:border-slate-800">
-                    <a class="btn btn-secondary" href='{{.ReadURL "sales.orders:read" "/orders"}}'>{{$.T "Cancel"}}</a>
-                    <button class="btn">{{$.T "Create draft order"}}{{template "icon" "arrow"}}</button>
+                    <a class="btn btn-secondary" href='{{.ReadURL "sales.orders:read" "/orders"}}'>
+                        {{template "icon" "x"}}{{$.T "Cancel"}}
+                    </a>
+                    <button class="btn">{{$.T "Create draft order"}}{{template "icon" "plus"}}</button>
                 </div>
             </form>
         </section>

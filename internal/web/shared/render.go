@@ -50,6 +50,7 @@ type QuantityEdit struct {
 }
 
 type Page struct {
+	Invoice                                   *model.OrderInvoice
 	Sorting, RoleSorting                      repository.Sort
 	SortQuery                                 url.Values
 	LookupIntent                              string

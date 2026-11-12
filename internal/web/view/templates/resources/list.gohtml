@@ -18,7 +18,7 @@
                     <input class="pl-10!" id="q" name="q" placeholder='{{.T "Search"}} {{.T .Resource.Title}}'
                            value="{{.Query}}">
                 </div>
-                <button class="btn btn-secondary">{{$.T "Search"}}</button>
+                <button class="btn btn-secondary">{{template "icon" "search"}}{{$.T "Search"}}</button>
                 {{if .Query}}
                     <a class="text-xs text-slate-500" href="{{.ClearSearchURL}}">
                         {{$.T "Clear"}}

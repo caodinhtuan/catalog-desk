@@ -56,6 +56,16 @@ Mobile rút gọn các nút số trang phụ, giữ trang hiện tại và phầ
 
 ## Các hành vi chính
 
+### Invoice order
+
+Từ danh sách order chọn **View invoice**, hoặc mở order và chọn **Preview invoice**.
+Trang preview khổ A4 hiển thị snapshot sản phẩm, giá, số lượng và địa chỉ giao hàng đã lưu
+trong order cùng tên workspace/khách hàng hiện tại. Nhãn draft/confirmed/cancelled luôn
+hiện dạng text. **In / Lưu PDF** mở print dialog của browser; chọn A4 hoặc **Save as PDF**.
+Tắt browser headers/footers để bỏ ngày và URL do browser tự thêm. Đây là bản tham chiếu order,
+không phải hóa đơn thuế hoặc bằng chứng thanh toán; dữ liệu bên bán/khách hiện tại có thể đổi
+giữa những lần xem lại. Không có file PDF lưu sẵn trên server.
+
 - Pagination giữ filters/page size; mặc định 10, lựa chọn 10/20/50/100.
 - Remote lookup debounce 250ms, abort/generation chống response cũ ghi đè;
   server trả 20 items mặc định, tối đa 50, query tối đa 200 ký tự, hydrate tối đa 50 IDs.

@@ -304,6 +304,7 @@ func TestRouterProtectedEndpoints(t *testing.T) {
 		"GET /orders/new",
 		"POST /orders",
 		"GET /orders/1",
+		"GET /orders/1/invoice",
 		"POST /orders/1/items",
 		"POST /orders/1/confirm",
 		"POST /orders/1/cancel",

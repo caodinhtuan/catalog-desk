@@ -155,7 +155,9 @@
                 {{$.T "Available actions follow your current permissions."}}
             </p>
             {{if .Can "identity.profile:read"}}
-                <a class="btn btn-secondary btn-small" href="/profile">{{$.T "Manage profile"}}</a>
+                <a class="btn btn-secondary btn-small" href="/profile">
+                    {{template "icon" "users"}}{{$.T "Manage profile"}}
+                </a>
             {{end}}
         </section>
     </div>

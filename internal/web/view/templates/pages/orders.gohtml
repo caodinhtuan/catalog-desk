@@ -80,15 +80,15 @@
                         {{end}}
                     </div>
                     <div class="col-span-2 flex gap-2 xl:col-span-1 xl:pt-6">
-                        <button class="btn" type="submit">{{.T "Apply"}}</button>
-                        <a href="/orders" class="btn btn-secondary">{{.T "Clear filters"}}</a>
+                        <button class="btn" type="submit">{{template "icon" "check"}}{{.T "Apply"}}</button>
+                        <a href="/orders" class="btn btn-secondary">{{template "icon" "refresh"}}{{.T "Clear filters"}}</a>
                     </div>
                 </div>
                 <p class="px-4 pb-3 mb-0 text-xs text-slate-500">{{.T "Dates use Vietnam time (UTC+7)."}}</p>
             </details>
         </form>
         <div class="table-container" tabindex="0" role="region" aria-label="{{.T "All orders"}}">
-            <table>
+            <table class="orders-table">
                 <thead>
                 <tr>
                     {{template "sort-header" (.SortHeader "id" "Order")}}
@@ -102,7 +102,7 @@
                 </thead>
                 <tbody>
                 {{range .Rows}}
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <tr data-order-status="{{index .Cells 2}}">
                         <td>
                             <a class="text-xs font-semibold" href="/orders/{{.ID}}">#{{.ID}}</a>
                         </td>
@@ -114,10 +114,18 @@
                         </td>
                         <td class="text-xs text-slate-400">{{ datetime (index .Cells 4) $.Locale}}</td>
                         <td class="text-right">
-                            <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-semibold"
+                            <div class="order-list-actions">
+                            <a class="btn btn-secondary btn-small"
+                               aria-label="{{$.T "View order"}} #{{.ID}}"
                                href="/orders/{{.ID}}">
-                                <span>{{$.T "View order"}}</span> {{template "icon" "arrow"}}
+                                {{template "icon" "orders"}} <span>{{$.T "View order"}}</span>
                             </a>
+                            <a class="btn btn-secondary btn-small"
+                               aria-label="{{$.T "View invoice"}} #{{.ID}}"
+                               href="/orders/{{.ID}}/invoice" data-native-navigation>
+                                {{template "icon" "invoice"}} {{$.T "View invoice"}}
+                            </a>
+                            </div>
                         </td>
                     </tr>
                 {{else}}

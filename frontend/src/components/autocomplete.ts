@@ -1,3 +1,5 @@
+import {setActionButton} from '../shared/button.ts';
+
 export function initializeAutocomplete(_signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || "{}");
     const t = (key: string) => messages[key] || key;
@@ -77,7 +79,7 @@ export function initializeAutocomplete(_signal: AbortSignal): void {
                 button.className = 'autocomplete-option';
                 button.setAttribute('role', 'option');
                 button.setAttribute('aria-selected', String(option.value === select.value));
-                button.textContent = option.label;
+                setActionButton(button, option.label, 'chevron-right');
                 button.addEventListener('pointerdown', event => event.preventDefault());
                 button.addEventListener('click', () => choose(option));
                 list.append(button);

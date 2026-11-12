@@ -6,7 +6,7 @@
         </a>
         {{if .CatalogCan "update"}}
             <a class="btn btn-secondary" href="/{{.Resource.Name}}/{{.ID}}/edit">
-                {{$.T (printf "Edit %s" .Resource.Singular)}}
+                {{template "icon" "edit"}} {{$.T (printf "Edit %s" .Resource.Singular)}}
             </a>
         {{end}}
     </div>

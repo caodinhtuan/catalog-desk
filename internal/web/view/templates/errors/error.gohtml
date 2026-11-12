@@ -41,9 +41,13 @@
                         {{template "icon" "overview"}}{{.T "Back to overview"}}
                     </a>
                     {{if .Retry}}
-                        <a class="btn btn-secondary" href="{{.Path}}">{{.T "Try again"}}</a>
+                        <a class="btn btn-secondary" href="{{.Path}}">
+                            {{template "icon" "refresh"}}{{.T "Try again"}}
+                        </a>
                     {{else}}
-                        <a class="btn btn-secondary" href="/login">{{.T "Sign in"}}</a>
+                        <a class="btn btn-secondary" href="/login">
+                            {{template "icon" "login"}}{{.T "Sign in"}}
+                        </a>
                     {{end}}
                 </div>
             </section>

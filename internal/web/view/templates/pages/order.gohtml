@@ -3,7 +3,12 @@
         <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500" href="/orders">
             {{template "icon" "arrow-left"}} <span>{{$.T "Back to orders"}}</span>
         </a>
-        {{template "status" ($.Status .Order.Status)}}
+        <div class="flex items-center gap-3">
+            <a class="btn btn-secondary btn-small" href="/orders/{{.Order.ID}}/invoice" data-native-navigation>
+                {{template "icon" "invoice"}}{{.T "Preview invoice"}}
+            </a>
+            {{template "status" ($.Status .Order.Status)}}
+        </div>
     </div>
     <div class="mb-5 grid gap-5 lg:grid-cols-2">
         <section class="card p-5">
@@ -74,10 +79,11 @@
                             {{if and (eq $.Order.Status "draft") (eq .Status "active") ($.LineCan "update" .ProductID)}}
                                 {{$invalid := eq $.QuantityEdit.ProductID .ProductID}}
                                 <div data-order-quantity data-quantity="{{.Quantity}}">
-                                    <button type="button" class="order-quantity-value" data-quantity-display
+                                    <button type="button" class="order-quantity-value"
+                                            data-quantity-display
                                             aria-label="{{$.T "Edit quantity"}}: {{.Name}}"
                                             title="{{$.T "Double-click to edit quantity"}}"
-                                            {{if $invalid}}hidden{{end}}>
+                                            {{if $invalid}}hidden{{end}}>{{template "icon" "edit"}}
                                         {{money .Quantity}}
                                     </button>
                                     <form action="/orders/{{$.Order.ID}}/quantity" method="post" data-quantity-form
@@ -89,15 +95,19 @@
                                                 {{$.T "Quantity"}}
                                             </label>
                                             <div class="control-wrap">
-                                                <input id="quantity-{{.ProductID}}" name="quantity" type="number"
-                                                   min="1"
-                                                   max="10000" step="1" required
-                                                   value="{{if $invalid}}
-                                                            {{$.QuantityEdit.Value}}
-                                                        {{else}}
-                                                            {{.Quantity}}
-                                                        {{end}}"
-                                                   data-quantity-input
+                                                <input id="quantity-{{.ProductID}}"
+                                                        name="quantity"
+                                                        type="number"
+                                                        min="1"
+                                                        max="10000"
+                                                        step="1"
+                                                        required
+                                                       data-quantity-input
+                                                       value="{{if $invalid}}
+                                                                {{$.QuantityEdit.Value}}
+                                                            {{else}}
+                                                                {{.Quantity}}
+                                                            {{end}}"
                                                     {{if $invalid}}
                                                     aria-invalid="true" aria-describedby="quantity-error-{{.ProductID}}"
                                                     {{end}}>
@@ -109,9 +119,9 @@
                                             </small>
                                         </div>
                                         <div class="mt-2 flex justify-end gap-1">
-                                            <button type="submit" class="btn btn-small">{{$.T "Save"}}</button>
+                                            <button type="submit" class="btn btn-small">{{template "icon" "save"}}{{$.T "Save"}}</button>
                                             <button type="button" class="btn btn-secondary btn-small"
-                                                    data-quantity-cancel>
+                                                    data-quantity-cancel>{{template "icon" "x"}}
                                                 {{$.T "Cancel"}}
                                             </button>
                                         </div>
@@ -159,7 +169,7 @@
                 <div class="grid gap-x-5 sm:grid-cols-2">
                     {{range .Fields}}{{template "resource-field" .}}{{end}}
                 </div>
-                <button class="btn btn-secondary">{{$.T "Save item"}}</button>
+                <button class="btn btn-secondary">{{template "icon" "save"}}{{$.T "Save item"}}</button>
             </form>
         </section>
     {{end}}
@@ -182,8 +192,7 @@
                            data-edit-product-name></p>
                     </div>
                     <button class="btn btn-secondary btn-small shrink-0" type="button"
-                            data-close-product-status aria-label="{{$.T "Close"}}">×
-                    </button>
+                            data-close-product-status aria-label="{{$.T "Close"}}">{{template "icon" "x"}}</button>
                 </div>
                 {{if index .Values "edit_product_id"}}
                     <p class="notice notice-error" role="alert">{{$.T .Error}}</p>
@@ -223,8 +232,8 @@
                     </p>
                 {{end}}
                 <div class="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-                    <button class="btn btn-secondary" type="button" data-close-product-status>{{$.T "Cancel"}}</button>
-                    <button class="btn" type="submit">{{$.T "Save changes"}}</button>
+                    <button class="btn btn-secondary" type="button" data-close-product-status>{{template "icon" "x"}}{{$.T "Cancel"}}</button>
+                    <button class="btn" type="submit">{{template "icon" "save"}}{{$.T "Save changes"}}</button>
                 </div>
             </form>
         </dialog>
@@ -243,19 +252,19 @@
                 {{if and (eq .Order.Status "draft") (.OrderCan "confirm")}}
                     <form action="/orders/{{.Order.ID}}/confirm" method="post">
                         <input name="csrf" type="hidden" value="{{.CSRF}}">
-                        <button class="btn">{{$.T "Confirm order"}}</button>
+                        <button class="btn">{{template "icon" "check"}}{{$.T "Confirm order"}}</button>
                     </form>
                 {{end}}
                 {{if .OrderCan "cancel"}}
                     <details>
-                        <summary class="btn btn-secondary text-red-600">{{$.T "Cancel order"}}</summary>
+                        <summary class="btn btn-secondary text-red-600">{{template "icon" "x"}}{{$.T "Cancel order"}}</summary>
                         <div class="mt-3 rounded-lg border bg-red-50 p-4 dark:border-red-900">
                             <p class="text-xs dark:text-red-300">
                                 {{$.T "Cancel this order? This action cannot be undone."}}
                             </p>
                             <form action="/orders/{{.Order.ID}}/cancel" method="post">
                                 <input name="csrf" type="hidden" value="{{.CSRF}}">
-                                <button class="btn btn-danger btn-small">{{$.T "Yes, cancel order"}}</button>
+                                <button class="btn btn-danger btn-small">{{template "icon" "x"}}{{$.T "Yes, cancel order"}}</button>
                             </form>
                         </div>
                     </details>

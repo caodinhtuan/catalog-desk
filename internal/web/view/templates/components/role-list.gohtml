@@ -9,10 +9,14 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 {{if .Can "identity.permissions:read"}}
-                    <a class="btn btn-secondary btn-small" href="/permissions">{{.T "Manage permissions"}}</a>
+                    <a class="btn btn-secondary btn-small" href="/permissions">
+                        {{template "icon" "shield"}}{{.T "Manage permissions"}}
+                    </a>
                 {{end}}
                 {{if .AdminCan "identity.roles:create"}}
-                    <a class="btn btn-small" href="/roles/new">{{template "icon" "plus"}}{{.T "Add role"}}</a>
+                    <a class="btn btn-small" href="/roles/new">
+                        {{template "icon" "plus"}}{{.T "Add role"}}
+                    </a>
                 {{end}}
             </div>
         </div>

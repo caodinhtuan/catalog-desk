@@ -20,7 +20,7 @@
                     {{range .Fields}}
                         {{template "resource-field" .}}
                     {{end}}
-                    <button class="btn w-full">{{$.T "Record adjustment"}}</button>
+                    <button class="btn w-full">{{template "icon" "adjust"}}{{$.T "Record adjustment"}}</button>
                 </form>
             </section>
         {{end}}
@@ -42,7 +42,8 @@
                     <div class="field mb-0">
                         <label for="inventory-filter-warehouse">{{.T "Warehouse"}}</label>
                         <div class="control-wrap">
-                            <select id="inventory-filter-warehouse" name="warehouse_id" data-lookup-url="/lookups/inventory-read/warehouses">
+                            <select id="inventory-filter-warehouse" name="warehouse_id"
+                                    data-lookup-url="/lookups/inventory-read/warehouses">
                             <option value="">{{.T "All warehouses"}}</option>
                                 {{range index .Options "warehouses"}}
                                     <option value="{{.Value}}"
@@ -56,7 +57,8 @@
                     <div class="field mb-0">
                         <label for="inventory-filter-product">{{.T "Product"}}</label>
                         <div class="control-wrap">
-                            <select id="inventory-filter-product" name="product_id" data-lookup-url="/lookups/inventory-read/products">
+                            <select id="inventory-filter-product" name="product_id"
+                                    data-lookup-url="/lookups/inventory-read/products">
                             <option value="">{{.T "All products"}}</option>
                                 {{range index .Options "products"}}
                                     <option value="{{.Value}}"
@@ -69,7 +71,9 @@
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-3">
-                    <button class="btn btn-secondary btn-small" type="submit">{{.T "Apply filters"}}</button>
+                    <button class="btn btn-secondary btn-small" type="submit">
+                        {{template "icon" "filter"}}{{.T "Apply filters"}}
+                    </button>
                     <a class="text-xs" href="/inventory" data-inventory-clear>{{.T "Clear filters"}}</a>
                 </div>
                 <p class="mt-3 mb-0 text-xs text-slate-500">

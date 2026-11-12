@@ -1,6 +1,7 @@
 import {numbers} from "../shared/number-format.ts";
 import {formField} from "../shared/dom.ts";
 import type {FormControl} from "../shared/types.ts";
+import {setButtonLabel} from "../shared/button.ts";
 
 export function initializeForms(signal: AbortSignal): void {
 
@@ -186,8 +187,8 @@ export function initializeForms(signal: AbortSignal): void {
             }
             for (const button of form.querySelectorAll<HTMLButtonElement>('button:not([type="button"])')) {
                 button.setAttribute("aria-busy", "true");
-                button.dataset.originalLabel = button.textContent;
-                button.textContent = t(form.getAttribute("action") === "/login" ? "Signing in…" : "Saving…");
+                button.dataset.originalLabel = button.textContent.trim();
+                setButtonLabel(button, t(form.getAttribute("action") === "/login" ? "Signing in…" : "Saving…"));
             }
         });
     }
@@ -207,7 +208,7 @@ export function initializeForms(signal: AbortSignal): void {
         confirmationForms.forEach(syncConfirmation);
         for (const button of document.querySelectorAll<HTMLButtonElement>('button[aria-busy="true"]')) {
             button.removeAttribute("aria-busy");
-            if (button.dataset.originalLabel) button.textContent = button.dataset.originalLabel;
+            if (button.dataset.originalLabel) setButtonLabel(button, button.dataset.originalLabel);
         }
     }, {signal});
 }

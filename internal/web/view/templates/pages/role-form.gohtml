@@ -123,9 +123,11 @@
                 </fieldset>
             </div>
             <div class="flex justify-end gap-2 border-t px-5 py-4">
-                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>{{.T "Cancel"}}</a>
+                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>
+                    {{template "icon" "x"}}{{.T "Cancel"}}
+                </a>
                 {{if .AdminFormCan "identity.roles"}}
-                    <button class="btn">{{.T "Save role"}}</button>
+                    <button class="btn">{{template "icon" "save"}}{{.T "Save role"}}</button>
                 {{end}}
             </div>
         </form>
@@ -148,7 +150,7 @@
                         {{.T "I understand this action cannot be undone."}}
                     </label>
                     <button class="btn btn-danger btn-small" type="submit" data-confirm-submit disabled>
-                        {{.T "Delete role"}}
+                        {{template "icon" "trash"}}{{.T "Delete role"}}
                     </button>
                 </form>
                 {{end}}

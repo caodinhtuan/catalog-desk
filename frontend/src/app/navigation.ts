@@ -1,6 +1,7 @@
 import {app} from "./runtime.ts";
 import {numbers} from "../shared/number-format.ts";
 import {formField, formParameters} from "../shared/dom.ts";
+import {setButtonLabel} from "../shared/button.ts";
 import type {NavigationOptions, ScrollPosition, ScrollState, Theme} from "../shared/types.ts";
 
 export function startNavigation(): void {
@@ -43,7 +44,7 @@ export function startNavigation(): void {
             button.disabled = false;
             delete button.dataset.navigationDisabled;
             button.removeAttribute('aria-busy');
-            if (button.dataset.originalLabel) button.textContent = button.dataset.originalLabel;
+            if (button.dataset.originalLabel) setButtonLabel(button, button.dataset.originalLabel);
         }
     }
 

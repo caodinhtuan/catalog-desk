@@ -16,7 +16,7 @@ async function until(fn) {
         }
         await pause(30);
     }
-    throw Error('Condition timed out');
+    throw new Error('Condition timed out');
 }
 
 let ws;
@@ -32,7 +32,7 @@ try {
         if (!r.id) return;
         const p = pending.get(r.id);
         pending.delete(r.id);
-        r.error ? p.reject(Error(JSON.stringify(r.error))) : p.resolve(r.result);
+        r.error ? p.reject(new Error(JSON.stringify(r.error))) : p.resolve(r.result);
     });
     const call = (method, params = {}) => new Promise((resolve, reject) => {
         const n = ++id;
@@ -41,7 +41,7 @@ try {
     });
     const js = async expression => {
         const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
-        if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails));
+        if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
         return r.result.value;
     };
     const base = process.env.PLAN09_BASE;

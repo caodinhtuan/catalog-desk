@@ -22,9 +22,11 @@
                 </div>
                 <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-4
                 dark:border-slate-800 dark:bg-slate-950">
-                    <a class="btn btn-secondary" href="/{{.Resource.Name}}">{{$.T "Cancel"}}</a>
+                    <a class="btn btn-secondary" href="/{{.Resource.Name}}">
+                        {{template "icon" "x"}}{{$.T "Cancel"}}
+                    </a>
                     <button class="btn">
-                        {{template "icon" "check"}}{{$.T "Save"}} {{$.T .Resource.Singular}}
+                        {{template "icon" "save"}}{{$.T "Save"}} {{$.T .Resource.Singular}}
                     </button>
                 </div>
             </form>
@@ -54,7 +56,7 @@
                             {{$.T "I understand this action cannot be undone."}}
                         </label>
                         <button class="btn btn-danger btn-small" type="submit" data-confirm-submit disabled>
-                            {{$.T "Delete permanently"}}
+                            {{template "icon" "trash"}}{{$.T "Delete permanently"}}
                         </button>
                     </form>
                 </details>

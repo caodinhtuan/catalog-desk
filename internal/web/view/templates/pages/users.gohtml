@@ -21,7 +21,7 @@
                     {{$.T "Search team members"}}
                 </label>
                 <input  id="q" name="q" placeholder='{{$.T "Search name, email or role"}}' value="{{.Query}}">
-                <button class="btn btn-secondary">{{$.T "Search"}}</button>
+                <button class="btn btn-secondary">{{template "icon" "search"}}{{$.T "Search"}}</button>
             </form>
         </div>
         <div class="table-container">

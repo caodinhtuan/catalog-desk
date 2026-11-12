@@ -39,6 +39,13 @@ staging/production deployment nằm ngoài scope. Gate cuối cập nhật trong
 JavaScript/TypeScript đã được cấu hình. Còn pending chạy workflow trên GitHub và bật required check trong branch
 protection.
 
+## Plan mới — 12/11/2026
+
+[11 — Order invoice](order_invoice/plan-11-order-invoice.md): đã triển khai preview A4, action View invoice,
+style order list theo trạng thái và in/lưu PDF; automated checks/build/browser PDF đã pass.
+Plan ghi rõ một bước nghiệm thu thủ công hộp thoại Chrome/Firefox còn chờ; tải PDF trực tiếp và chứng từ
+phát hành bất biến nằm ngoài bản đầu.
+
 ## Thứ tự tiếp tục
 
 Plan **09A–09F** đã hoàn tất local; xem checklist/evidence để review và chuẩn bị release theo deployment gates.

@@ -19,6 +19,8 @@
             bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300
         {{else if or (eq .Value "draft") (eq .Value "manager")}}
             bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300
+        {{else if eq .Value "cancelled"}}
+            bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300
         {{else}}
             bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400
         {{end}}'>
@@ -64,7 +66,7 @@
                         </select>
                     </div>
                 </div>
-                <button class="btn btn-secondary btn-small" data-page-size-apply>{{.T "Apply"}}</button>
+                <button class="btn btn-secondary btn-small" data-page-size-apply>{{template "icon" "check"}}{{.T "Apply"}}</button>
             </form>
             {{if gt .TotalPages 1}}
                 <form class="flex items-center gap-2" method="get" data-page-jump-form>
@@ -90,7 +92,7 @@
                                value="{{.PageNumber}}" min="1" max="{{.TotalPages}}" required>
                     {{end}}
                     <span class="whitespace-nowrap text-xs text-slate-500">{{.T "of"}} {{money .TotalPages}}</span>
-                    <button class="btn btn-secondary btn-small" data-page-jump-apply>{{.T "Go"}}</button>
+                    <button class="btn btn-secondary btn-small" data-page-jump-apply>{{template "icon" "arrow"}}{{.T "Go"}}</button>
                 </form>
             {{end}}
             <nav class="pagination-controls" aria-label='{{.T "Pagination"}}'>

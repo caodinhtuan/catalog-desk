@@ -1,4 +1,5 @@
 import {LookupSearch} from './remote-lookup.ts';
+import {setActionButton} from '../shared/button.ts';
 
 export function initializeTags(signal: AbortSignal): void {
     for (const picker of document.querySelectorAll<HTMLElement>('[data-tag-picker]')) {
@@ -12,7 +13,7 @@ export function initializeTags(signal: AbortSignal): void {
         const selected=document.createElement('div'), results=document.createElement('div'), state=document.createElement('p');
         selected.className=results.className='mt-3 flex max-h-48 flex-wrap gap-2 overflow-y-auto py-1';
         state.setAttribute('role','status');state.className='text-xs text-slate-500';
-        const more=document.createElement('button');more.type='button';more.className='btn btn-secondary btn-small';more.textContent=t('Load more');more.hidden=true;
+        const more=document.createElement('button');more.type='button';more.className='btn btn-secondary btn-small';setActionButton(more,t('Load more'),'chevron-down');more.hidden=true;
         for(const label of picker.querySelectorAll<HTMLElement>('[data-tag-option]')){
             const input=label.querySelector<HTMLInputElement>('input')!;
             if(input.checked)selected.append(label);else label.remove();
@@ -42,9 +43,9 @@ export function initializeTags(signal: AbortSignal): void {
                     const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.name='tags';checkbox.value=item.id;
                     label.append(checkbox,document.createTextNode(item.label));pin(label);results.append(label);
                 }
-                cursor=page.next_cursor||'';more.textContent=t('Load more');more.hidden=!cursor;
+                cursor=page.next_cursor||'';setActionButton(more,t('Load more'),'chevron-down');more.hidden=!cursor;
                 state.textContent=page.items.length?'':t('No results found.');
-            }catch{state.textContent=t('Could not load choices.');more.textContent=t('Retry');more.hidden=false;}
+            }catch{state.textContent=t('Could not load choices.');setActionButton(more,t('Retry'),'refresh');more.hidden=false;}
         }
         search.addEventListener('input',()=>{client.cancel();clearTimeout(timer);query=search.value;cursor='';timer=setTimeout(()=>void load(),250);},{signal});
         more.addEventListener('click',()=>void load(cursor),{signal});

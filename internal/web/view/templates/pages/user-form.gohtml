@@ -20,8 +20,8 @@
                 </p>
                 <div class="grid gap-2 sm:grid-cols-2">
                     {{range index .Options "roles"}}
-                        <label class="flex cursor-pointer items-start gap-2 rounded-lg border
-                        border-slate-200 p-3 text-xs dark:border-slate-700">
+                        <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3
+                        text-xs dark:border-slate-700">
                             <input type="checkbox" name="roles" value="{{.Value}}"
                                    {{if index $.SelectedRoles .Value}}checked{{end}}
                                     {{if not ($.Can "identity.users:manage_roles")}}disabled{{end}}>
@@ -40,9 +40,11 @@
                 {{end}}
             </fieldset>
             <div class="flex justify-end gap-2 border-t px-5 py-4 dark:border-slate-800">
-                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>{{$.T "Cancel"}}</a>
+                <a class="btn btn-secondary" href='{{.ReadURL "identity.users:read" "/users"}}'>
+                    {{template "icon" "x"}}{{$.T "Cancel"}}
+                </a>
                 {{if .AdminFormCan "identity.users"}}
-                    <button class="btn">{{.T "Save team member"}}</button>
+                    <button class="btn">{{template "icon" "save"}}{{.T "Save team member"}}</button>
                 {{end}}
             </div>
         </form>

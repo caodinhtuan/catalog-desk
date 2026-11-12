@@ -31,7 +31,7 @@
                             <input id="cutover-confirm" name="confirmation" required autocomplete="off" pattern="CUTOVER">
                         </div>
                     </div>
-                    <button class="btn" {{if .PolicyMissingBindings}}disabled{{end}}>
+                    <button class="btn" {{if .PolicyMissingBindings}}disabled{{end}}>{{template "icon" "shield"}}
                         {{.T "Switch to granular permissions"}}
                     </button>
                 </form>
@@ -64,7 +64,7 @@
                     <input type="checkbox" name="confirm_binding" value="true" required>
                     {{$.T "Confirm the binding change and its effect on assigned roles."}}
                 </label>
-                <button class="btn">{{$.T "Save changes"}}</button>
+                <button class="btn">{{template "icon" "save"}}{{$.T "Save changes"}}</button>
             </form>
         {{end}}
         <section class="card table-container">

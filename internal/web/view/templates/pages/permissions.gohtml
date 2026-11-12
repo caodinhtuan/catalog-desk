@@ -17,7 +17,7 @@
                 {{template "sort-inputs" .}}
                 <label class="sr-only" for="q">{{.T "Search permissions"}}</label>
                 <input id="q" name="q" value="{{.Query}}" placeholder='{{.T "Search permissions"}}'>
-                <button class="btn btn-secondary">{{.T "Search"}}</button>
+                <button class="btn btn-secondary">{{template "icon" "search"}}{{.T "Search"}}</button>
             </form>
         </div>
         <div class="table-container">

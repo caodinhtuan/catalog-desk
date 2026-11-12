@@ -16,7 +16,9 @@
                 <div class="card-heading">
                     <div>
                         <h2 class="card-title">{{$.T "Personal information"}}</h2>
-                        <p class="mt-1 mb-0 text-xs text-slate-400">{{$.T "How you appear to your team."}}</p>
+                        <p class="mt-1 mb-0 text-xs text-slate-400">
+                            {{$.T "How you appear to your team."}}
+                        </p>
                     </div>
                 </div>
                 <div class="grid gap-x-5 p-5 sm:grid-cols-2">
@@ -45,7 +47,7 @@
                 </div>
             </section>
             <div class="flex justify-end">
-                <button class="btn">{{$.T "Save profile"}}</button>
+                <button class="btn">{{template "icon" "save"}}{{$.T "Save profile"}}</button>
             </div>
         </form>
     </div>

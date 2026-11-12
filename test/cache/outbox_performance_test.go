@@ -12,6 +12,7 @@ import (
 
 	"catalog-desk/internal/repository"
 	"catalog-desk/test/testutil"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )

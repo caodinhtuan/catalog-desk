@@ -17,10 +17,10 @@
             </div>
             <div class="flex justify-end gap-2 border-t px-5 py-4">
                 <a class="btn btn-secondary" href='{{.ReadURL "identity.permissions:read" "/permissions"}}'>
-                    {{.T "Cancel"}}
+                    {{template "icon" "x"}}{{.T "Cancel"}}
                 </a>
                 {{if .AdminFormCan "identity.permissions"}}
-                    <button class="btn">{{.T "Save permission"}}</button>
+                    <button class="btn">{{template "icon" "save"}}{{.T "Save permission"}}</button>
                 {{end}}
             </div>
         </form>
@@ -43,7 +43,7 @@
                             {{.T "I understand this action cannot be undone."}}
                         </label>
                         <button class="btn btn-danger btn-small" data-confirm-submit disabled>
-                            {{.T "Delete permission"}}
+                            {{template "icon" "trash"}}{{.T "Delete permission"}}
                         </button>
                     </form>
                 {{end}}

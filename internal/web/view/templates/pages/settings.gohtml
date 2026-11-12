@@ -47,7 +47,7 @@
             </div>
             <div class="flex justify-end border-t border-slate-100 px-5 py-4">
                 {{if .Can "workspace.settings:update"}}
-                    <button class="btn">{{$.T "Save settings"}}</button>
+                    <button class="btn">{{template "icon" "save"}}{{$.T "Save settings"}}</button>
                 {{end}}
             </div>
         </form>

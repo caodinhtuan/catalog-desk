@@ -1,4 +1,5 @@
 import {type LookupItem, LookupSearch} from './remote-lookup.ts';
+import {setActionButton} from '../shared/button.ts';
 
 export function initializeRemoteAutocomplete(signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || '{}');
@@ -84,7 +85,7 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
                 button.className = 'autocomplete-option';
                 button.setAttribute('role', 'option');
                 button.setAttribute('aria-selected', String(item.id === select.value));
-                button.textContent = item.label;
+                setActionButton(button, item.label, 'chevron-right');
                 button.addEventListener('pointerdown', e => e.preventDefault(), {signal});
                 button.addEventListener('click', () => choose(item), {signal});
                 list.append(button);
@@ -94,7 +95,7 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
                 const more = document.createElement('button');
                 more.type = 'button';
                 more.className = 'autocomplete-option';
-                more.textContent = t('Load more');
+                setActionButton(more, t('Load more'), 'chevron-down');
                 more.addEventListener('pointerdown', e => e.preventDefault(), {signal});
                 more.addEventListener('click', () => void load(cursor), {signal});
                 list.append(more);
@@ -135,7 +136,7 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
                 const retry = document.createElement('button');
                 retry.type = 'button';
                 retry.className = 'autocomplete-option';
-                retry.textContent = t('Retry');
+                setActionButton(retry, t('Retry'), 'refresh');
                 retry.addEventListener('pointerdown', e => e.preventDefault(), {signal});
                 retry.addEventListener('click', () => void load(next), {signal});
                 list.append(retry);

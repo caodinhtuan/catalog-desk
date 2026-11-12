@@ -1,0 +1,56 @@
+@layer components {
+    .orders-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    /* Keep one opaque header layer above the status-colored body while scrolling. */
+    .orders-table thead {
+        @apply sticky top-0 z-20 bg-slate-50 dark:bg-slate-900;
+    }
+
+    .table-container .orders-table thead th {
+        @apply static bg-slate-50 dark:bg-slate-900;
+    }
+
+    .orders-table td, .orders-table th:last-child, .orders-table .table-sort {
+        @apply px-3;
+    }
+
+    .orders-table tbody tr {
+        @apply bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800;
+    }
+
+    .orders-table tbody tr[data-order-status="draft"] {
+        @apply bg-amber-50/50 hover:bg-amber-100/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/40;
+        --order-accent: var(--color-amber-500);
+    }
+
+    .orders-table tbody tr[data-order-status="confirmed"] {
+        @apply bg-emerald-50/50 hover:bg-emerald-100/70 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40;
+        --order-accent: var(--color-emerald-500);
+    }
+
+    .orders-table tbody tr[data-order-status="cancelled"] {
+        @apply bg-red-50/50 hover:bg-red-100/70 dark:bg-red-950/20 dark:hover:bg-red-950/40;
+        --order-accent: var(--color-red-500);
+    }
+
+    .orders-table tbody tr[data-order-status] > td:first-child {
+        border-inline-start: 3px solid var(--order-accent, transparent);
+    }
+
+    .order-list-actions {
+        @apply flex flex-col items-end justify-end gap-1 sm:flex-row sm:gap-2;
+    }
+
+    .order-list-actions a {
+        @apply min-h-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:focus-visible:outline-emerald-400;
+    }
+
+    @media (pointer: coarse) {
+        .order-list-actions a {
+            @apply min-h-11;
+        }
+    }
+}

@@ -13,6 +13,7 @@ func registerAssets(mux *http.ServeMux) {
 		{"/static/favicon.svg", "favicon.svg", "image/svg+xml"},
 		{"/static/app.css", "app.css", "text/css; charset=utf-8"},
 		{"/static/app.js", "app.js", "text/javascript; charset=utf-8"},
+		{"/static/invoice.js", "invoice.js", "text/javascript; charset=utf-8"},
 	} {
 		data := mustAsset(asset.file)
 		mux.HandleFunc(
