@@ -44,77 +44,97 @@ func checkFeature(t *testing.T, root, feature string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		persistence := strings.Contains(entry.Name(), "repository")
-		httpFile := strings.Contains(entry.Name(), "controller") || strings.HasSuffix(
-			entry.Name(),
-			"routes.go",
-		) || entry.Name() == "dependencies.go" || (feature == "identity" && entry.Name() == "account_validation.go")
-		crossImports := map[string]bool{}
-		for _, imp := range source.Imports {
-			value, _ := strconv.Unquote(imp.Path.Value)
-			crossFeature := strings.HasPrefix(value, "catalog-desk/internal/modules/")
-			allowedInventory := feature == "orders" && entry.Name() == "service.go" &&
-				value == "catalog-desk/internal/modules/inventory"
-			if value == "catalog-desk/internal/server" || value == "catalog-desk/internal/service" ||
-				(crossFeature && !allowedInventory) {
-				t.Errorf("forbidden feature dependency in %s: %s", filename, value)
+		checkFeatureSource(t, source, filename, feature, entry.Name())
+	}
+}
+
+func checkFeatureSource(t *testing.T, source *ast.File, filename, feature, name string) {
+	t.Helper()
+	crossImports := checkFeatureImports(t, source, filename, feature, name)
+	checkInventoryTransactions(t, source, filename, crossImports)
+	checkFeatureSQLBoundary(t, source, filename, strings.Contains(name, "repository"))
+}
+
+func checkFeatureImports(t *testing.T, source *ast.File, filename, feature, name string) map[string]bool {
+	t.Helper()
+	httpFile := isFeatureHTTPFile(feature, name)
+	crossImports := map[string]bool{}
+	for _, imp := range source.Imports {
+		value, _ := strconv.Unquote(imp.Path.Value)
+		allowedInventory := feature == "orders" && name == "service.go" && value == "catalog-desk/internal/modules/inventory"
+		if isForbiddenFeatureImport(value, allowedInventory) {
+			t.Errorf("forbidden feature dependency in %s: %s", filename, value)
+		}
+		if allowedInventory {
+			alias := "inventory"
+			if imp.Name != nil {
+				alias = imp.Name.Name
 			}
-			if allowedInventory {
-				name := "inventory"
-				if imp.Name != nil {
-					name = imp.Name.Name
-				}
-				crossImports[name] = true
-			}
-			presentationMapping := feature == "catalog" && entry.Name() == "catalog_mapping.go" &&
-				value == "catalog-desk/internal/web/shared"
-			if !httpFile && !presentationMapping && (value == "net/http" || strings.HasPrefix(
-				value,
-				"catalog-desk/internal/web/",
-			)) {
-				t.Errorf("HTTP dependency outside controller/routes in %s", filename)
+			crossImports[alias] = true
+		}
+		if isForbiddenFeatureHTTPImport(value, feature, name, httpFile) {
+			t.Errorf("HTTP dependency outside controller/routes in %s", filename)
+		}
+	}
+	return crossImports
+}
+
+func isFeatureHTTPFile(feature, name string) bool {
+	return strings.Contains(name, "controller") || strings.HasSuffix(name, "routes.go") || name == "dependencies.go" ||
+		(feature == "identity" && name == "account_validation.go")
+}
+
+func isForbiddenFeatureImport(value string, allowedInventory bool) bool {
+	return value == "catalog-desk/internal/server" || value == "catalog-desk/internal/service" ||
+		(strings.HasPrefix(value, "catalog-desk/internal/modules/") && !allowedInventory)
+}
+
+func isForbiddenFeatureHTTPImport(value, feature, name string, httpFile bool) bool {
+	presentationMapping := feature == "catalog" && name == "catalog_mapping.go" && value == "catalog-desk/internal/web/shared"
+	return !httpFile && !presentationMapping &&
+		(value == "net/http" || strings.HasPrefix(value, "catalog-desk/internal/web/"))
+}
+
+func checkInventoryTransactions(t *testing.T, source *ast.File, filename string, imports map[string]bool) {
+	t.Helper()
+	ast.Inspect(source, func(node ast.Node) bool {
+		selector, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		qualifier, ok := selector.X.(*ast.Ident)
+		if ok && imports[qualifier.Name] && selector.Sel.Name != "Transaction" {
+			t.Errorf("orders may only use inventory.Transaction; found %s in %s", selector.Sel.Name, filename)
+		}
+		return true
+	})
+}
+
+func checkFeatureSQLBoundary(t *testing.T, source *ast.File, filename string, persistence bool) {
+	t.Helper()
+	ast.Inspect(source, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || isURLQuery(selector) {
+			return true
+		}
+		switch selector.Sel.Name {
+		case "QueryContext", "QueryRowContext", "ExecContext", "QueryRow", "Query", "Exec":
+			if !persistence {
+				t.Errorf("SQL outside a repository file in %s", filename)
 			}
 		}
-		ast.Inspect(
-			source, func(node ast.Node) bool {
-				selector, ok := node.(*ast.SelectorExpr)
-				if ok {
-					if qualifier, ok := selector.X.(*ast.Ident); ok && crossImports[qualifier.Name] &&
-						selector.Sel.Name != "Transaction" {
-						t.Errorf(
-							"orders may only use inventory.Transaction; found %s in %s",
-							selector.Sel.Name,
-							filename,
-						)
-					}
-				}
-				return true
-			},
-		)
-		ast.Inspect(
-			source, func(node ast.Node) bool {
-				call, ok := node.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				selector, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok {
-					return true
-				}
-				// net/url's URL.Query() is not a database query.
-				if selector.Sel.Name == "Query" {
-					if receiver, ok := selector.X.(*ast.SelectorExpr); ok && receiver.Sel.Name == "URL" {
-						return true
-					}
-				}
-				switch selector.Sel.Name {
-				case "QueryContext", "QueryRowContext", "ExecContext", "QueryRow", "Query", "Exec":
-					if !persistence {
-						t.Errorf("SQL outside a repository file in %s", filename)
-					}
-				}
-				return true
-			},
-		)
+		return true
+	})
+}
+
+func isURLQuery(selector *ast.SelectorExpr) bool {
+	if selector.Sel.Name != "Query" {
+		return false
 	}
+	receiver, ok := selector.X.(*ast.SelectorExpr)
+	return ok && receiver.Sel.Name == "URL"
 }

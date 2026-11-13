@@ -2,6 +2,7 @@ package migrations_test
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -48,40 +49,42 @@ func TestUnavailableHistoryIsRejectedWithoutModifyingData(t *testing.T) {
 		{"0001_catalog_schema.sql"},
 		{"0001_initial_schema.sql", "0002_unavailable.sql"},
 	} {
-		t.Run(
-			strings.Join(versions, ","), func(t *testing.T) {
-				db := testutil.Database(t)
-				if _, err := db.Exec("INSERT INTO categories(name) VALUES('Keep this record')"); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := db.Exec("DELETE FROM schema_migrations"); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := db.Exec(
-					"INSERT INTO schema_migrations(version) SELECT unnest($1::text[])",
-					versions,
-				); err != nil {
-					t.Fatal(err)
-				}
-				err := migrations.Apply(context.Background(), db)
-				if err == nil || !strings.Contains(err.Error(), "unavailable version") {
-					t.Fatalf("unavailable history was accepted: %v", err)
-				}
-				var history, records int
-				if err := db.QueryRow(
-					`SELECT (SELECT count(*) FROM schema_migrations),
-								   (SELECT count(*) 
-									FROM categories 
-									WHERE name='Keep this record')`,
-				).
-					Scan(&history, &records); err != nil {
-					t.Fatal(err)
-				}
-				if history != len(versions) || records != 1 {
-					t.Fatalf("failed migration changed history/data: %d %d", history, records)
-				}
-			},
-		)
+		t.Run(strings.Join(versions, ","), func(t *testing.T) { assertUnavailableHistoryRejected(t, versions) })
+	}
+}
+
+func assertUnavailableHistoryRejected(t *testing.T, versions []string) {
+	t.Helper()
+	db := testutil.Database(t)
+	insertMigrationFixture(t, db, versions)
+	err := migrations.Apply(context.Background(), db)
+	if err == nil || !strings.Contains(err.Error(), "unavailable version") {
+		t.Fatalf("unavailable history was accepted: %v", err)
+	}
+	assertFailedMigrationPreservedData(t, db, len(versions))
+}
+
+func insertMigrationFixture(t *testing.T, db *sql.DB, versions []string) {
+	t.Helper()
+	if _, err := db.Exec("INSERT INTO categories(name) VALUES('Keep this record')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DELETE FROM schema_migrations"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO schema_migrations(version) SELECT unnest($1::text[])", versions); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertFailedMigrationPreservedData(t *testing.T, db *sql.DB, expectedHistory int) {
+	t.Helper()
+	var history, records int
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM schema_migrations), (SELECT count(*) FROM categories WHERE name='Keep this record')`).Scan(&history, &records); err != nil {
+		t.Fatal(err)
+	}
+	if history != expectedHistory || records != 1 {
+		t.Fatalf("failed migration changed history/data: %d %d", history, records)
 	}
 }
 
@@ -175,6 +178,13 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 
 func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T) {
 	db := testutil.Database(t)
+	prepareGranularUpgradeFixture(t, db)
+	grants, users := countGranularUpgradeFixture(t, db)
+	assertGranularUpgradePreserved(t, db, grants, users)
+}
+
+func prepareGranularUpgradeFixture(t *testing.T, db *sql.DB) {
+	t.Helper()
 	// Remove the later cache layer before reconstructing the actual pre-0005 schema.
 	for _, name := range []string{
 		"bump_user_authorization_version",
@@ -205,6 +215,10 @@ func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T)
 			t.Fatal(err)
 		}
 	}
+}
+
+func countGranularUpgradeFixture(t *testing.T, db *sql.DB) (int, int) {
+	t.Helper()
 	var grants, users int
 	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users)").Scan(
 		&grants,
@@ -212,6 +226,11 @@ func TestGranularExpandPreservesGrantsAndMatchesExecutableRegistry(t *testing.T)
 	); err != nil {
 		t.Fatal(err)
 	}
+	return grants, users
+}
+
+func assertGranularUpgradePreserved(t *testing.T, db *sql.DB, grants, users int) {
+	t.Helper()
 	if err := migrations.Apply(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
@@ -244,20 +263,31 @@ func TestAuthorizationVersionsCoverDatabaseWritePaths(t *testing.T) {
 	if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Version test','versions@example.test','unused','viewer') RETURNING id").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	global := func() int64 {
-		var v int64
-		if err := db.QueryRow("SELECT version FROM authorization_policy").Scan(&v); err != nil {
-			t.Fatal(err)
-		}
-		return v
+	assertGlobalAuthorizationVersionsIncrement(t, db)
+	assertUserAuthorizationVersionsIncrement(t, db, id)
+	assertAuthorizationVersionRollback(t, db, id)
+}
+
+func readGlobalAuthorizationVersion(t *testing.T, db *sql.DB) int64 {
+	t.Helper()
+	var version int64
+	if err := db.QueryRow("SELECT version FROM authorization_policy").Scan(&version); err != nil {
+		t.Fatal(err)
 	}
-	user := func() int64 {
-		var v int64
-		if err := db.QueryRow("SELECT authorization_version FROM users WHERE id=$1", id).Scan(&v); err != nil {
-			t.Fatal(err)
-		}
-		return v
+	return version
+}
+
+func readUserAuthorizationVersion(t *testing.T, db *sql.DB, id int64) int64 {
+	t.Helper()
+	var version int64
+	if err := db.QueryRow("SELECT authorization_version FROM users WHERE id=$1", id).Scan(&version); err != nil {
+		t.Fatal(err)
 	}
+	return version
+}
+
+func assertGlobalAuthorizationVersionsIncrement(t *testing.T, db *sql.DB) {
+	t.Helper()
 	for _, stmt := range []string{
 		"UPDATE roles SET name=name WHERE code='viewer'",
 		"UPDATE permissions SET name=name WHERE code='read'",
@@ -266,36 +296,45 @@ func TestAuthorizationVersionsCoverDatabaseWritePaths(t *testing.T) {
 		"UPDATE authorization_policy SET mode='granular'",
 		"TRUNCATE role_permissions",
 	} {
-		before := global()
+		before := readGlobalAuthorizationVersion(t, db)
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
-		if global() <= before {
+		if readGlobalAuthorizationVersion(t, db) <= before {
 			t.Fatalf("global version not bumped: %s", stmt)
 		}
 	}
+}
+
+func assertUserAuthorizationVersionsIncrement(t *testing.T, db *sql.DB, id int64) {
+	t.Helper()
 	for _, stmt := range []string{
 		"UPDATE users SET is_active=false WHERE id=$1",
 		"UPDATE users SET password_hash='changed' WHERE id=$1",
 		"INSERT INTO user_roles(user_id,role_code) VALUES($1,'manager')",
 		"DELETE FROM user_roles WHERE user_id=$1 AND role_code='manager'",
 	} {
-		before := user()
+		before := readUserAuthorizationVersion(t, db, id)
 		if _, err := db.Exec(stmt, id); err != nil {
 			t.Fatal(err)
 		}
-		if user() <= before {
+		if readUserAuthorizationVersion(t, db, id) <= before {
 			t.Fatalf("user version not bumped: %s", stmt)
 		}
 	}
-	before := user()
+	before := readUserAuthorizationVersion(t, db, id)
 	if _, err := db.Exec("TRUNCATE user_roles"); err != nil {
 		t.Fatal(err)
 	}
-	if user() <= before {
+	if readUserAuthorizationVersion(t, db, id) <= before {
 		t.Fatal("user roles truncate missed invalidation")
 	}
-	beforeGlobal, beforeUser := global(), user()
+}
+
+func assertAuthorizationVersionRollback(t *testing.T, db *sql.DB, id int64) {
+	t.Helper()
+	beforeGlobal := readGlobalAuthorizationVersion(t, db)
+	beforeUser := readUserAuthorizationVersion(t, db, id)
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +345,7 @@ func TestAuthorizationVersionsCoverDatabaseWritePaths(t *testing.T) {
 	if err = tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if global() != beforeGlobal || user() != beforeUser {
+	if readGlobalAuthorizationVersion(t, db) != beforeGlobal || readUserAuthorizationVersion(t, db, id) != beforeUser {
 		t.Fatal("version escaped rollback")
 	}
 }

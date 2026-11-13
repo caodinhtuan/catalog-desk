@@ -1,6 +1,8 @@
 package repository_test
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"testing"
 
@@ -89,6 +91,13 @@ func TestEveryAdvertisedSortColumnExecutes(t *testing.T) {
 	db := testutil.Database(t)
 	ctx := testutil.SystemContext()
 	f := testutil.Seed(t, db)
+	assertAdvertisedCatalogSorts(t, db, ctx)
+	assertAdvertisedIdentitySorts(t, db, ctx)
+	assertNumericSortOrdering(t, db, ctx, f)
+}
+
+func assertAdvertisedCatalogSorts(t *testing.T, db *sql.DB, ctx context.Context) {
+	t.Helper()
 	// Column expressions, correlated label projections and aggregate fields all
 	// execute against real PostgreSQL, including repositories with an empty list.
 	for _, resource := range []string{
@@ -101,29 +110,38 @@ func TestEveryAdvertisedSortColumnExecutes(t *testing.T) {
 		"warehouses",
 	} {
 		for key := range repository.CatalogSortColumns(resource) {
-			sort := repository.Sort{Column: key, Direction: "asc"}
-			var err error
-			switch resource {
-			case "categories":
-				_, err = (repository.CategoryRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "brands":
-				_, err = (repository.BrandRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "tags":
-				_, err = (repository.TagRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "products":
-				_, err = (repository.ProductRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "customers":
-				_, err = (repository.CustomerRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "customer_addresses":
-				_, err = (repository.CustomerAddressRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			case "warehouses":
-				_, err = (repository.WarehouseRepository{DB: db}).List(ctx, "", 1, 10, sort)
-			}
-			if err != nil {
-				t.Fatalf("%s/%s: %v", resource, key, err)
-			}
+			assertCatalogSortColumnExecutes(t, db, ctx, resource, key)
 		}
 	}
+}
+
+func assertCatalogSortColumnExecutes(t *testing.T, db *sql.DB, ctx context.Context, resource, key string) {
+	t.Helper()
+	sort := repository.Sort{Column: key, Direction: "asc"}
+	var err error
+	switch resource {
+	case "categories":
+		_, err = (repository.CategoryRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "brands":
+		_, err = (repository.BrandRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "tags":
+		_, err = (repository.TagRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "products":
+		_, err = (repository.ProductRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "customers":
+		_, err = (repository.CustomerRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "customer_addresses":
+		_, err = (repository.CustomerAddressRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	case "warehouses":
+		_, err = (repository.WarehouseRepository{DB: db}).List(ctx, "", 1, 10, sort)
+	}
+	if err != nil {
+		t.Fatalf("%s/%s: %v", resource, key, err)
+	}
+}
+
+func assertAdvertisedIdentitySorts(t *testing.T, db *sql.DB, ctx context.Context) {
+	t.Helper()
 	for key := range repository.UserSortColumns() {
 		if _, err := (repository.UserRepository{DB: db}).Users(ctx, "", repository.Sort{Column: key}); err != nil {
 			t.Fatalf("users/%s: %v", key, err)
@@ -165,6 +183,10 @@ func TestEveryAdvertisedSortColumnExecutes(t *testing.T) {
 			t.Fatalf("inventory/%s: %v", key, err)
 		}
 	}
+}
+
+func assertNumericSortOrdering(t *testing.T, db *sql.DB, ctx context.Context, f testutil.Fixture) {
+	t.Helper()
 	// Currency and stock quantities must order by numbers, not formatted strings.
 	for _, total := range []int{100, 2, 50} {
 		if _, err := db.Exec(

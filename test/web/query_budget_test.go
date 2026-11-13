@@ -2,7 +2,6 @@ package web_test
 
 import (
 	"context"
-	"database/sql"
 	"net/url"
 	"os"
 	"strings"
@@ -41,11 +40,7 @@ func TestProductsRequestQueryBudget(t *testing.T) {
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
 	traced.SetMaxOpenConns(10)
-	defer func(traced *sql.DB) {
-		err := traced.Close()
-		if err != nil {
-		}
-	}(traced)
+	defer traced.Close()
 	browser := authenticatedBrowser(t, traced, "manager")
 	counter.count.Store(0)
 	before := traced.Stats()
@@ -94,11 +89,7 @@ func TestIdentityRequestQueryBudgets(t *testing.T) {
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
 	traced.SetMaxOpenConns(10)
-	defer func(traced *sql.DB) {
-		err := traced.Close()
-		if err != nil {
-		}
-	}(traced)
+	defer traced.Close()
 
 	b := &browser{t: t, h: newHandler(traced)}
 	b.request("GET", "/login", nil, 200)
@@ -144,11 +135,7 @@ func TestMultiRoleRequestDoesNotAddQueriesPerRole(t *testing.T) {
 	counter := &queryCounter{}
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
-	defer func(traced *sql.DB) {
-		err := traced.Close()
-		if err != nil {
-		}
-	}(traced)
+	defer traced.Close()
 	browser := authenticatedBrowser(t, traced, "manager")
 	for _, statement := range []string{
 		"INSERT INTO roles(code,name) SELECT 'budget_role_'||n,'Budget role '||n FROM generate_series(1,16) n",
@@ -189,11 +176,7 @@ func TestPermissionButtonsHaveConstantQueryBudget(t *testing.T) {
 	counter := &queryCounter{}
 	cfg.Tracer = counter
 	traced := stdlib.OpenDB(*cfg)
-	defer func(traced *sql.DB) {
-		err := traced.Close()
-		if err != nil {
-		}
-	}(traced)
+	defer traced.Close()
 	browser := authenticatedBrowser(t, traced, "manager")
 	if _, err := db.Exec(
 		`INSERT INTO products(category_id,sku,name,price_vnd,status) 

@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"database/sql"
 	"html"
 	"net/url"
 	"regexp"
@@ -104,59 +105,61 @@ func TestInventoryFiltersAndAdjustmentScope(t *testing.T) {
 		"warehouse_id": {strconv.FormatInt(f.Warehouse, 10)},
 		"product_id":   {strconv.FormatInt(f.Product, 10)},
 	}
-	table := func(body string) string {
-		t.Helper()
-		_, result, ok := strings.Cut(body, "data-inventory-results")
-		if !ok {
-			t.Fatal("missing results region")
-		}
-		return strings.Split(result, "</table>")[0]
+	assertInventoryFilterResults(t, viewer, scope, secondWarehouse, secondProduct)
+	assertInvalidInventoryFilters(t, viewer)
+	assertFailedAdjustmentKeepsInventoryScope(t, manager, scope)
+}
+
+func inventoryResultsTable(t *testing.T, body string) string {
+	t.Helper()
+	_, result, ok := strings.Cut(body, "data-inventory-results")
+	if !ok {
+		t.Fatal("missing results region")
 	}
+	return strings.Split(result, "</table>")[0]
+}
+
+func assertInventoryFilterResults(t *testing.T, viewer *browser, scope url.Values, secondWarehouse, secondProduct int64) {
+	t.Helper()
 	body := viewer.request("GET", "/inventory?"+scope.Encode(), nil, 200).Body.String()
-	stock := table(body)
-	if !strings.Contains(stock, "COF-001") || strings.Contains(stock, "FILTER-SKU") || strings.Contains(
-		stock,
-		"FILTER-WH",
-	) {
-		t.Fatal("combined filter leaked unrelated balances")
-	}
+	assertInventoryTableFilter(t, inventoryResultsTable(t, body), "COF-001", "FILTER-SKU", "FILTER-WH", "combined filter")
 	if strings.Contains(body, "data-inventory-adjust") {
 		t.Fatal("viewer received adjustment form")
 	}
-	onlyWarehouse := viewer.request("GET", "/inventory?warehouse_id="+scope.Get("warehouse_id"), nil, 200)
-	if stock = table(onlyWarehouse.Body.String()); !strings.Contains(stock, "FILTER-SKU") || strings.Contains(
-		stock,
-		"FILTER-WH",
-	) {
-		t.Fatal("warehouse filter incorrect")
-	}
-	onlyProduct := viewer.request("GET", "/inventory?product_id="+scope.Get("product_id"), nil, 200)
-	if stock = table(onlyProduct.Body.String()); !strings.Contains(stock, "FILTER-WH") || strings.Contains(
-		stock,
-		"FILTER-SKU",
-	) {
-		t.Fatal("product filter incorrect")
-	}
+	warehouse := viewer.request("GET", "/inventory?warehouse_id="+scope.Get("warehouse_id"), nil, 200)
+	assertInventoryTableFilter(t, inventoryResultsTable(t, warehouse.Body.String()), "FILTER-SKU", "FILTER-WH", "", "warehouse filter")
+	product := viewer.request("GET", "/inventory?product_id="+scope.Get("product_id"), nil, 200)
+	assertInventoryTableFilter(t, inventoryResultsTable(t, product.Body.String()), "FILTER-WH", "FILTER-SKU", "", "product filter")
 	empty := viewer.request(
 		"GET",
-		"/inventory?warehouse_id="+strconv.FormatInt(
-			secondWarehouse,
-			10,
-		)+"&product_id="+strconv.FormatInt(secondProduct, 10),
+		"/inventory?warehouse_id="+strconv.FormatInt(secondWarehouse, 10)+"&product_id="+strconv.FormatInt(secondProduct, 10),
 		nil,
 		200,
 	)
-	if !strings.Contains(table(empty.Body.String()), "No inventory balances match these filters.") {
+	if !strings.Contains(inventoryResultsTable(t, empty.Body.String()), "No inventory balances match these filters.") {
 		t.Fatal("missing filtered empty state")
 	}
+}
+
+func assertInventoryTableFilter(t *testing.T, body, included, excludedA, excludedB, label string) {
+	t.Helper()
+	if !strings.Contains(body, included) || strings.Contains(body, excludedA) ||
+		(excludedB != "" && strings.Contains(body, excludedB)) {
+		t.Fatalf("%s returned unrelated balances", label)
+	}
+}
+
+func assertInvalidInventoryFilters(t *testing.T, viewer *browser) {
+	t.Helper()
 	for _, query := range []string{
-		"warehouse_id=-1",
-		"product_id=oops",
-		"warehouse_id=0",
-		"product_id=9223372036854775808",
+		"warehouse_id=-1", "product_id=oops", "warehouse_id=0", "product_id=9223372036854775808",
 	} {
 		viewer.request("GET", "/inventory?"+query, nil, 400)
 	}
+}
+
+func assertFailedAdjustmentKeepsInventoryScope(t *testing.T, manager *browser, scope url.Values) {
+	t.Helper()
 	invalid := url.Values{
 		"warehouse_id": scope["warehouse_id"],
 		"product_id":   scope["product_id"],
@@ -164,17 +167,24 @@ func TestInventoryFiltersAndAdjustmentScope(t *testing.T) {
 		"key":          {"inventory-filter-failed-adjustment"},
 	}
 	failed := manager.request("POST", "/inventory", invalid, 422)
-	if stock = table(failed.Body.String()); !strings.Contains(stock, "COF-001") || strings.Contains(
-		stock,
-		"FILTER-SKU",
-	) || strings.Contains(stock, "FILTER-WH") {
-		t.Fatal("failed adjustment lost scope")
-	}
+	assertInventoryTableFilter(t, inventoryResultsTable(t, failed.Body.String()), "COF-001", "FILTER-SKU", "FILTER-WH", "failed adjustment")
 }
 
 func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
+	insertPagedInventoryFixture(t, db, f)
+	viewer := authenticatedBrowser(t, db, "viewer")
+	seen := collectPagedInventorySKUs(t, viewer, f.Warehouse)
+	if len(seen) != 239 {
+		t.Fatalf("saw %d balances; want 239", len(seen))
+	}
+	assertOutOfRangeInventoryPage(t, viewer)
+	assertInventoryProductFilterBeyondFirstPage(t, viewer, f.Product)
+}
+
+func insertPagedInventoryFixture(t *testing.T, db *sql.DB, f testutil.Fixture) {
+	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO products(category_id,sku,name,price_vnd,status)
  SELECT $1,'PAGE-'||lpad(n::text,4,'0'),'Page product '||n,100,'active' FROM generate_series(1,237) n`, f.Category,
@@ -187,31 +197,17 @@ func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	viewer := authenticatedBrowser(t, db, "viewer")
+}
+
+var inventoryNextPageLink = regexp.MustCompile(`class="pagination-number pagination-secondary"[^>]*href="([^"]+)"[^>]*>([0-9]+)</a>`)
+var inventorySKUCell = regexp.MustCompile(`<td class="text-xs text-slate-400">([^<]+)</td>`)
+
+func collectPagedInventorySKUs(t *testing.T, viewer *browser, warehouseID int64) map[string]bool {
+	t.Helper()
 	seen := map[string]bool{}
-	path := "/inventory?page_size=50&warehouse_id=" + strconv.FormatInt(f.Warehouse, 10)
-	nextLink := regexp.MustCompile(`class="pagination-number pagination-secondary"[^>]*href="([^"]+)"[^>]*>([0-9]+)</a>`)
-	sku := regexp.MustCompile(`<td class="text-xs text-slate-400">([^<]+)</td>`)
+	path := "/inventory?page_size=50&warehouse_id=" + strconv.FormatInt(warehouseID, 10)
 	for page := 1; page <= 10; page++ {
-		body := viewer.request("GET", path, nil, 200).Body.String()
-		_, table, _ := strings.Cut(body, "data-inventory-results")
-		rows := sku.FindAllStringSubmatch(table, -1)
-		if len(rows) > 50 {
-			t.Fatal("page exceeds size")
-		}
-		for _, row := range rows {
-			if seen[row[1]] {
-				t.Fatal("duplicate balance: " + row[1])
-			}
-			seen[row[1]] = true
-		}
-		next := ""
-		for _, link := range nextLink.FindAllStringSubmatch(table, -1) {
-			if link[2] == strconv.Itoa(page+1) {
-				next = link[1]
-				break
-			}
-		}
+		next := readInventoryPage(t, viewer, path, page, seen)
 		if next == "" {
 			break
 		}
@@ -220,25 +216,63 @@ func TestInventoryPaginationBeyond200Balances(t *testing.T) {
 			t.Fatal("pagination lost filters")
 		}
 	}
-	if len(seen) != 239 {
-		t.Fatalf("saw %d balances; want 239", len(seen))
+	return seen
+}
+
+func readInventoryPage(
+	t *testing.T,
+	viewer *browser,
+	path string,
+	page int,
+	seen map[string]bool,
+) string {
+	t.Helper()
+	body := viewer.request("GET", path, nil, 200).Body.String()
+	_, table, _ := strings.Cut(body, "data-inventory-results")
+	rows := inventorySKUCell.FindAllStringSubmatch(table, -1)
+	if len(rows) > 50 {
+		t.Fatal("page exceeds size")
 	}
+	for _, row := range rows {
+		if seen[row[1]] {
+			t.Fatal("duplicate balance: " + row[1])
+		}
+		seen[row[1]] = true
+	}
+	return nextInventoryPage(inventoryNextPageLink, table, page)
+}
+
+func nextInventoryPage(nextLink *regexp.Regexp, table string, page int) string {
+	for _, link := range nextLink.FindAllStringSubmatch(table, -1) {
+		if link[2] == strconv.Itoa(page+1) {
+			return link[1]
+		}
+	}
+	return ""
+}
+
+func assertOutOfRangeInventoryPage(t *testing.T, viewer *browser) {
+	t.Helper()
 	empty := viewer.request("GET", "/inventory?page=999&page_size=50", nil, 200).Body.String()
 	if !strings.Contains(empty, "No inventory balances match these filters.") {
 		t.Fatal("out of range not empty")
 	}
-	if nextLink.MatchString(empty) {
+	if inventoryNextPageLink.MatchString(empty) {
 		t.Fatal("empty page has next")
 	}
+}
+
+func assertInventoryProductFilterBeyondFirstPage(t *testing.T, viewer *browser, productID int64) {
+	t.Helper()
 	// Repository filters must also apply outside the first page.
 	filtered := viewer.request(
 		"GET",
-		"/inventory?page=2&page_size=10&product_id="+strconv.FormatInt(f.Product, 10),
+		"/inventory?page=2&page_size=10&product_id="+strconv.FormatInt(productID, 10),
 		nil,
 		200,
 	).Body.String()
 	_, table, _ := strings.Cut(filtered, "data-inventory-results")
-	if len(sku.FindAllStringSubmatch(table, -1)) != 0 {
+	if len(inventorySKUCell.FindAllStringSubmatch(table, -1)) != 0 {
 		t.Fatal("product filter broadened on page 2")
 	}
 }

@@ -46,7 +46,13 @@ func TestDisabledCacheObservesDurableOutboxWithoutRequestQueries(t *testing.T) {
 		t.Fatal("oldest missing")
 	}
 	o.Close()
-	before := calls.Load()
+	assertDisabledCacheMetricsDoNotQueryDB(t, o, calls.Load)
+	assertObserverDoesNotConsumeOutbox(t, observe)
+}
+
+func assertDisabledCacheMetricsDoNotQueryDB(t *testing.T, o *cache.OutboxObserver, queryCount func() int64) {
+	t.Helper()
+	before := queryCount()
 	cfg := config.DefaultHTTP()
 	cfg.MetricsUsername = "metrics"
 	cfg.MetricsPassword = "secret"
@@ -68,9 +74,13 @@ func TestDisabledCacheObservesDurableOutboxWithoutRequestQueries(t *testing.T) {
 			t.Fatalf("disabled metrics missing: %s", w.Body.String())
 		}
 	}
-	if calls.Load() != before {
+	if queryCount() != before {
 		t.Fatal("metrics queried DB")
 	}
+}
+
+func assertObserverDoesNotConsumeOutbox(t *testing.T, observe func(context.Context) (int64, int64, error)) {
+	t.Helper()
 	pending, _, err := observe(context.Background())
 	if err != nil || pending != 1 {
 		t.Fatalf("observer consumed event: %d %v", pending, err)

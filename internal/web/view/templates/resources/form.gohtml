@@ -1,5 +1,5 @@
 {{define "resource-form"}}
-    <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap mb-4 text-xs font-medium text-slate-500"
+    <a class="btn btn-secondary btn-small mb-4"
        href="/{{.Resource.Name}}">
         {{template "icon" "arrow-left"}} <span>{{$.T "Back to"}} {{$.T .Resource.Title}}</span>
     </a>

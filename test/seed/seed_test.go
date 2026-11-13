@@ -2,6 +2,7 @@ package seed_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"catalog-desk/internal/seed"
@@ -16,6 +17,13 @@ func TestSeedIsRepeatableAndBalancesMatchMovements(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO categories(name) VALUES('My own category')"); err != nil {
 		t.Fatal(err)
 	}
+	assertRepeatableSeedCounts(t, db)
+	assertSeedBalancesAndOrderTotals(t, db)
+	assertSeedStatusDistribution(t, db)
+}
+
+func assertRepeatableSeedCounts(t *testing.T, db *sql.DB) {
+	t.Helper()
 	for run := range 2 {
 		if err := seed.Run(context.Background(), db); err != nil {
 			t.Fatal(err)
@@ -42,6 +50,10 @@ func TestSeedIsRepeatableAndBalancesMatchMovements(t *testing.T) {
 			}
 		}
 	}
+}
+
+func assertSeedBalancesAndOrderTotals(t *testing.T, db *sql.DB) {
+	t.Helper()
 	for _, query := range []string{
 		`SELECT count(*) 
 			FROM inventory_balances b 
@@ -64,6 +76,10 @@ func TestSeedIsRepeatableAndBalancesMatchMovements(t *testing.T) {
 			t.Fatalf("%d inconsistent seeded records", bad)
 		}
 	}
+}
+
+func assertSeedStatusDistribution(t *testing.T, db *sql.DB) {
+	t.Helper()
 	for _, status := range []string{"draft", "confirmed", "cancelled"} {
 		var got int
 		if err := db.QueryRow("SELECT count(*) FROM orders WHERE status=$1", status).Scan(&got); err != nil {

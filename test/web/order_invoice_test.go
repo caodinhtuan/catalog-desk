@@ -42,88 +42,129 @@ func TestOrderInvoiceSnapshotsStatesAndAccess(t *testing.T) {
 	id := invoiceOrder(t, db, f, 2)
 	viewer := authenticatedBrowser(t, db, "viewer")
 	path := fmt.Sprintf("/orders/%d/invoice", id)
-	// Change live catalog/address data; the invoice must keep the order snapshots.
-	for _, q := range []string{
-		fmt.Sprintf(`UPDATE products SET name='NEW LIVE NAME',price_vnd=999,status='inactive' WHERE id=%d`, f.Product),
-		fmt.Sprintf(`UPDATE customer_addresses SET address_line='NEW LIVE ADDRESS' WHERE id=%d`, f.Address),
-		fmt.Sprintf(`UPDATE order_items SET name_snapshot='Cà phê <script>alert(1)</script>' WHERE order_id=%d`, id),
-	} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
+	updateInvoiceSourceFixtures(t, db, f, id)
 	for _, state := range []struct{ status, label string }{
 		{"draft", "DRAFT"},
 		{"confirmed", "Confirmed"},
 		{"cancelled", "CANCELLED"},
 	} {
-		if _, err := db.Exec("UPDATE orders SET status=$1 WHERE id=$2", state.status, id); err != nil {
-			t.Fatal(err)
-		}
-		w := viewer.request("GET", path, nil, http.StatusOK)
-		body := w.Body.String()
-		for _, want := range []string{
-			`data-invoice-status="` + state.status + `"`,
-			state.label,
-			"240,000",
-			"120,000",
-			"12 Nguyen Hue",
-			"Cà phê &lt;script&gt;",
-			"ORD-" + strconv.FormatInt(id, 10),
-			`scope="col"`,
-			"/static/invoice.js",
-		} {
-			if !strings.Contains(body, want) {
-				t.Fatalf("invoice missing %q", want)
-			}
-		}
-		for _, forbidden := range []string{
-			"NEW LIVE NAME",
-			"NEW LIVE ADDRESS",
-			"<script>alert(1)</script>",
-			"app-shell",
-			"/static/app.js",
-			"data-order-quantity",
-		} {
-			if strings.Contains(body, forbidden) {
-				t.Fatalf("invoice leaked %q", forbidden)
-			}
-		}
-		if w.Header().Get("Cache-Control") != "private, no-store" {
-			t.Fatal("invoice may be cached")
-		}
-		list := viewer.request("GET", "/orders", nil, 200).Body.String()
-		for _, want := range []string{
-			`data-order-status="` + state.status + `"`,
-			`href="` + path + `" data-native-navigation`,
-			"View order",
-			"View invoice",
-		} {
-			if !strings.Contains(list, want) {
-				t.Fatalf("list missing %s", want)
-			}
-		}
+		setInvoiceOrderStatus(t, db, id, state.status)
+		assertInvoiceState(t, viewer, path, id, state.status, state.label)
+		assertInvoiceListAction(t, viewer, path, state.status)
 	}
-	viewer.request("GET", "/orders/abc/invoice", nil, 404)
-	viewer.request("GET", "/orders/0/invoice", nil, 404)
-	viewer.request("GET", "/orders/9223372036854775807/invoice", nil, 404)
-	guest := browser{t: t, h: viewer.h}
+	assertInvalidInvoiceIDs(t, viewer)
+	guest := &browser{t: t, h: viewer.h}
 	guest.request("GET", path, nil, 303)
 	if _, err := db.Exec(`INSERT INTO roles(code,name) VALUES('invoice-denied','No invoice access')`); err != nil {
 		t.Fatal(err)
 	}
 	denied, _ := permissionBrowser(t, db, "invoice-denied@example.test", "invoice-denied")
 	denied.request("GET", path, nil, 403)
-	viewer.request("POST", "/preferences", url.Values{"locale": {"vi"}, "theme": {"dark"}, "return_to": {path}}, 303)
-	body := viewer.request("GET", path, nil, 200).Body.String()
-	for _, want := range []string{`lang="vi"`, `data-theme="light"`, "240.000", "ĐÃ HỦY", "In / Lưu PDF"} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("localized invoice missing %q", want)
-		}
-	}
+	assertInvoiceLocalization(t, viewer, path)
 	// Invalid/expired sessions cannot retrieve the document.
 	viewer.session = &http.Cookie{Name: "catalog_session", Value: strings.Repeat("z", 64)}
 	viewer.request("GET", path, nil, 303)
+}
+
+func updateInvoiceSourceFixtures(t *testing.T, db *sql.DB, f testutil.Fixture, id int64) {
+	t.Helper()
+	// Change live catalog/address data; the invoice must keep the order snapshots.
+	for _, query := range []string{
+		fmt.Sprintf(`UPDATE products SET name='NEW LIVE NAME',price_vnd=999,status='inactive' WHERE id=%d`, f.Product),
+		fmt.Sprintf(`UPDATE customer_addresses SET address_line='NEW LIVE ADDRESS' WHERE id=%d`, f.Address),
+		fmt.Sprintf(`UPDATE order_items SET name_snapshot='Cà phê <script>alert(1)</script>' WHERE order_id=%d`, id),
+	} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func setInvoiceOrderStatus(t *testing.T, db *sql.DB, id int64, status string) {
+	t.Helper()
+	if _, err := db.Exec("UPDATE orders SET status=$1 WHERE id=$2", status, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertInvoiceState(t *testing.T, viewer *browser, path string, id int64, status, label string) {
+	t.Helper()
+	w := viewer.request("GET", path, nil, http.StatusOK)
+	body := w.Body.String()
+	assertContainsAll(
+		t, "invoice", body, []string{
+			`data-invoice-status="` + status + `"`, label, "240,000", "120,000", "12 Nguyen Hue",
+			"Cà phê &lt;script&gt;", "ORD-" + strconv.FormatInt(id, 10), `scope="col"`, "/static/invoice.js",
+		},
+	)
+	assertContainsNone(
+		t, "invoice", body, []string{
+			"NEW LIVE NAME",
+			"NEW LIVE ADDRESS",
+			"<script>alert(1)</script>",
+			"app-shell",
+			"/static/app.js",
+			"data-order-quantity",
+		},
+	)
+	if w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal("invoice may be cached")
+	}
+}
+
+func assertInvoiceListAction(t *testing.T, viewer *browser, path, status string) {
+	t.Helper()
+	list := viewer.request("GET", "/orders", nil, http.StatusOK).Body.String()
+	assertContainsAll(
+		t, "list", list, []string{
+			`data-order-status="` + status + `"`,
+			`href="` + path + `" data-invoice-preview`,
+			"View order",
+			"View invoice",
+		},
+	)
+}
+
+func assertContainsAll(t *testing.T, name, body string, values []string) {
+	t.Helper()
+	for _, value := range values {
+		if !strings.Contains(body, value) {
+			t.Fatalf("%s missing %q", name, value)
+		}
+	}
+}
+
+func assertContainsNone(t *testing.T, name, body string, values []string) {
+	t.Helper()
+	for _, value := range values {
+		if strings.Contains(body, value) {
+			t.Fatalf("%s leaked %q", name, value)
+		}
+	}
+}
+
+func assertInvalidInvoiceIDs(t *testing.T, viewer *browser) {
+	t.Helper()
+	viewer.request("GET", "/orders/abc/invoice", nil, http.StatusNotFound)
+	viewer.request("GET", "/orders/0/invoice", nil, http.StatusNotFound)
+	viewer.request("GET", "/orders/9223372036854775807/invoice", nil, http.StatusNotFound)
+}
+
+func assertInvoiceLocalization(t *testing.T, viewer *browser, path string) {
+	t.Helper()
+	viewer.request(
+		"POST",
+		"/preferences",
+		url.Values{"locale": {"vi"}, "theme": {"dark"}, "return_to": {path}},
+		http.StatusSeeOther,
+	)
+	body := viewer.request("GET", path, nil, http.StatusOK).Body.String()
+	assertContainsAll(
+		t,
+		"localized invoice",
+		body,
+		[]string{`lang="vi"`, `data-theme="light"`, "240.000", "ĐÃ HỦY", "In / Lưu PDF"},
+	)
 }
 
 func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
@@ -132,12 +173,31 @@ func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
 	id := invoiceOrder(t, db, f, 0)
 	b := authenticatedBrowser(t, db, "viewer")
 	path := fmt.Sprintf("/orders/%d/invoice", id)
+	assertEmptyInvoice(t, b, path)
+	addOrderItem(t, db, f, id)
+	assertInvoiceReadDoesNotWrite(t, db, b, path, id)
+	assertMismatchedInvoiceCannotPrint(t, db, b, path, id)
+	assertInvoiceOverflowCases(t, db, b, path, id, f)
+	assertInvoiceRepositoryPermission(t, db, id)
+	assertInvoiceDatabaseFailure(t, b, path)
+}
+
+func assertEmptyInvoice(t *testing.T, b *browser, path string) {
+	t.Helper()
 	if body := b.request("GET", path, nil, 200).Body.String(); !strings.Contains(body, "This order has no items.") {
 		t.Fatal("missing empty state")
 	}
+}
+
+func addOrderItem(t *testing.T, db *sql.DB, f testutil.Fixture, id int64) {
+	t.Helper()
 	if err := (orders.Service{DB: db}).SetItem(testutil.SystemContext(), id, f.Product, 2); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func assertInvoiceReadDoesNotWrite(t *testing.T, db *sql.DB, b *browser, path string, id int64) {
+	t.Helper()
 	var before string
 	if err := db.QueryRow(`SELECT row_to_json(o)::text FROM orders o WHERE id=$1`, id).Scan(&before); err != nil {
 		t.Fatal(err)
@@ -150,6 +210,10 @@ func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
 	if before != after {
 		t.Fatal("GET changed the order")
 	}
+}
+
+func assertMismatchedInvoiceCannotPrint(t *testing.T, db *sql.DB, b *browser, path string, id int64) {
+	t.Helper()
 	if _, err := db.Exec(`UPDATE orders SET total_vnd=1 WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +224,10 @@ func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
 	) || strings.Contains(w.Body.String(), "data-print-invoice") {
 		t.Fatal("invalid invoice can be printed")
 	}
+}
+
+func assertInvoiceOverflowCases(t *testing.T, db *sql.DB, b *browser, path string, id int64, f testutil.Fixture) {
+	t.Helper()
 	if _, err := db.Exec(
 		`UPDATE order_items SET unit_price_vnd=$1 WHERE order_id=$2`,
 		int64(math.MaxInt64),
@@ -185,9 +253,17 @@ func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.request("GET", path, nil, 409) // addition overflow
+}
+
+func assertInvoiceRepositoryPermission(t *testing.T, db *sql.DB, id int64) {
+	t.Helper()
 	if _, err := (orders.Repository{DB: db}).Invoice(context.Background(), id); err != model.ErrForbidden {
 		t.Fatalf("repository bypassed permission: %v", err)
 	}
+}
+
+func assertInvoiceDatabaseFailure(t *testing.T, b *browser, path string) {
+	t.Helper()
 	// A broken database must render an error, never an empty invoice.
 	closed, err := sql.Open("pgx", "postgresql://unused/unused")
 	if err != nil {
@@ -197,7 +273,7 @@ func TestOrderInvoiceEmptyMismatchOverflowAndNoWrites(t *testing.T) {
 	h := newHandler(closed)
 	r := httptest.NewRequest("GET", path, nil)
 	r.AddCookie(b.session)
-	w = httptest.NewRecorder()
+	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 500 || strings.Contains(w.Body.String(), "invoice-sheet") {
 		t.Fatal("database failure became a document")
@@ -224,24 +300,7 @@ func TestOrderInvoiceUsesOneSnapshotDuringConcurrentEdit(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() { invoice, err := (orders.Repository{DB: db}).Invoice(ctx, id); done <- result{invoice, err} }()
-	// The reader has read its header and is now waiting for the item table lock.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		var waiting bool
-		if err := db.QueryRowContext(
-			ctx,
-			`SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='order_items'::regclass AND NOT granted)`,
-		).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("invoice never reached item read")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForInvoiceItemRead(t, ctx, db)
 	if _, err := tx.ExecContext(ctx, `UPDATE order_items SET quantity=3 WHERE order_id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
@@ -258,5 +317,28 @@ func TestOrderInvoiceUsesOneSnapshotDuringConcurrentEdit(t *testing.T) {
 	next, err := (orders.Repository{DB: db}).Invoice(ctx, id)
 	if err != nil || next.Order.Total != 360000 || next.Lines[0].Quantity != 3 {
 		t.Fatalf("reload did not see committed edit: %+v %v", next, err)
+	}
+}
+
+func waitForInvoiceItemRead(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	// The reader has read its header and is now waiting for the item table lock.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var waiting bool
+		err := db.QueryRowContext(
+			ctx,
+			`SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='order_items'::regclass AND NOT granted)`,
+		).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("invoice never reached item read")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

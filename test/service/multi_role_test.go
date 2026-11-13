@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"sync"
@@ -15,6 +17,18 @@ import (
 func TestSessionUsesAllAssignedRolesAndKeepsGrantProvenance(t *testing.T) {
 	db := testutil.Database(t)
 	ctx := testutil.SystemContext()
+	id := createMultiRoleFixture(t, db)
+	sessions := identity.Identity{DB: db}
+	raw, err := sessions.NewSession(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMultiRoleSessionSnapshot(t, db, ctx, sessions, raw)
+	assertRoleAssignmentRevocations(t, db, ctx, id, sessions, raw)
+}
+
+func createMultiRoleFixture(t *testing.T, db *sql.DB) int64 {
+	t.Helper()
 	for _, statement := range []string{
 		`INSERT INTO roles(code,name) VALUES('product_reader','Product reader'),('product_editor','Product editor')`,
 		`INSERT INTO role_permissions(role_code,permission_code) 
@@ -38,11 +52,11 @@ func TestSessionUsesAllAssignedRolesAndKeepsGrantProvenance(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'product_editor')", id); err != nil {
 		t.Fatal(err)
 	}
-	sessions := identity.Identity{DB: db}
-	raw, err := sessions.NewSession(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	return id
+}
+
+func assertMultiRoleSessionSnapshot(t *testing.T, db *sql.DB, ctx context.Context, sessions identity.Identity, raw string) {
+	t.Helper()
 	u, err := sessions.Session(ctx, raw)
 	if err != nil {
 		t.Fatal(err)
@@ -63,10 +77,14 @@ func TestSessionUsesAllAssignedRolesAndKeepsGrantProvenance(t *testing.T) {
 	if err != nil || reader.Members != 1 {
 		t.Fatalf("membership count: %+v %v", reader, err)
 	}
+}
+
+func assertRoleAssignmentRevocations(t *testing.T, db *sql.DB, ctx context.Context, id int64, sessions identity.Identity, raw string) {
+	t.Helper()
 	if _, err := db.Exec("DELETE FROM user_roles WHERE user_id=$1 AND role_code='product_editor'", id); err != nil {
 		t.Fatal(err)
 	}
-	u, err = sessions.Session(ctx, raw)
+	u, err := sessions.Session(ctx, raw)
 	if err != nil || u.Can("catalog.products:update") || !u.Can("profile") {
 		t.Fatalf("assignment revoke not effective: %+v %v", u, err)
 	}
@@ -102,6 +120,11 @@ func TestSecondaryAdminGrantGuardsRoleMutationsAndLastAdmin(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'access_operator')", actor); err != nil {
 		t.Fatal(err)
 	}
+	assertSecondaryAdminMutationGuards(t, db, ctx, actor)
+}
+
+func assertSecondaryAdminMutationGuards(t *testing.T, db *sql.DB, ctx context.Context, actor int64) {
+	t.Helper()
 	rbac := identity.RBAC{DB: db}
 	if err := rbac.SaveRole(
 		ctx,

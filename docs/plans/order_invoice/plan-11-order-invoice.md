@@ -37,12 +37,11 @@ tại thời điểm mở preview, chưa phải chứng từ phát hành bất b
 
 1. Tại `/orders`, chọn **View invoice** ở cột Action của một dòng; hoặc mở
    `/orders/{id}` → chọn **Preview invoice**.
-2. Mở `/orders/{id}/invoice` trong tab hiện tại bằng full navigation, giữ trang nguồn
-   trong browser history. Có link về chi tiết đúng order; browser Back trở về list với
-   filters, sort, page và page size ban đầu nếu mở từ list.
-3. Xem bản A4 với toolbar **Quay lại order** và **In / Lưu PDF**.
+2. Trong admin, chọn action sẽ tải invoice và mở modal trên trang hiện tại; đóng modal giữ nguyên
+   filters, sort, page và page size. Mở trực tiếp `/orders/{id}/invoice` vẫn hiển thị document độc lập.
+3. Xem bản A4 trong modal với **Đóng bản xem trước** và **In / Lưu PDF**.
 4. Bấm in → hộp thoại trình duyệt; chọn A4 và máy in hoặc Save as PDF.
-5. Đóng/hủy hộp thoại vẫn ở preview, không thay đổi trạng thái hoặc dữ liệu order.
+5. Đóng modal hoặc hộp thoại in không thay đổi trạng thái hay dữ liệu order.
 
 | Order       | Preview / in                       | Nhãn trên chứng từ                                     |
 |-------------|------------------------------------|--------------------------------------------------------|
@@ -155,13 +154,13 @@ Hướng dẫn người dùng tắt browser headers/footers nếu cần bản s�
 
 - [x] Style toàn dòng theo draft/confirmed/cancelled, gồm light/dark/hover/focus; sticky header đục, đứng trên dòng khi cuộn.
 - [x] Cột Action của order list có View order và View invoice, button có icon đúng nghĩa, mở đúng ID và cùng quyền read.
-- [x] Entry point trong order detail; full document, link về chi tiết và browser Back về list.
+- [x] Entry point ở order list/detail mở modal; direct invoice URL vẫn giữ document standalone làm fallback.
 - [x] Header, người nhận, bảng hàng, tổng cộng, locale và ba trạng thái.
 - [x] Desktop/mobile, bàn phím, dark mode, tên tiếng Việt/ký tự HTML đều hiển thị đúng.
 
 ### 11C — In và lưu PDF
 
-- [x] Nút In / Lưu PDF, stylesheet A4, bỏ toolbar, không in giao diện quản trị.
+- [x] Nút In / Lưu PDF trong modal và standalone document; stylesheet A4, chỉ in invoice, không in giao diện quản trị.
 - [x] Kiểm tra PDF 1 trang và nhiều trang, bảng lặp header, tổng không bị cắt.
 - [x] Kiểm tra bản in giữ nhãn draft/cancelled khi tắt background graphics.
 - [x] Hướng dẫn về Save as PDF và browser headers/footers nằm trên preview và trong tài liệu frontend.
@@ -184,7 +183,7 @@ Hướng dẫn người dùng tắt browser headers/footers nếu cần bản s�
 ## 7. Tiêu chí hoàn thành và phần mở rộng
 
 Hoàn thành khi order list có style theo trạng thái và đủ hai action; người có quyền đọc
-order mở được preview đúng đơn từ list hoặc detail, in giấy hoặc lưu PDF
+order mở modal preview đúng đơn từ list hoặc detail (và direct URL fallback), in giấy hoặc lưu PDF
 qua trình duyệt với đầy đủ dòng hàng/tổng tiền/nhãn trạng thái; không có thay đổi order,
 không lộ chứng từ qua direct URL thiếu quyền và không lỗi bố cục ở các fixture trên.
 

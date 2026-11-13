@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/url"
 	"strconv"
@@ -14,6 +15,22 @@ import (
 func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
+	seedBoundedLookupProducts(t, db, f.Category)
+	seedBoundedLookupPermissions(t, db)
+	viewer, _ := permissionBrowser(t, db, "lookup@example.test", "lookup")
+	wildcard, _ := permissionBrowser(t, db, "wildlookup@example.test", "wildlookup")
+	admin := authenticatedBrowser(t, db, "admin")
+	const endpoint = "/lookups/order-update/products"
+	first := parseLookupPage(t, viewer, endpoint)
+	assertLookupCursorPages(t, viewer, endpoint, first)
+	assertLookupSearchAndValidation(t, viewer, wildcard, endpoint, first.NextCursor)
+	otherCustomer := createLookupOtherCustomer(t, db)
+	assertLookupAddressOwnership(t, admin, f, otherCustomer)
+	assertLookupActionRebinding(t, db, viewer, endpoint)
+}
+
+func seedBoundedLookupProducts(t *testing.T, db *sql.DB, categoryID int64) {
+	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO products(category_id,sku,name,price_vnd,status)
  				SELECT $1,
@@ -22,10 +39,14 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
  				       100,
  				       CASE WHEN n=99 THEN 'inactive' ELSE 'active' END 
  				FROM generate_series(1,100) n`,
-		f.Category,
+		categoryID,
 	); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func seedBoundedLookupPermissions(t *testing.T, db *sql.DB) {
+	t.Helper()
 	for _, stmt := range []string{
 		"UPDATE authorization_policy SET mode='granular'",
 		"INSERT INTO role_permissions(role_code,permission_code) SELECT 'admin',permission_code FROM resource_permissions ON CONFLICT DO NOTHING",
@@ -37,23 +58,23 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b, _ := permissionBrowser(t, db, "lookup@example.test", "lookup")
-	wild, _ := permissionBrowser(t, db, "wildlookup@example.test", "wildlookup")
-	admin := authenticatedBrowser(t, db, "admin")
-	const endpoint = "/lookups/order-update/products"
-	parse := func(b *browser, path string) repository.LookupPage {
-		t.Helper()
-		w := b.request("GET", path, nil, 200)
-		var p repository.LookupPage
-		if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil {
-			t.Fatal(err)
-		}
-		if w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatal("lookup is cacheable")
-		}
-		return p
+}
+
+func parseLookupPage(t *testing.T, b *browser, path string) repository.LookupPage {
+	t.Helper()
+	w := b.request("GET", path, nil, 200)
+	var page repository.LookupPage
+	if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
 	}
-	first := parse(b, endpoint)
+	if w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("lookup is cacheable")
+	}
+	return page
+}
+
+func assertLookupCursorPages(t *testing.T, b *browser, endpoint string, first repository.LookupPage) {
+	t.Helper()
 	if len(first.Items) != 20 || !first.HasMore || first.NextCursor == "" {
 		t.Fatalf("unbounded/broken first page: %+v", first)
 	}
@@ -72,23 +93,27 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 		if !p.HasMore {
 			break
 		}
-		p = parse(b, endpoint+"?cursor="+url.QueryEscape(p.NextCursor))
+		p = parseLookupPage(t, b, endpoint+"?cursor="+url.QueryEscape(p.NextCursor))
 	}
 	if len(seen) != 101 {
 		t.Fatalf("saw %d active products", len(seen))
 	}
-	last := parse(b, endpoint+"?q=LOOKUP-00100")
+}
+
+func assertLookupSearchAndValidation(t *testing.T, b, wildcard *browser, endpoint, cursor string) {
+	t.Helper()
+	last := parseLookupPage(t, b, endpoint+"?q=LOOKUP-00100")
 	if len(last.Items) != 1 {
 		t.Fatal("cannot search beyond first page")
 	}
-	hydrated := parse(b, endpoint+"?ids="+last.Items[0].ID)
+	hydrated := parseLookupPage(t, b, endpoint+"?ids="+last.Items[0].ID)
 	if len(hydrated.Items) != 1 || hydrated.Items[0].ID != last.Items[0].ID {
 		t.Fatal("hydrate failed")
 	}
-	if len(parse(b, endpoint+"?q=LOOKUP-00099").Items) != 0 {
+	if len(parseLookupPage(t, b, endpoint+"?q=LOOKUP-00099").Items) != 0 {
 		t.Fatal("inactive order choice leaked")
 	}
-	parse(wild, endpoint)
+	parseLookupPage(t, wildcard, endpoint)
 	b.request("GET", "/products", nil, 403)
 	b.request("GET", "/lookups/inventory-read/products", nil, 403)
 	b.request("GET", "/lookups/order-create/customers", nil, 403)
@@ -101,18 +126,21 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 		"ids=0",
 		"ids=" + strings.Repeat("1,", 50) + "1",
 		"permission=catalog.products:read",
-		"q=x&cursor=" + first.NextCursor,
+		"q=x&cursor=" + cursor,
 		"customer_id=1",
 		"q=x&ids=1",
 		"limit=20&limit=10",
 	} {
 		b.request("GET", endpoint+"?"+query, nil, 400)
 	}
-	empty := parse(b, endpoint+"?q=%25")
+	empty := parseLookupPage(t, b, endpoint+"?q=%25")
 	if len(empty.Items) != 0 {
 		t.Fatal("percent treated as wildcard")
 	}
-	// ID hydration always enforces customer ownership, independently of search.
+}
+
+func createLookupOtherCustomer(t *testing.T, db *sql.DB) int64 {
+	t.Helper()
 	var otherCustomer int64
 	if err := db.QueryRow(
 		"INSERT INTO customers(email,full_name,status) VALUES('other@example.test','Other','active') RETURNING id",
@@ -120,15 +148,23 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 		Scan(&otherCustomer); err != nil {
 		t.Fatal(err)
 	}
+	return otherCustomer
+}
+
+func assertLookupAddressOwnership(t *testing.T, admin *browser, f testutil.Fixture, otherCustomer int64) {
+	t.Helper()
 	addressURL := "/lookups/order-create/customer_addresses?ids=" + strconv.FormatInt(f.Address, 10) + "&customer_id="
-	if len(parse(admin, addressURL+strconv.FormatInt(otherCustomer, 10)).Items) != 0 {
+	if len(parseLookupPage(t, admin, addressURL+strconv.FormatInt(otherCustomer, 10)).Items) != 0 {
 		t.Fatal("cross-customer hydration")
 	}
-	if len(parse(admin, addressURL+strconv.FormatInt(f.Customer, 10)).Items) != 1 {
+	if len(parseLookupPage(t, admin, addressURL+strconv.FormatInt(f.Customer, 10)).Items) != 1 {
 		t.Fatal("matching address missing")
 	}
 	admin.request("GET", "/lookups/order-create/customer_addresses", nil, 400)
-	// Action rebinding is honored by Require, and revocation takes effect next request.
+}
+
+func assertLookupActionRebinding(t *testing.T, db *sql.DB, b *browser, endpoint string) {
+	t.Helper()
 	if _, err := db.Exec(
 		`UPDATE resource_permissions 
 				SET permission_code='catalog.products:read' 
@@ -142,7 +178,7 @@ func TestBoundedLookupContractAndActionPermissions(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	parse(b, endpoint)
+	parseLookupPage(t, b, endpoint)
 	if _, err := db.Exec("UPDATE users SET is_active=false WHERE email='lookup@example.test'"); err != nil {
 		t.Fatal(err)
 	}

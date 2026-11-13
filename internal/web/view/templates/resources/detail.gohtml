@@ -1,6 +1,6 @@
 {{define "resource-detail"}}
     <div class="mb-4 flex items-center justify-between gap-3">
-        <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500"
+        <a class="btn btn-secondary btn-small"
            href="/{{.Resource.Name}}">
             {{template "icon" "arrow-left"}} <span>{{$.T "Back to"}} {{$.T .Resource.Title}}</span>
         </a>

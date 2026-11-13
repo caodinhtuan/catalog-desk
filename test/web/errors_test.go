@@ -11,6 +11,13 @@ import (
 )
 
 func TestErrorPagesKeepStatusAndAvoidDatabase(t *testing.T) {
+	assertLocalizedErrorStatuses(t)
+	assertHeadErrorHasNoBody(t)
+	assertClosedDatabaseErrors(t)
+}
+
+func assertLocalizedErrorStatuses(t *testing.T) {
+	t.Helper()
 	for _, status := range []int{404, 405, 500, 502, 503, 504} {
 		r := httptest.NewRequest("GET", "/unavailable?q=one", nil)
 		r.AddCookie(&http.Cookie{Name: "catalog_locale", Value: "vi"})
@@ -29,19 +36,26 @@ func TestErrorPagesKeepStatusAndAvoidDatabase(t *testing.T) {
 			t.Fatal("503 needs retry guidance")
 		}
 	}
+}
+
+func assertHeadErrorHasNoBody(t *testing.T) {
+	t.Helper()
 	w := httptest.NewRecorder()
 	shared.RenderError(w, httptest.NewRequest("HEAD", "/missing", nil), 404)
 	if w.Code != 404 || w.Body.Len() != 0 {
 		t.Fatal("HEAD error returned a body")
 	}
+}
+
+func assertClosedDatabaseErrors(t *testing.T) {
+	t.Helper()
 	// A closed pool proves the health page can render without a working database.
 	db, err := sql.Open("pgx", "postgresql://unused/unused")
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.Close()
-	if err != nil {
-		return
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
 	}
 	h := newHandler(db)
 	failedRequest := httptest.NewRequest("GET", "/profile", nil)
@@ -56,7 +70,7 @@ func TestErrorPagesKeepStatusAndAvoidDatabase(t *testing.T) {
 		method, path string
 		status       int
 	}{{"GET", "/missing", 404}, {"DELETE", "/login", 405}, {"GET", "/healthz", 503}} {
-		w = httptest.NewRecorder()
+		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(test.method, test.path, nil))
 		if w.Code != test.status || !strings.Contains(w.Body.String(), `id="error-title"`) {
 			t.Fatalf("%s %s: %d %s", test.method, test.path, w.Code, w.Body.String())

@@ -1,5 +1,7 @@
 {{define "permission-form"}}
-    <a class="mb-4 inline-block text-xs font-medium" href='{{.ReadURL "identity.permissions:read" "/permissions"}}'>{{.T "Back to permissions"}}</a>
+    <a class="btn btn-secondary btn-small mb-4" href='{{.ReadURL "identity.permissions:read" "/permissions"}}'>
+        {{template "icon" "arrow-left"}}<span>{{.T "Back to permissions"}}</span>
+    </a>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form class="card max-w-4xl" action="{{.Action}}" method="post">
             {{template "validation-summary" .}}

@@ -46,6 +46,12 @@ style order list theo trạng thái và in/lưu PDF; automated checks/build/brow
 Plan ghi rõ một bước nghiệm thu thủ công hộp thoại Chrome/Firefox còn chờ; tải PDF trực tiếp và chứng từ
 phát hành bất biến nằm ngoài bản đầu.
 
+## Plan đề xuất — 13/11/2026
+
+[12 — Production business foundation](production_readiness/plan-12-production-business-foundation.md): đề xuất roadmap
+để chốt business scope, architecture contracts, hoàn thiện CI/staging/operations gates hiện có, rồi mở rộng feature
+theo vertical slice. **Chưa triển khai; chờ Tuan review scope, ưu tiên và các quyết định business.**
+
 ## Thứ tự tiếp tục
 
 Plan **09A–09F** đã hoàn tất local; xem checklist/evidence để review và chuẩn bị release theo deployment gates.

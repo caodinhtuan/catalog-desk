@@ -1,5 +1,6 @@
 {{ define "page-header" }}
-    <div class="page-heading flex flex-wrap items-start justify-between">
+    <div class="page-heading flex flex-wrap items-start justify-between"
+         {{ if and (eq .Kind "order") .Order }}data-order-status="{{ .Order.Status }}"{{ end }}>
         <div>
             <h1>{{ $.T .Title }}</h1>
             <p class="mb-0 mt-1 text-sm text-slate-500">{{ $.T .Subtitle }}</p>

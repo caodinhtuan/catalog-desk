@@ -84,9 +84,9 @@
                         <td class="text-xs">{{.Action}}</td>
                         <td class="font-mono text-xs">{{.Permission}}</td>
                         <td>
-                            <a class="text-xs font-semibold"
+                            <a class="btn btn-secondary btn-small"
                                href="/authorization?resource={{.Resource}}&action={{.Action}}">
-                                {{$.T "Edit"}}
+                                {{template "icon" "edit"}}<span>{{$.T "Edit"}}</span>
                             </a>
                         </td>
                     </tr>

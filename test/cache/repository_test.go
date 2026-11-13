@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"catalog-desk/internal/cache"
+	"catalog-desk/internal/config"
 	"catalog-desk/internal/model"
 	"catalog-desk/internal/repository"
 	"catalog-desk/internal/seed"
@@ -42,6 +43,13 @@ func startRepositoryCache(t *testing.T, db *sql.DB, c *cache.Cache) {
 	})
 }
 
+type repositoryMutationCase struct {
+	name   string
+	save   func() (int64, error)
+	update func(int64) error
+	del    func(int64) error
+}
+
 func TestWorkspaceHitSaveRollbackAndOtherInstance(t *testing.T) {
 	db := testutil.Database(t)
 	c, _, cfg, rc := unstarted(t, nil)
@@ -50,11 +58,7 @@ func TestWorkspaceHitSaveRollbackAndOtherInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func(other *cache.Cache) {
-		err := other.Close()
-		if err != nil {
-		}
-	}(other)
+	defer other.Close()
 	startRepositoryCache(t, db, c)
 	r := repository.WorkspaceRepository{DB: db, Cache: c}
 	startRepositoryCache(t, db, other)
@@ -109,6 +113,15 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 	f := testutil.Seed(t, db)
 	startRepositoryCache(t, db, c)
 	opts := repository.CatalogOptions{DB: db, Cache: c}
+	assertCatalogOptionsCacheAndActiveProducts(t, db, c, ctx, f, opts)
+	productRepo := repository.ProductRepository{DB: db, Cache: c}
+	tests := repositoryMutationCases(db, c, ctx, f, productRepo)
+	assertEveryRepositoryMutation(t, ctx, opts, tests)
+	assertCustomerAddressCascadeInvalidation(t, ctx, db, f, opts, c)
+}
+
+func assertCatalogOptionsCacheAndActiveProducts(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, opts repository.CatalogOptions) {
+	t.Helper()
 	for _, name := range []string{
 		"categories",
 		"brands",
@@ -130,6 +143,11 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 			t.Fatalf("permission bypass %s: %v", name, err)
 		}
 	}
+	assertActiveProductOptionsInvalidate(t, db, c, ctx, f, opts)
+}
+
+func assertActiveProductOptionsInvalidate(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, opts repository.CatalogOptions) {
+	t.Helper()
 	if _, err := opts.ActiveProducts(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -153,12 +171,10 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 	if len(all) != 2 || len(active) != 1 {
 		t.Fatalf("active/all invalidation: %d/%d", len(active), len(all))
 	}
-	tests := []struct {
-		name   string
-		save   func() (int64, error)
-		update func(int64) error
-		del    func(int64) error
-	}{
+}
+
+func repositoryMutationCases(db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, productRepo repository.ProductRepository) []repositoryMutationCase {
+	return []repositoryMutationCase{
 		{
 			"brands", func() (int64, error) {
 				return (repository.BrandRepository{DB: db, Cache: c}).Save(ctx, model.Brand{Name: "Created"})
@@ -281,50 +297,72 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 			}, func(id int64) error { return productRepo.Delete(ctx, id) },
 		},
 	}
+}
+
+func assertEveryRepositoryMutation(t *testing.T, ctx context.Context, opts repository.CatalogOptions, tests []repositoryMutationCase) {
+	t.Helper()
 	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				before, err := opts.List(ctx, tt.name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				id, err := tt.save()
-				if err != nil {
-					t.Fatal(err)
-				}
-				after, err := opts.List(ctx, tt.name)
-				if err != nil || len(after) != len(before)+1 {
-					t.Fatalf("create: %v", err)
-				}
-				if err = tt.update(id); err != nil {
-					t.Fatal(err)
-				}
-				after, err = opts.List(ctx, tt.name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				found := false
-				for _, o := range after {
-					if o.Value == fmt.Sprint(id) {
-						found = true
-						if !strings.Contains(o.Label, "Updated") {
-							t.Fatalf("stale update: %+v", o)
-						}
-					}
-				}
-				if !found {
-					t.Fatal("updated entry missing")
-				}
-				if err = tt.del(id); err != nil {
-					t.Fatal(err)
-				}
-				after, err = opts.List(ctx, tt.name)
-				if err != nil || len(after) != len(before) {
-					t.Fatalf("delete: %v", err)
-				}
-			},
-		)
+		t.Run(tt.name, func(t *testing.T) { assertRepositoryMutationCase(t, ctx, opts, tt) })
 	}
+}
+
+func assertRepositoryMutationCase(t *testing.T, ctx context.Context, opts repository.CatalogOptions, tt repositoryMutationCase) {
+	t.Helper()
+	before, err := opts.List(ctx, tt.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := tt.save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMutationCreated(t, ctx, opts, tt.name, before)
+	if err = tt.update(id); err != nil {
+		t.Fatal(err)
+	}
+	assertMutationUpdated(t, ctx, opts, tt.name, id)
+	if err = tt.del(id); err != nil {
+		t.Fatal(err)
+	}
+	assertMutationDeleted(t, ctx, opts, tt.name, len(before))
+}
+
+func assertMutationCreated(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, before []repository.Option) {
+	t.Helper()
+	after, err := opts.List(ctx, name)
+	if err != nil || len(after) != len(before)+1 {
+		t.Fatalf("create: %v", err)
+	}
+}
+
+func assertMutationUpdated(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, id int64) {
+	t.Helper()
+	after, err := opts.List(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, option := range after {
+		if option.Value != fmt.Sprint(id) {
+			continue
+		}
+		if !strings.Contains(option.Label, "Updated") {
+			t.Fatalf("stale update: %+v", option)
+		}
+		return
+	}
+	t.Fatal("updated entry missing")
+}
+
+func assertMutationDeleted(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, beforeCount int) {
+	t.Helper()
+	after, err := opts.List(ctx, name)
+	if err != nil || len(after) != beforeCount {
+		t.Fatalf("delete: %v", err)
+	}
+}
+
+func assertCustomerAddressCascadeInvalidation(t *testing.T, ctx context.Context, db *sql.DB, f testutil.Fixture, opts repository.CatalogOptions, c *cache.Cache) {
+	t.Helper()
 	if err := (repository.CustomerRepository{DB: db, Cache: c}).Delete(ctx, f.Customer); err != nil {
 		t.Fatal(err)
 	}
@@ -400,15 +438,17 @@ func TestWorkerStartupGateAndConcurrentAck(t *testing.T) {
 	if _, err := db.Exec("UPDATE workspace_settings SET name='New startup value' WHERE id=1"); err != nil {
 		t.Fatal(err)
 	}
+	assertOtherCacheWaitsForStartupDrain(t, db, cfg, rc, ctx)
+	assertConcurrentAckRetainsLockedEvent(t, db, c, ctx)
+}
+
+func assertOtherCacheWaitsForStartupDrain(t *testing.T, db *sql.DB, cfg config.DBCacheConfig, rc config.RedisConfig, ctx context.Context) {
+	t.Helper()
 	other, err := cache.New(cfg, rc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func(other *cache.Cache) {
-		err := other.Close()
-		if err != nil {
-		}
-	}(other)
+	defer other.Close()
 	worker := repository.CacheInvalidationRepository{DB: db, Cache: other}
 	entered := make(chan struct{})
 	release := make(chan struct{})
@@ -436,18 +476,18 @@ func TestWorkerStartupGateAndConcurrentAck(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if _, err = db.Exec("INSERT INTO tags(name) VALUES('first')"); err != nil {
+}
+
+func assertConcurrentAckRetainsLockedEvent(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context) {
+	t.Helper()
+	if _, err := db.Exec("INSERT INTO tags(name) VALUES('first')"); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	defer tx.Rollback()
 	var lockedID int64
 	if err = tx.QueryRow("SELECT id FROM cache_invalidation_outbox ORDER BY id LIMIT 1 FOR UPDATE").Scan(&lockedID); err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"testing"
@@ -29,13 +30,25 @@ func TestProductTypedMappingAndTagsRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.BrandID != nil || v.CategoryID != f.Category || v.PriceVND != 120000 || v.CreatedAt == "" || v.UpdatedAt == "" {
+	assertInitialProductMapping(t, v, f.Category)
+	v = updateProductAndTags(t, ctx, repo, v, brand, tag)
+	assertInvalidTagWriteRollsBack(t, ctx, repo, v)
+	assertProductNullableBrandAndMissingUpdate(t, ctx, repo, v)
+}
+
+func assertInitialProductMapping(t *testing.T, v model.Product, categoryID int64) {
+	t.Helper()
+	if v.BrandID != nil || v.CategoryID != categoryID || v.PriceVND != 120000 || v.CreatedAt == "" || v.UpdatedAt == "" {
 		t.Fatalf("bad typed product mapping: %+v", v)
 	}
+}
+
+func updateProductAndTags(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product, brand, tag int64) model.Product {
+	t.Helper()
 	v.BrandID = &brand
 	v.Name = "Updated beans"
 	v.PriceVND = 123456
-	if _, err = repo.Save(ctx, v, []int64{tag, tag}); err != nil {
+	if _, err := repo.Save(ctx, v, []int64{tag, tag}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := repo.Get(ctx, v.ID)
@@ -49,33 +62,41 @@ func TestProductTypedMappingAndTagsRollback(t *testing.T) {
 	if err != nil || len(selected) != 1 {
 		t.Fatalf("duplicate tag handling: %v %v", selected, err)
 	}
+	return got
+}
+
+func assertInvalidTagWriteRollsBack(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product) {
+	t.Helper()
 	v.Name = "Must roll back"
-	if _, err = repo.Save(ctx, v, []int64{99999999}); err == nil {
+	if _, err := repo.Save(ctx, v, []int64{99999999}); err == nil {
 		t.Fatal("invalid tag must fail")
 	}
-	got, err = repo.Get(ctx, v.ID)
+	got, err := repo.Get(ctx, v.ID)
 	if err != nil || got.Name != "Updated beans" {
 		t.Fatalf("product write escaped rollback: %+v %v", got, err)
 	}
-	selected, err = repo.Tags(ctx, v.ID)
+	selected, err := repo.Tags(ctx, v.ID)
 	if err != nil || len(selected) != 1 || selected[0].Label != "Featured" {
 		t.Fatalf("tag replacement escaped rollback: %v %v", selected, err)
 	}
-	v = got
+}
+
+func assertProductNullableBrandAndMissingUpdate(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product) {
+	t.Helper()
 	v.BrandID = nil
-	if _, err = repo.Save(ctx, v, nil); err != nil {
+	if _, err := repo.Save(ctx, v, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err = repo.Get(ctx, v.ID)
+	got, err := repo.Get(ctx, v.ID)
 	if err != nil || got.BrandID != nil {
 		t.Fatal("nullable brand did not clear", err)
 	}
-	selected, err = repo.Tags(ctx, v.ID)
+	selected, err := repo.Tags(ctx, v.ID)
 	if err != nil || len(selected) != 0 {
 		t.Fatal("tags did not clear", err)
 	}
 	v.ID = 99999999
-	if _, err = repo.Save(ctx, v, nil); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := repo.Save(ctx, v, nil); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("missing product update: %v", err)
 	}
 }

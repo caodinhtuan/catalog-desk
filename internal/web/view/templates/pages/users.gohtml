@@ -63,7 +63,9 @@
                         <td class="text-xs text-slate-400">{{$.T .LastLogin}}</td>
                         <td class="text-right">
                             {{if $.AdminCan "identity.users:update"}}
-                                <a class="text-xs font-semibold" href="/users/{{.ID}}">{{$.T "Manage"}}</a>
+                                <a class="btn btn-secondary btn-small" href="/users/{{.ID}}">
+                                    {{template "icon" "users"}}<span>{{$.T "Manage"}}</span>
+                                </a>
                             {{end}}
                         </td>
                     </tr>

@@ -2,6 +2,7 @@ package repository_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -31,6 +32,12 @@ func TestPagingCountsMatchFiltersAndPermissionGates(t *testing.T) {
 	}
 	from := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	before := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	assertOrderCountMatchesRows(t, db, ctx, f, from, before)
+	assertInventoryCountMatchesRows(t, db, ctx, f)
+}
+
+func assertOrderCountMatchesRows(t *testing.T, db *sql.DB, ctx context.Context, f testutil.Fixture, from, before time.Time) {
+	t.Helper()
 	for _, filter := range []orders.Filters{
 		{},
 		{Status: "draft"},
@@ -50,6 +57,10 @@ func TestPagingCountsMatchFiltersAndPermissionGates(t *testing.T) {
 	if n, err := (orders.Repository{DB: db}).Count(context.Background()); err != nil || n != 0 {
 		t.Fatalf("order count leaked denied data: %d %v", n, err)
 	}
+}
+
+func assertInventoryCountMatchesRows(t *testing.T, db *sql.DB, ctx context.Context, f testutil.Fixture) {
+	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
 				VALUES($1,$2,10),($1,$3,20)`,

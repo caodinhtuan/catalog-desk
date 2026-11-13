@@ -1,6 +1,8 @@
 package web_test
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -18,6 +20,35 @@ func TestInlineOrderQuantityValidationAndPermissions(t *testing.T) {
 	f := testutil.Seed(t, db)
 	ctx := testutil.SystemContext()
 	catalog := orders.Service{DB: db}
+	id := createQuantityTestOrder(t, catalog, ctx, f)
+	manager := authenticatedBrowser(t, db, "manager")
+	viewer := authenticatedBrowser(t, db, "viewer")
+	path := fmt.Sprintf("/orders/%d", id)
+	assertQuantityEditors(t, manager, viewer, path)
+	values := func(quantity string) url.Values { return orderQuantityValues(f.Product, quantity) }
+	viewer.request("POST", path+"/quantity", values("3"), 403)
+	assertInvalidOrderQuantities(t, db, manager, path, id, f.Product, values)
+	assertQuantityUpdatePreservesPrice(t, db, manager, path, id, f.Product, values)
+	assertMissingQuantityLine(t, manager, path, f.Product2)
+	assertNonDraftQuantityIsRejected(
+		t, orderQuantityScenario{
+			ctx: ctx, catalog: catalog, manager: manager, path: path, orderID: id, fixture: f, values: values,
+		},
+	)
+}
+
+type orderQuantityScenario struct {
+	ctx     context.Context
+	catalog orders.Service
+	manager *browser
+	path    string
+	orderID int64
+	fixture testutil.Fixture
+	values  func(string) url.Values
+}
+
+func createQuantityTestOrder(t *testing.T, catalog orders.Service, ctx context.Context, f testutil.Fixture) int64 {
+	t.Helper()
 	id, err := catalog.CreateDraft(
 		ctx,
 		model.Draft{CustomerID: f.Customer, WarehouseID: f.Warehouse, AddressID: f.Address},
@@ -25,92 +56,120 @@ func TestInlineOrderQuantityValidationAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = catalog.SetItem(ctx, id, f.Product, 2); err != nil {
+	if err := catalog.SetItem(ctx, id, f.Product, 2); err != nil {
 		t.Fatal(err)
 	}
-	manager := authenticatedBrowser(t, db, "manager")
-	viewer := authenticatedBrowser(t, db, "viewer")
-	path := fmt.Sprintf("/orders/%d", id)
-	w := manager.request("GET", path, nil, 200)
-	if !strings.Contains(w.Body.String(), "data-order-quantity") || !strings.Contains(
-		w.Body.String(),
-		`min="1" max="10000"`,
-	) {
+	return id
+}
+
+func orderQuantityValues(productID int64, quantity string) url.Values {
+	return url.Values{"product_id": {strconv.FormatInt(productID, 10)}, "quantity": {quantity}}
+}
+
+func assertQuantityEditors(t *testing.T, manager, viewer *browser, path string) {
+	t.Helper()
+	managerBody := manager.request("GET", path, nil, 200).Body.String()
+	if !strings.Contains(managerBody, "data-order-quantity") || !strings.Contains(managerBody, `min="1" max="10000"`) {
 		t.Fatal("draft does not expose the positive quantity editor")
 	}
-	w = viewer.request("GET", path, nil, 200)
-	if strings.Contains(w.Body.String(), "data-order-quantity") {
+	viewerBody := viewer.request("GET", path, nil, 200).Body.String()
+	if strings.Contains(viewerBody, "data-order-quantity") {
 		t.Fatal("viewer received editor")
 	}
-	values := func(quantity string) url.Values {
-		return url.Values{"product_id": {strconv.FormatInt(f.Product, 10)}, "quantity": {quantity}}
-	}
-	viewer.request("POST", path+"/quantity", values("3"), 403)
+}
+
+func assertInvalidOrderQuantities(
+	t *testing.T,
+	db *sql.DB,
+	manager *browser,
+	path string,
+	id, productID int64,
+	values func(string) url.Values,
+) {
+	t.Helper()
 	for _, quantity := range []string{"0", "-1", "1.5", "10001", ""} {
-		w = manager.request("POST", path+"/quantity", values(quantity), 422)
+		w := manager.request("POST", path+"/quantity", values(quantity), 422)
 		if quantity == "0" && !strings.Contains(w.Body.String(), "Quantity must be greater than zero.") {
 			t.Fatal("zero has no inline error")
 		}
 		var got int64
-		if err = db.QueryRow(
+		err := db.QueryRow(
 			"SELECT quantity FROM order_items WHERE order_id=$1 AND product_id=$2",
 			id,
-			f.Product,
-		).Scan(&got); err != nil || got != 2 {
+			productID,
+		).Scan(&got)
+		if err != nil || got != 2 {
 			t.Fatalf("invalid quantity changed/removed line: %d %v", got, err)
 		}
 	}
-	// Editing quantity preserves the order's original unit price despite catalog updates.
-	if _, err = db.Exec("UPDATE products SET price_vnd=999999 WHERE id=$1", f.Product); err != nil {
+}
+
+func assertQuantityUpdatePreservesPrice(
+	t *testing.T,
+	db *sql.DB,
+	manager *browser,
+	path string,
+	id, productID int64,
+	values func(string) url.Values,
+) {
+	t.Helper()
+	if _, err := db.Exec("UPDATE products SET price_vnd=999999 WHERE id=$1", productID); err != nil {
 		t.Fatal(err)
 	}
 	manager.request("POST", path+"/quantity", values("7"), 303)
 	var quantity, price, total int64
-	if err = db.QueryRow(
-		`SELECT i.quantity,i.unit_price_vnd,o.total_vnd 
-				FROM order_items i 
-				    JOIN orders o ON o.id=i.order_id 
+	err := db.QueryRow(
+		`SELECT i.quantity,i.unit_price_vnd,o.total_vnd
+				FROM order_items i
+				    JOIN orders o ON o.id=i.order_id
 				WHERE i.order_id=$1 AND i.product_id=$2`,
 		id,
-		f.Product,
-	).Scan(&quantity, &price, &total); err != nil {
-		t.Fatal(err)
+		productID,
+	).Scan(&quantity, &price, &total)
+	if err != nil || quantity != 7 || price != 120000 || total != 840000 {
+		t.Fatalf("unexpected quantity/price/total: %d %d %d %v", quantity, price, total, err)
 	}
-	if quantity != 7 || price != 120000 || total != 840000 {
-		t.Fatalf("unexpected quantity/price/total: %d %d %d", quantity, price, total)
-	}
-	manager.request(
-		"POST",
-		path+"/quantity",
-		url.Values{"product_id": {strconv.FormatInt(f.Product2, 10)}, "quantity": {"1"}},
-		404,
-	)
-	if err = (inventory.Service{DB: db}).Adjust(
-		ctx,
-		f.Warehouse,
-		f.Product,
+}
+
+func assertMissingQuantityLine(t *testing.T, manager *browser, path string, productID int64) {
+	t.Helper()
+	manager.request("POST", path+"/quantity", orderQuantityValues(productID, "1"), 404)
+}
+
+func assertNonDraftQuantityIsRejected(t *testing.T, scenario orderQuantityScenario) {
+	t.Helper()
+	if err := (inventory.Service{DB: scenario.catalog.DB}).Adjust(
+		scenario.ctx,
+		scenario.fixture.Warehouse,
+		scenario.fixture.Product,
 		100,
 		"inline-quantity-opening-stock",
 	); err != nil {
 		t.Fatal(err)
 	}
-	if err = catalog.Transition(ctx, id, "confirmed"); err != nil {
+	if err := scenario.catalog.Transition(scenario.ctx, scenario.orderID, "confirmed"); err != nil {
 		t.Fatal(err)
 	}
 	for _, status := range []string{"confirmed", "cancelled"} {
-		if status == "cancelled" {
-			if err = catalog.Transition(ctx, id, status); err != nil {
-				t.Fatal(err)
-			}
+		assertQuantityRejectedForStatus(t, scenario, status)
+	}
+}
+
+func assertQuantityRejectedForStatus(t *testing.T, scenario orderQuantityScenario, status string) {
+	t.Helper()
+	if status == "cancelled" {
+		if err := scenario.catalog.Transition(scenario.ctx, scenario.orderID, status); err != nil {
+			t.Fatal(err)
 		}
-		w = manager.request("GET", path, nil, 200)
-		if strings.Contains(w.Body.String(), "data-order-quantity") {
-			t.Fatal("non-draft exposes quantity editor")
-		}
-		w = manager.request("POST", path+"/quantity", values("8"), 422)
-		if !strings.Contains(w.Body.String(), "Only draft orders can be edited.") {
-			t.Fatal("non-draft edit error is not visible")
-		}
+	}
+	if strings.Contains(scenario.manager.request("GET", scenario.path, nil, 200).Body.String(), "data-order-quantity") {
+		t.Fatal("non-draft exposes quantity editor")
+	}
+	if !strings.Contains(
+		scenario.manager.request("POST", scenario.path+"/quantity", scenario.values("8"), 422).Body.String(),
+		"Only draft orders can be edited.",
+	) {
+		t.Fatal("non-draft edit error is not visible")
 	}
 }
 

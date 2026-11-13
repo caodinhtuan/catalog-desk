@@ -17,9 +17,9 @@ func TestPermissionIndexPreservesMutableProjectionSemantics(t *testing.T) {
 	if !role.Can("products:read") || role.Can("products:delete") {
 		t.Fatal("incorrect exact grant lookup")
 	}
-	_copy := role
-	_copy.SetPermissions([]string{"products:delete"})
-	if role.Can("products:delete") || !_copy.Can("products:delete") {
+	roleClone := role
+	roleClone.SetPermissions([]string{"products:delete"})
+	if role.Can("products:delete") || !roleClone.Can("products:delete") {
 		t.Fatal("value copy changed original index")
 	}
 	role.Permissions[1] = "products:delete"
@@ -54,6 +54,13 @@ func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
 	if !u.Allows("catalog.products:update") || u.Allows("unknown:read") {
 		t.Fatal("binding/wildcard semantics changed")
 	}
+	assertAuthorizationJSONProjection(t, u)
+	assertAuthorizationConcurrentReads(t, u)
+	assertRevokedAuthorizationIsCleared(t, u)
+}
+
+func assertAuthorizationJSONProjection(t *testing.T, u model.User) {
+	t.Helper()
 	data, err := json.Marshal(u)
 	if err != nil {
 		t.Fatal(err)
@@ -65,13 +72,17 @@ func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
 	if !decoded.Allows("catalog.products:update") {
 		t.Fatal("unindexed JSON projection denied")
 	}
-	decoded.RebuildAuthorization()
+}
+
+func assertAuthorizationConcurrentReads(t *testing.T, u model.User) {
+	t.Helper()
+	u.RebuildAuthorization()
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(
 			func() {
 				for range 1000 {
-					if !decoded.Allows("catalog.products:update") {
+					if !u.Allows("catalog.products:update") {
 						t.Error("concurrent read denied")
 					}
 				}
@@ -79,8 +90,12 @@ func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
 		)
 	}
 	wg.Wait()
-	decoded.Active = false
-	if decoded.Can("custom:edit") || decoded.Allows("catalog.products:update") {
+}
+
+func assertRevokedAuthorizationIsCleared(t *testing.T, u model.User) {
+	t.Helper()
+	u.Active = false
+	if u.Can("custom:edit") || u.Allows("catalog.products:update") {
 		t.Fatal("inactive user allowed")
 	}
 	u.Roles = nil
@@ -92,27 +107,35 @@ func TestAuthorizationRebuildAndJSONRoundTrip(t *testing.T) {
 
 func BenchmarkRolePermissionLookup(b *testing.B) {
 	for _, size := range []int{10, 100, 1000} {
-		codes := make([]string, size)
-		for i := range codes {
-			codes[i] = fmt.Sprintf("resource:action_%d", i)
-		}
-		for _, indexed := range []bool{false, true} {
-			role := model.Role{Permissions: codes}
-			if indexed {
-				role.SetPermissions(codes)
+		b.Run(fmt.Sprintf("grants=%d", size), func(b *testing.B) { benchmarkPermissionLookupSize(b, size) })
+	}
+}
+
+func benchmarkPermissionLookupSize(b *testing.B, size int) {
+	b.Helper()
+	codes := make([]string, size)
+	for i := range codes {
+		codes[i] = fmt.Sprintf("resource:action_%d", i)
+	}
+	for _, indexed := range []bool{false, true} {
+		benchmarkPermissionLookupMode(b, size, codes, indexed)
+	}
+}
+
+func benchmarkPermissionLookupMode(b *testing.B, size int, codes []string, indexed bool) {
+	b.Helper()
+	role := model.Role{Permissions: codes}
+	if indexed {
+		role.SetPermissions(codes)
+	}
+	for _, requested := range []string{codes[size-1], "missing:permission"} {
+		name := fmt.Sprintf("indexed=%t/hit=%t", indexed, requested != "missing:permission")
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = role.Can(requested)
 			}
-			for _, requested := range []string{codes[size-1], "missing:permission"} {
-				name := fmt.Sprintf("grants=%d/indexed=%t/hit=%t", size, indexed, requested != "missing:permission")
-				b.Run(
-					name, func(b *testing.B) {
-						b.ReportAllocs()
-						for b.Loop() {
-							_ = role.Can(requested)
-						}
-					},
-				)
-			}
-		}
+		})
 	}
 }
 

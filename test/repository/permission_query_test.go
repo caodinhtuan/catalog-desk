@@ -124,11 +124,7 @@ func TestPolicyChangeSerializesBeforeBusinessWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func(tx *sql.Tx) {
-		err := tx.Rollback()
-		if err != nil {
-		}
-	}(tx)
+	defer tx.Rollback()
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(723951105)"); err != nil {
 		t.Fatal(err)
 	}

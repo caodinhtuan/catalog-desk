@@ -1,4 +1,24 @@
 @layer components {
+    .page-heading[data-order-status] {
+        @apply rounded-xl border px-5 py-4;
+        border-inline-start: 4px solid var(--order-accent);
+    }
+
+    .page-heading[data-order-status="draft"] {
+        @apply border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40;
+        --order-accent: var(--color-amber-500);
+    }
+
+    .page-heading[data-order-status="confirmed"] {
+        @apply border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40;
+        --order-accent: var(--color-emerald-500);
+    }
+
+    .page-heading[data-order-status="cancelled"] {
+        @apply border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40;
+        --order-accent: var(--color-red-500);
+    }
+
     .orders-table {
         border-collapse: separate;
         border-spacing: 0;

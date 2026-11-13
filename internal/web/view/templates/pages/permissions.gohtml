@@ -48,7 +48,9 @@
                         <td>{{.Roles}}</td>
                         <td>
                             {{if $.AdminCan "identity.permissions:update"}}
-                                <a class="text-xs font-semibold" href="/permissions/{{.Code}}/edit">{{$.T "Edit"}}</a>
+                                <a class="btn btn-secondary btn-small" href="/permissions/{{.Code}}/edit">
+                                    {{template "icon" "edit"}}<span>{{$.T "Edit"}}</span>
+                                </a>
                             {{end}}
                         </td>
                     </tr>

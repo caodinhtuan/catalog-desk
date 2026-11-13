@@ -174,10 +174,16 @@ go run ./cmd/web
 | `./bin/air -c .air.toml`                          | Build frontend + Go and restart automatically when source changes (local Air binary required). |
 | `make test`                                      | Run unit and database integration tests.                      |
 | `make check`                                     | Run `go vet` and the full test suite with Go's race detector. |
+| `make format-check`                              | Check Go formatting and whitespace in staged and unstaged changes. |
+| `make pre-push`                                   | Run format checks, frontend checks, and SonarQube before pushing. |
 | `make sonar-report`                              | Generate fresh Go race-test and coverage reports for SonarQube. |
 | `make sonar`                                     | Generate reports, scan Go code and wait for the Quality Gate. |
 | `make build`                                     | Build the executable at `bin/web`.                            |
 | `gofmt -w cmd internal migrations/migrations.go` | Format Go source code.                                        |
+
+Run `make pre-push` before `git push`. It stops at the first failed step and requires
+`TEST_DATABASE_URL` to point to a dedicated disposable test database, plus `SONAR_HOST_URL`
+and `SONAR_TOKEN` for the SonarQube scan.
 
 Go integration tests load `.env` through the shared test helper and use only `TEST_DATABASE_URL`.
 This works with `go test`, `make test` and `make check`. Integration tests create a unique schema per test,

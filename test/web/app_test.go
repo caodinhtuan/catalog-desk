@@ -51,28 +51,35 @@ func (b *browser) request(method, path string, values url.Values, want int) *htt
 	}
 	w := httptest.NewRecorder()
 	b.h.ServeHTTP(w, r)
-	for _, c := range w.Result().Cookies() {
-		if c.Name == "catalog_locale" || c.Name == "catalog_theme" {
-			if b.preferences == nil {
-				b.preferences = map[string]*http.Cookie{}
-			}
-			b.preferences[c.Name] = c
-		}
-		if c.Name == "catalog_csrf" {
-			b.cookie = c
-		}
-		if c.Name == "catalog_session" {
-			if c.MaxAge < 0 {
-				b.session = nil
-			} else {
-				b.session = c
-			}
-		}
-	}
+	b.captureCookies(w.Result().Cookies())
 	if w.Code != want {
 		b.t.Fatalf("%s %s: status %d, want %d; body: %s", method, path, w.Code, want, w.Body.String())
 	}
 	return w
+}
+
+func (b *browser) captureCookies(cookies []*http.Cookie) {
+	for _, cookie := range cookies {
+		b.captureCookie(cookie)
+	}
+}
+
+func (b *browser) captureCookie(cookie *http.Cookie) {
+	switch cookie.Name {
+	case "catalog_locale", "catalog_theme":
+		if b.preferences == nil {
+			b.preferences = map[string]*http.Cookie{}
+		}
+		b.preferences[cookie.Name] = cookie
+	case "catalog_csrf":
+		b.cookie = cookie
+	case "catalog_session":
+		if cookie.MaxAge < 0 {
+			b.session = nil
+		} else {
+			b.session = cookie
+		}
+	}
 }
 
 func TestRoutesAndCSRF(t *testing.T) {
@@ -182,39 +189,44 @@ func TestOrderItemsShowCurrentProductStatus(t *testing.T) {
 
 	b := authenticatedBrowser(t, db, "manager")
 	w := b.request("GET", fmt.Sprintf("/orders/%d", order), nil, 200)
-	productOptions := func(body string) string {
-		t.Helper()
-		_, rest, ok := strings.Cut(body, `<select id="product_id"`)
-		if !ok {
-			t.Fatal("missing add-product selector")
-		}
-		return strings.SplitN(rest, "</select>", 2)[0]
-	}
 	option := fmt.Sprintf(`<option value="%d"`, f.Product)
-	if strings.Contains(productOptions(w.Body.String()), option) {
+	if strings.Contains(orderProductOptions(t, w.Body.String()), option) {
 		t.Fatal("inactive product offered for adding to order")
 	}
+	assertOrderPageShowsProductStatus(t, w.Body.String())
+	assertOrderProductCanBeReactivated(t, db, b, order, f.Product, option)
+	assertOrderProductRejectsUnknownStatus(t, b, order, f.Product)
+}
 
+func orderProductOptions(t *testing.T, body string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(body, `<select id="product_id"`)
+	if !ok {
+		t.Fatal("missing add-product selector")
+	}
+	return strings.SplitN(rest, "</select>", 2)[0]
+}
+
+func assertOrderPageShowsProductStatus(t *testing.T, body string) {
+	t.Helper()
 	for _, text := range []string{
-		">Status</th>",
-		"inactive",
-		`data-product-status="inactive"`,
-		"Edit product",
-		"data-product-status-dialog",
-		"Edit order item",
+		">Status</th>", "inactive", `data-product-status="inactive"`, "Edit product",
+		"data-product-status-dialog", "Edit order item",
 	} {
-		if !strings.Contains(w.Body.String(), text) {
+		if !strings.Contains(body, text) {
 			t.Fatalf("order page missing %q", text)
 		}
 	}
-	if !strings.Contains(
-		w.Body.String(),
-		`type="radio" name="status" value="active"`,
-	) || !strings.Contains(w.Body.String(), `data-product-edit-quantity`) {
+	if !strings.Contains(body, `type="radio" name="status" value="active"`) ||
+		!strings.Contains(body, `data-product-edit-quantity`) {
 		t.Fatal("product editor status choices or quantity missing")
 	}
-	w = b.request(
-		"POST", fmt.Sprintf("/products/%d/status", f.Product), url.Values{
+}
+
+func assertOrderProductCanBeReactivated(t *testing.T, db *sql.DB, b *browser, order, product int64, option string) {
+	t.Helper()
+	w := b.request(
+		"POST", fmt.Sprintf("/products/%d/status", product), url.Values{
 			"order_id": {strconv.FormatInt(order, 10)},
 			"status":   {"active"},
 		}, 303,
@@ -223,21 +235,26 @@ func TestOrderItemsShowCurrentProductStatus(t *testing.T) {
 		t.Fatalf("status update redirected to %q", w.Header().Get("Location"))
 	}
 	activePage := b.request("GET", fmt.Sprintf("/orders/%d", order), nil, 200)
-	if !strings.Contains(productOptions(activePage.Body.String()), option) {
+	options := orderProductOptions(t, activePage.Body.String())
+	if !strings.Contains(options, option) {
 		t.Fatal("reactivated product missing from order choices")
 	}
-	if strings.Contains(productOptions(activePage.Body.String()), "· active") {
+	if strings.Contains(options, "· active") {
 		t.Fatal("order product options must not append a status label")
 	}
 	var productStatus string
 	if err := db.QueryRow(
 		"SELECT status FROM products WHERE id=$1",
-		f.Product,
+		product,
 	).Scan(&productStatus); err != nil || productStatus != "active" {
 		t.Fatalf("product status = %q, err=%v", productStatus, err)
 	}
+}
+
+func assertOrderProductRejectsUnknownStatus(t *testing.T, b *browser, order, product int64) {
+	t.Helper()
 	b.request(
-		"POST", fmt.Sprintf("/products/%d/status", f.Product), url.Values{
+		"POST", fmt.Sprintf("/products/%d/status", product), url.Values{
 			"order_id": {strconv.FormatInt(order, 10)},
 			"status":   {"unknown"},
 		}, 400,

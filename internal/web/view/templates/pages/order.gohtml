@@ -1,10 +1,10 @@
 {{define "order"}}
     <div class="mb-4 flex items-center justify-between">
-        <a class="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500" href="/orders">
+        <a class="btn btn-secondary btn-small" href="/orders">
             {{template "icon" "arrow-left"}} <span>{{$.T "Back to orders"}}</span>
         </a>
         <div class="flex items-center gap-3">
-            <a class="btn btn-secondary btn-small" href="/orders/{{.Order.ID}}/invoice" data-native-navigation>
+            <a class="btn btn-secondary btn-small" href="/orders/{{.Order.ID}}/invoice" data-invoice-preview>
                 {{template "icon" "invoice"}}{{.T "Preview invoice"}}
             </a>
             {{template "status" ($.Status .Order.Status)}}
@@ -134,13 +134,13 @@
                         {{if $.HasLineActions}}
                             <td class="text-right">
                                 {{if and ($.LineCan "update" .ProductID) ($.LineCan "product" .ProductID)}}
-                                    <a href="#edit-product-status" class="text-xs font-semibold"
+                                    <a href="#edit-product-status" class="btn btn-secondary btn-small"
                                        data-edit-product-status
                                        data-product-id="{{.ProductID}}"
                                        data-product-name="{{.Name}}"
                                        data-product-status="{{.Status}}"
                                        data-product-quantity="{{.Quantity}}"
-                                       data-order-id="{{$.Order.ID}}">{{$.T "Edit product"}}</a>
+                                       data-order-id="{{$.Order.ID}}">{{template "icon" "edit"}}<span>{{$.T "Edit product"}}</span></a>
                                 {{end}}
                             </td>
                         {{end}}

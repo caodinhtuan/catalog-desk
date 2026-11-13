@@ -78,11 +78,7 @@ func TestShutdownDrainsInflightRequest(t *testing.T) {
 			result <- err.Error()
 			return
 		}
-		defer func(Body io.ReadCloser) {
-			err := Body.Close()
-			if err != nil {
-			}
-		}(response.Body)
+		defer response.Body.Close()
 		data, _ := io.ReadAll(response.Body)
 		result <- string(data)
 	}()

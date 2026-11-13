@@ -2,7 +2,7 @@
 TEST_ARGS ?= ./...
 SONAR_SCANNER ?= sonar-scanner
 
-.PHONY: run migrate seed seed-demo seed-reset test test-frontend check build assets css css-watch prometheus-run
+.PHONY: run migrate seed seed-demo seed-reset test test-frontend check format-check pre-push prepush build assets css css-watch prometheus-run
 run: assets
 	go run ./cmd/web
 migrate:
@@ -20,6 +20,19 @@ test-frontend:
 check: test-frontend
 	go vet ./...
 	go test -race ./...
+format-check:
+	@files="$$(rg --files -g '*.go')"; \
+	if [ -z "$$files" ]; then echo 'No Go files to format'; exit 0; fi; \
+	unformatted="$$(gofmt -l $$files)" || exit $$?; \
+	if [ -n "$$unformatted" ]; then echo 'Run gofmt on these files:'; echo "$$unformatted"; exit 1; fi; \
+	echo 'Go formatting OK'
+	git diff --check
+	git diff --cached --check
+pre-push:
+	$(MAKE) format-check
+	$(MAKE) test-frontend
+	$(MAKE) sonar
+prepush: pre-push
 css:
 	npm run build:css
 assets:

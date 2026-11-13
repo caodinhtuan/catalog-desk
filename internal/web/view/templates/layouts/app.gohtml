@@ -31,6 +31,28 @@
                 </div>
             </div>
         {{ end }}
+        {{if not (or (eq .Kind "login") (eq .Kind "register"))}}
+            <dialog class="invoice-dialog" id="invoice-preview-dialog" closedby="any"
+                    aria-labelledby="invoice-preview-title"
+                    data-loading-message="{{$.T "Loading…"}}"
+                    data-error-message="{{$.T "Unable to load invoice preview. Close this dialog and try again."}}">
+                <header class="invoice-dialog-header">
+                    <h2 id="invoice-preview-title">{{$.T "Invoice"}}</h2>
+                    <div class="invoice-dialog-actions">
+                        <button type="button" class="btn" data-print-invoice-dialog hidden>
+                            {{template "icon" "printer"}}<span>{{$.T "Print / Save PDF"}}</span>
+                        </button>
+                        <form method="dialog">
+                            <button type="submit" class="btn btn-secondary" autofocus>
+                                {{template "icon" "x"}}<span>{{$.T "Close preview"}}</span>
+                            </button>
+                        </form>
+                    </div>
+                </header>
+                <p class="invoice-preview-status" data-invoice-preview-status role="status" aria-live="polite" hidden></p>
+                <div class="invoice-preview-content" data-invoice-preview-content></div>
+            </dialog>
+        {{end}}
     </body>
     </html>
 {{ end }}

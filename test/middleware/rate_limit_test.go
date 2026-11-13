@@ -38,11 +38,7 @@ func TestIPLimitLocalConcurrencyAndIdentity(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer func(l *middleware.RateLimiter) {
-		err := l.Close()
-		if err != nil {
-		}
-	}(l)
+	defer l.Close()
 	h := l.Wrap(okHandler())
 	var allowed atomic.Int32
 	var wg sync.WaitGroup
@@ -83,30 +79,34 @@ func TestIPLimitLocalConcurrencyAndIdentity(t *testing.T) {
 }
 func TestIPLimitDisabledAndExpiry(t *testing.T) {
 	for _, n := range []int{0, 1} {
-		l, e := middleware.NewRateLimiter(
-			config.RateLimitConfig{Requests: n, Window: 20 * time.Millisecond},
-			config.DefaultRedis(),
-		)
-		if e != nil {
-			t.Fatal(e)
-		}
-		h := l.Wrap(okHandler())
-		requestLimit(h, "127.0.0.1")
-		got := requestLimit(h, "127.0.0.1").Code
-		if n == 0 && got != 204 || n == 1 && got != 429 {
-			t.Fatalf("disabled/limit: %d", got)
-		}
-		if n == 1 {
-			time.Sleep(30 * time.Millisecond)
-			if requestLimit(h, "127.0.0.1").Code != 204 {
-				t.Fatal("expired bucket blocked")
-			}
-		}
-		err := l.Close()
-		if err != nil {
-			return
+		assertLimitExpiryCase(t, n)
+	}
+	assertInvalidRateLimitConfig(t)
+}
+
+func assertLimitExpiryCase(t *testing.T, limit int) {
+	t.Helper()
+	l, err := middleware.NewRateLimiter(config.RateLimitConfig{Requests: limit, Window: 20 * time.Millisecond}, config.DefaultRedis())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	h := l.Wrap(okHandler())
+	requestLimit(h, "127.0.0.1")
+	got := requestLimit(h, "127.0.0.1").Code
+	if limit == 0 && got != 204 || limit == 1 && got != 429 {
+		t.Fatalf("disabled/limit: %d", got)
+	}
+	if limit == 1 {
+		time.Sleep(30 * time.Millisecond)
+		if requestLimit(h, "127.0.0.1").Code != 204 {
+			t.Fatal("expired bucket blocked")
 		}
 	}
+}
+
+func assertInvalidRateLimitConfig(t *testing.T) {
+	t.Helper()
 	if _, e := middleware.NewRateLimiter(
 		config.RateLimitConfig{Requests: -1, Window: time.Minute},
 		config.DefaultRedis(),
@@ -119,11 +119,7 @@ func TestIPLimitFallbackCapacity(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer func(l *middleware.RateLimiter) {
-		err := l.Close()
-		if err != nil {
-		}
-	}(l)
+	defer l.Close()
 	h := l.Wrap(okHandler())
 	for i := range 10000 {
 		if requestLimit(h, fmt.Sprintf("10.%d.%d.%d", i>>16, (i>>8)&255, i&255)).Code != 204 {
@@ -138,159 +134,144 @@ func TestIPLimitFallbackCapacity(t *testing.T) {
 	}
 }
 
+type rateLimitRedisHarness struct {
+	path    string
+	port    int
+	command *exec.Cmd
+	client  *redis.Client
+	config  config.RedisConfig
+	running bool
+}
+
 func TestRedisIPLimitSharedAtomicAndOutage(t *testing.T) {
-	path, e := exec.LookPath("redis-server")
-	if e != nil {
+	harness := startRateLimitRedis(t)
+	assertRedisSharedAllowance(t, harness.config)
+	assertRedisOutageFallbackAndRecovery(t, harness)
+}
+
+func startRateLimitRedis(t *testing.T) *rateLimitRedisHarness {
+	t.Helper()
+	path, err := exec.LookPath("redis-server")
+	if err != nil {
 		t.Skip("redis-server required")
 	}
-	listener, e := net.Listen("tcp", "127.0.0.1:0")
-	if e != nil {
-		t.Fatal(e)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
-	err := listener.Close()
-	if err != nil {
+	if err = listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	harness := &rateLimitRedisHarness{path: path, port: port}
+	harness.start(t)
+	harness.config = config.DefaultRedis()
+	harness.config.URL = fmt.Sprintf("redis://127.0.0.1:%d/0", port)
+	harness.config.Timeout = 200 * time.Millisecond
+	harness.config.Prefix = "test:rate"
+	harness.client = redis.NewClient(&redis.Options{Addr: fmt.Sprintf("127.0.0.1:%d", port)})
+	t.Cleanup(func() {
+		_ = harness.client.Close()
+		harness.stop()
+	})
+	awaitRateLimitRedis(t, harness.client)
+	return harness
+}
+
+func (h *rateLimitRedisHarness) start(t *testing.T) {
+	t.Helper()
+	h.command = exec.Command(h.path, "--bind", "127.0.0.1", "--port", strconv.Itoa(h.port), "--save", "", "--appendonly", "no", "--dir", t.TempDir())
+	h.command.Stdout, h.command.Stderr = io.Discard, io.Discard
+	if err := h.command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	h.running = true
+}
+
+func (h *rateLimitRedisHarness) stop() {
+	if !h.running {
 		return
 	}
-	cmd := exec.Command(
-		path,
-		"--bind",
-		"127.0.0.1",
-		"--port",
-		strconv.Itoa(port),
-		"--save",
-		"",
-		"--appendonly",
-		"no",
-		"--dir",
-		t.TempDir(),
-	)
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	if e = cmd.Start(); e != nil {
-		t.Fatal(e)
-	}
-	running := true
-	t.Cleanup(
-		func() {
-			if running {
-				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
-			}
-		},
-	)
-	rc := config.DefaultRedis()
-	rc.URL = fmt.Sprintf("redis://127.0.0.1:%d/0", port)
-	rc.Timeout = 200 * time.Millisecond
-	rc.Prefix = "test:rate"
-	client := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("127.0.0.1:%d", port)})
-	defer func(client *redis.Client) {
-		err := client.Close()
-		if err != nil {
-		}
-	}(client)
-	for deadline := time.Now().Add(3 * time.Second); ; {
-		if client.Ping(context.Background()).Err() == nil {
-			break
-		}
+	_ = h.command.Process.Kill()
+	_ = h.command.Wait()
+	h.running = false
+}
+
+func awaitRateLimitRedis(t *testing.T, client *redis.Client) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for client.Ping(context.Background()).Err() != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("Redis not ready")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func assertRedisSharedAllowance(t *testing.T, rc config.RedisConfig) {
+	t.Helper()
 	cfg := config.RateLimitConfig{Requests: 10, Window: time.Minute}
-	a, e := middleware.NewRateLimiter(cfg, rc)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer func(a *middleware.RateLimiter) {
-		err := a.Close()
-		if err != nil {
-		}
-	}(a)
-	b, e := middleware.NewRateLimiter(cfg, rc)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer func(b *middleware.RateLimiter) {
-		err := b.Close()
-		if err != nil {
-		}
-	}(b)
-	handlers := []http.Handler{a.Wrap(okHandler()), b.Wrap(okHandler())}
-	var allowed atomic.Int32
-	var wg sync.WaitGroup
-	// Warm both client pools before measuring atomic quota.
+	first := newRedisRateLimiter(t, cfg, rc)
+	second := newRedisRateLimiter(t, cfg, rc)
+	handlers := []http.Handler{first.Wrap(okHandler()), second.Wrap(okHandler())}
 	requestLimit(handlers[0], "192.0.2.2")
 	requestLimit(handlers[1], "192.0.2.2")
+	var allowed atomic.Int32
+	var wg sync.WaitGroup
 	for i := range 30 {
-		wg.Go(
-			func() {
-				w := requestLimit(handlers[i%2], "192.0.2.1")
-				if w.Header().Get("X-RateLimit-Mode") != "redis" {
-					t.Error("unexpected fallback")
-				}
-				if w.Code == 204 {
-					allowed.Add(1)
-				}
-			},
-		)
+		wg.Go(func() {
+			response := requestLimit(handlers[i%2], "192.0.2.1")
+			if response.Header().Get("X-RateLimit-Mode") != "redis" {
+				t.Error("unexpected fallback")
+			}
+			if response.Code == 204 {
+				allowed.Add(1)
+			}
+		})
 	}
 	wg.Wait()
 	if allowed.Load() != 10 {
 		t.Fatalf("Redis shared allowance=%d", allowed.Load())
 	}
-	// A healthy request is shadow-counted locally; an outage must not reset that local budget.
-	cfg.Requests = 1
-	c, e := middleware.NewRateLimiter(cfg, rc)
-	if e != nil {
-		t.Fatal(e)
+}
+
+func newRedisRateLimiter(t *testing.T, cfg config.RateLimitConfig, rc config.RedisConfig) *middleware.RateLimiter {
+	t.Helper()
+	limiter, err := middleware.NewRateLimiter(cfg, rc)
+	if err != nil {
+		t.Fatal(err)
 	}
-	defer func(c *middleware.RateLimiter) {
-		err := c.Close()
-		if err != nil {
-		}
-	}(c)
-	h := c.Wrap(okHandler())
-	if requestLimit(h, "192.0.2.3").Code != 204 {
+	t.Cleanup(func() { _ = limiter.Close() })
+	return limiter
+}
+
+func assertRedisOutageFallbackAndRecovery(t *testing.T, h *rateLimitRedisHarness) {
+	t.Helper()
+	cfg := config.RateLimitConfig{Requests: 1, Window: time.Minute}
+	limiter := newRedisRateLimiter(t, cfg, h.config)
+	handler := limiter.Wrap(okHandler())
+	if requestLimit(handler, "192.0.2.3").Code != 204 {
 		t.Fatal("healthy request blocked")
 	}
-	_ = cmd.Process.Kill()
-	_ = cmd.Wait()
-	running = false
-	w := requestLimit(h, "192.0.2.3")
-	if w.Code != 429 || w.Header().Get("X-RateLimit-Mode") != "fallback" {
+	h.stop()
+	assertRedisFallbackQuota(t, handler)
+	h.start(t)
+	time.Sleep(1100 * time.Millisecond)
+	response := requestLimit(handler, "192.0.2.5")
+	if response.Code != 204 || response.Header().Get("X-RateLimit-Mode") != "redis" {
+		t.Fatal("circuit did not recover")
+	}
+}
+
+func assertRedisFallbackQuota(t *testing.T, handler http.Handler) {
+	t.Helper()
+	denied := requestLimit(handler, "192.0.2.3")
+	if denied.Code != 429 || denied.Header().Get("X-RateLimit-Mode") != "fallback" {
 		t.Fatal("outage reset quota")
 	}
 	started := time.Now()
-	w = requestLimit(h, "192.0.2.4")
-	if w.Code != 204 || w.Header().Get("X-RateLimit-Mode") != "fallback" || time.Since(started) > 500*time.Millisecond {
+	allowed := requestLimit(handler, "192.0.2.4")
+	if allowed.Code != 204 || allowed.Header().Get("X-RateLimit-Mode") != "fallback" || time.Since(started) > 500*time.Millisecond {
 		t.Fatal("graceful bounded fallback failed")
 	}
-	// Restart an empty test Redis and verify the circuit probes/rejoins automatically.
-	cmd = exec.Command(
-		path,
-		"--bind",
-		"127.0.0.1",
-		"--port",
-		strconv.Itoa(port),
-		"--save",
-		"",
-		"--appendonly",
-		"no",
-		"--dir",
-		t.TempDir(),
-	)
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	if e = cmd.Start(); e != nil {
-		t.Fatal(e)
-	}
-	running = true
-	time.Sleep(1100 * time.Millisecond)
-	w = requestLimit(h, "192.0.2.5")
-	if w.Code != 204 || w.Header().Get("X-RateLimit-Mode") != "redis" {
-		t.Fatal("circuit did not recover")
-	}
-
 }

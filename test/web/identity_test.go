@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"database/sql"
 	"net/url"
 	"strconv"
 	"strings"
@@ -99,10 +100,17 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	db := testutil.Database(t)
 	f := testutil.Seed(t, db)
 	viewer := authenticatedBrowser(t, db, "viewer")
+	assertViewerRBACRoutes(t, viewer, f.Product)
+	assertManagerRBACRoutes(t, db)
+	assertAdminRBACOperations(t, db)
+}
+
+func assertViewerRBACRoutes(t *testing.T, viewer *browser, productID int64) {
+	t.Helper()
 	for _, path := range []string{
 		"/",
 		"/products",
-		"/products/" + strconv.FormatInt(f.Product, 10),
+		"/products/" + strconv.FormatInt(productID, 10),
 		"/inventory",
 		"/orders",
 		"/profile",
@@ -137,6 +145,10 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 	} {
 		viewer.request("POST", path, nil, 403)
 	}
+}
+
+func assertManagerRBACRoutes(t *testing.T, db *sql.DB) {
+	t.Helper()
 	manager := authenticatedBrowser(t, db, "manager")
 	manager.request("GET", "/products/new", nil, 200)
 	manager.request("POST", "/categories", url.Values{"name": {"Manager-created"}}, 303)
@@ -144,6 +156,10 @@ func TestRBACRoutesAndReadOnlyUI(t *testing.T) {
 		manager.request("GET", path, nil, 403)
 	}
 	manager.request("POST", "/users", nil, 403)
+}
+
+func assertAdminRBACOperations(t *testing.T, db *sql.DB) {
+	t.Helper()
 	admin := authenticatedBrowser(t, db, "admin")
 	admin.request(
 		"POST",

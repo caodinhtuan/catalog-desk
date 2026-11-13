@@ -197,6 +197,16 @@ func TestPaginationPagesAreBoundedAndKeepQueryState(t *testing.T) {
 	if len(pages) > 7 {
 		t.Fatal("page control expands with dataset size")
 	}
+	assertPaginationLinksKeepQueryState(t, pages)
+	p.Total = 0
+	unknown := p.PaginationPages()
+	if len(unknown) != 1 || unknown[0].Number != 500 || !unknown[0].Current {
+		t.Fatal("unknown total invented page counts")
+	}
+}
+
+func assertPaginationLinksKeepQueryState(t *testing.T, pages []shared.PaginationPage) {
+	t.Helper()
 	current := 0
 	gaps := 0
 	for _, page := range pages {
@@ -221,10 +231,5 @@ func TestPaginationPagesAreBoundedAndKeepQueryState(t *testing.T) {
 	}
 	if current != 1 || gaps != 2 {
 		t.Fatal("page window lacks active page or bounded gaps")
-	}
-	p.Total = 0
-	unknown := p.PaginationPages()
-	if len(unknown) != 1 || unknown[0].Number != 500 || !unknown[0].Current {
-		t.Fatal("unknown total invented page counts")
 	}
 }

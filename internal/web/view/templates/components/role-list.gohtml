@@ -55,7 +55,9 @@
                         <td>{{.Members}}</td>
                         <td>
                             {{if $.AdminCan "identity.roles:update"}}
-                                <a class="text-xs font-semibold" href="/roles/{{.Code}}/edit">{{$.T "Edit"}}</a>
+                                <a class="btn btn-secondary btn-small" href="/roles/{{.Code}}/edit">
+                                    {{template "icon" "edit"}}<span>{{$.T "Edit"}}</span>
+                                </a>
                             {{end}}
                         </td>
                     </tr>
