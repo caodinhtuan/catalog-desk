@@ -181,9 +181,10 @@ go run ./cmd/web
 | `make build`                                     | Build the executable at `bin/web`.                            |
 | `gofmt -w cmd internal migrations/migrations.go` | Format Go source code.                                        |
 
-Run `make pre-push` before `git push`. It stops at the first failed step and requires
-`TEST_DATABASE_URL` to point to a dedicated disposable test database, plus `SONAR_HOST_URL`
-and `SONAR_TOKEN` for the SonarQube scan.
+Enable the repository pre-push hook once per checkout with `git config core.hooksPath .githooks`.
+Then `git push` runs `make pre-push` and stops if any check fails. The hook preserves the existing
+Entire pre-push action when the `entire` command is installed. The checks require `TEST_DATABASE_URL`
+to point to a dedicated disposable test database, plus `SONAR_HOST_URL` and `SONAR_TOKEN` for SonarQube.
 
 Go integration tests load `.env` through the shared test helper and use only `TEST_DATABASE_URL`.
 This works with `go test`, `make test` and `make check`. Integration tests create a unique schema per test,
