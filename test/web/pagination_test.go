@@ -14,7 +14,12 @@ import (
 )
 
 func TestPageChooserIsBounded(t *testing.T) {
-	for _, tc := range []struct{ total, size, last, choices int }{{0, 10, 1, 1}, {41, 10, 5, 5}, {1000, 10, 100, 100}, {1001, 10, 101, 0}} {
+	for _, tc := range []struct{ total, size, last, choices int }{
+		{0, 10, 1, 1},
+		{41, 10, 5, 5},
+		{1000, 10, 100, 100},
+		{1001, 10, 101, 0},
+	} {
 		p := shared.Page{Total: tc.total, PageSize: tc.size}
 		if p.TotalPages() != tc.last || len(p.PageChoices()) != tc.choices {
 			t.Fatalf("%+v: last=%d choices=%d", tc, p.TotalPages(), len(p.PageChoices()))
@@ -38,7 +43,8 @@ func TestFirstLastAndJumpPageKeepFiltersAndSort(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := target.Query()
-	if q.Get("page") != "5" || q.Get("q") != "Jump brand" || q.Get("sort") != "name" || q.Get("direction") != "asc" || q.Get("page_size") != "10" {
+	if q.Get("page") != "5" || q.Get("q") != "Jump brand" || q.Get("sort") != "name" ||
+		q.Get("direction") != "asc" || q.Get("page_size") != "10" {
 		t.Fatalf("wrong last page: %s", target)
 	}
 	if !strings.Contains(body, `data-page-number`) || !strings.Contains(body, `aria-label='First page'`) {
@@ -57,14 +63,19 @@ func TestFirstLastAndJumpPageKeepFiltersAndSort(t *testing.T) {
 		t.Fatal(err)
 	}
 	large := b.request("GET", "/brands?q=Large+brand&page_size=10", nil, 200).Body.String()
-	if !strings.Contains(large, `data-page-jump-form`) || !strings.Contains(large, `max="101"`) || strings.Contains(large, `data-page-number`) {
+	if !strings.Contains(large, `data-page-jump-form`) || !strings.Contains(large, `max="101"`) ||
+		strings.Contains(large, `data-page-number`) {
 		t.Fatal("large chooser is not bounded")
 	}
 	f := testutil.Seed(t, db)
-	if _, err := db.Exec(`INSERT INTO inventory_balances(warehouse_id,product_id,quantity) VALUES($1,$2,10),($1,$3,20)`, f.Warehouse, f.Product, f.Product2); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO inventory_balances(warehouse_id,product_id,quantity) 
+				VALUES($1,$2,10),($1,$3,20)`, f.Warehouse, f.Product, f.Product2); err != nil {
 		t.Fatal(err)
 	}
-	stock := b.request("GET", fmt.Sprintf("/inventory?warehouse_id=%d&product_id=%d&page_size=10", f.Warehouse, f.Product), nil, 200).Body.String()
+	stock := b.request("GET",
+		fmt.Sprintf("/inventory?warehouse_id=%d&product_id=%d&page_size=10", f.Warehouse, f.Product), nil, 200).
+		Body.String()
 	if !strings.Contains(stock, "1–1") || !strings.Contains(stock, `aria-disabled="true" aria-label='Last page'`) {
 		t.Fatal("inventory count did not apply both filters")
 	}

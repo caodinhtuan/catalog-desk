@@ -47,7 +47,10 @@ function fixture(saved: string | null, storageAvailable = true) {
     };
     let persisted = saved;
     const context = vm.createContext({
-        window: {CatalogDesk: {initializers: []}}, document: {querySelector: () => sidebar}, localStorage: {
+        window: {CatalogDesk: {initializers: []}}, document: {
+            querySelector: () => sidebar
+        }
+        , localStorage: {
             getItem() {
                 if (!storageAvailable) throw Error('blocked');
                 return persisted;

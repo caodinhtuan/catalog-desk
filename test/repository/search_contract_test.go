@@ -16,7 +16,19 @@ func TestCatalogSearchContract(t *testing.T) {
 	for _, c := range []struct {
 		q string
 		n int
-	}{{"", 2}, {"COF-001", 1}, {"cof-001", 1}, {"coffee", 2}, {"120000", 1}, {"active", 2}, {"inactive", 0}, {"1", 2}, {"%", 0}, {"_", 0}, {"' OR TRUE --", 0}} {
+	}{
+		{"", 2},
+		{"COF-001", 1},
+		{"cof-001", 1},
+		{"coffee", 2},
+		{"120000", 1},
+		{"active", 2},
+		{"inactive", 0},
+		{"1", 2},
+		{"%", 0},
+		{"_", 0},
+		{"' OR TRUE --", 0},
+	} {
 		count, err := product.Count(ctx, c.q)
 		if err != nil || count != c.n {
 			t.Fatalf("product count %q=%d want %d: %v", c.q, count, c.n, err)

@@ -137,8 +137,8 @@ func TestRoleFormGroupsPermissionsByResource(t *testing.T) {
 	// A custom resource is grouped without changing application code.
 	if _, err := db.Exec(
 		`INSERT INTO permissions(code,name,group_name) 
-								VALUES('custom.records:read','View custom records','Custom records'),
-								      ('custom.records:export','Export custom records','Custom records')`,
+				VALUES('custom.records:read','View custom records','Custom records'),
+					  ('custom.records:export','Export custom records','Custom records')`,
 	); err != nil {
 		t.Fatal(err)
 	}

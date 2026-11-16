@@ -43,7 +43,12 @@ func assertInitialProductMapping(t *testing.T, v model.Product, categoryID int64
 	}
 }
 
-func updateProductAndTags(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product, brand, tag int64) model.Product {
+func updateProductAndTags(t *testing.T,
+	ctx context.Context,
+	repo repository.ProductRepository,
+	v model.Product,
+	brand,
+	tag int64) model.Product {
 	t.Helper()
 	v.BrandID = &brand
 	v.Name = "Updated beans"
@@ -55,7 +60,8 @@ func updateProductAndTags(t *testing.T, ctx context.Context, repo repository.Pro
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.BrandID == nil || *got.BrandID != brand || got.Name != v.Name || got.PriceVND != 123456 || got.CreatedAt != v.CreatedAt {
+	if got.BrandID == nil || *got.BrandID != brand || got.Name != v.Name || got.PriceVND != 123456 ||
+		got.CreatedAt != v.CreatedAt {
 		t.Fatalf("product update lost fields: %+v", got)
 	}
 	selected, err := repo.Tags(ctx, v.ID)
@@ -65,7 +71,10 @@ func updateProductAndTags(t *testing.T, ctx context.Context, repo repository.Pro
 	return got
 }
 
-func assertInvalidTagWriteRollsBack(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product) {
+func assertInvalidTagWriteRollsBack(t *testing.T,
+	ctx context.Context,
+	repo repository.ProductRepository,
+	v model.Product) {
 	t.Helper()
 	v.Name = "Must roll back"
 	if _, err := repo.Save(ctx, v, []int64{99999999}); err == nil {
@@ -81,7 +90,10 @@ func assertInvalidTagWriteRollsBack(t *testing.T, ctx context.Context, repo repo
 	}
 }
 
-func assertProductNullableBrandAndMissingUpdate(t *testing.T, ctx context.Context, repo repository.ProductRepository, v model.Product) {
+func assertProductNullableBrandAndMissingUpdate(t *testing.T,
+	ctx context.Context,
+	repo repository.ProductRepository,
+	v model.Product) {
 	t.Helper()
 	v.BrandID = nil
 	if _, err := repo.Save(ctx, v, nil); err != nil {

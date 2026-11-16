@@ -10,10 +10,15 @@ const source = (await transform(await readFile(new URL('../../frontend/src/compo
 
 function fixture(customerValue = '', addressValue = '', canCreate = true) {
     const customer = Object.assign(new EventTarget(), {value: customerValue});
-    const option = (value: string, parent?: string) => ({value, dataset: {parentValue: parent}, hidden: false, disabled: false});
+    const option = (value: string, parent?: string) => (
+        {value, dataset: {parentValue: parent}, hidden: false, disabled: false});
     const address = Object.assign(new EventTarget(), {
         value: addressValue, disabled: false,
-        options: [option(''), option('latest-1', '1'), option('older-1', '1'), option('address-2', '2'), ...(canCreate ? [option('new')] : [])],
+        options: [option(''),
+            option('latest-1', '1'),
+            option('older-1', '1'),
+            option('address-2', '2'),
+            ...(canCreate ? [option('new')] : [])],
         _autocompleteInput: {disabled: false}
     });
     const fields = {hidden: true, disabled: true};
@@ -26,7 +31,10 @@ function fixture(customerValue = '', addressValue = '', canCreate = true) {
             return hint;
         }
     });
-    const context = vm.createContext({document: {querySelector: () => form}, Event, requestAnimationFrame: (callback: () => void) => callback()});
+    const context = vm.createContext({
+        document: {querySelector: () => form},
+        Event, requestAnimationFrame: (callback: () => void) => callback()
+    });
     vm.runInContext(source, context);
     const signal = new AbortController();
     context.signal = signal.signal;

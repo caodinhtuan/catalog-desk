@@ -22,7 +22,14 @@ func TestStartupPrintsBoundAddressAndUsableURLs(t *testing.T) {
 			if err := server.PrintStartup(&output, &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 45123}); err != nil {
 				t.Fatal(err)
 			}
-			for _, value := range []string{"Catalog Desk is running", "Host:    " + tc.host, "Port: 45123", tc.url, tc.url + "/healthz", "Machine:", "PID "} {
+			for _, value := range []string{
+				"Catalog Desk is running",
+				"Host:    " + tc.host,
+				"Port: 45123",
+				tc.url,
+				tc.url + "/healthz",
+				"Machine:",
+				"PID "} {
 				if !strings.Contains(output.String(), value) {
 					t.Fatalf("startup missing %q: %s", value, output.String())
 				}

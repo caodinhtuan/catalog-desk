@@ -31,12 +31,18 @@ func awaitCondition(t *testing.T, condition func() bool) {
 }
 func TestDisabledCacheObservesDurableOutboxWithoutRequestQueries(t *testing.T) {
 	db := testutil.Database(t)
-	if _, err := db.Exec("UPDATE workspace_settings SET name='Disabled cache mutation'; UPDATE cache_invalidation_outbox SET created_at=now()-interval '1 minute'"); err != nil {
+	if _, err := db.Exec(
+		`UPDATE workspace_settings SET name='Disabled cache mutation'; 
+				UPDATE cache_invalidation_outbox SET created_at=now()-interval '1 minute'`); err != nil {
 		t.Fatal(err)
 	}
 	var calls atomic.Int64
 	observe := (repository.CacheInvalidationRepository{DB: db}).Observe
-	o, err := cache.NewOutboxObserver(context.Background(), 100*time.Millisecond, time.Second, func(ctx context.Context) (int64, int64, error) { calls.Add(1); return observe(ctx) }, nil)
+	o, err := cache.NewOutboxObserver(context.Background(),
+		100*time.Millisecond,
+		time.Second,
+		func(ctx context.Context) (int64, int64, error) { calls.Add(1); return observe(ctx) },
+		nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +76,8 @@ func assertDisabledCacheMetricsDoNotQueryDB(t *testing.T, o *cache.OutboxObserve
 			}
 			continue
 		}
-		if w.Code != 200 || !strings.Contains(w.Body.String(), "catalog_desk_db_cache_outbox_pending 1") || !strings.Contains(w.Body.String(), "catalog_desk_db_cache_ready 0") {
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "catalog_desk_db_cache_outbox_pending 1") ||
+			!strings.Contains(w.Body.String(), "catalog_desk_db_cache_ready 0") {
 			t.Fatalf("disabled metrics missing: %s", w.Body.String())
 		}
 	}
@@ -91,17 +98,20 @@ func TestObserverTimeoutRecoveryAndShutdown(t *testing.T) {
 	var fail atomic.Bool
 	fail.Store(true)
 	entered := make(chan struct{}, 1)
-	o, err := cache.NewOutboxObserver(context.Background(), 100*time.Millisecond, 20*time.Millisecond, func(ctx context.Context) (int64, int64, error) {
-		if fail.Load() {
-			select {
-			case entered <- struct{}{}:
-			default:
+	o, err := cache.NewOutboxObserver(context.Background(),
+		100*time.Millisecond,
+		20*time.Millisecond,
+		func(ctx context.Context) (int64, int64, error) {
+			if fail.Load() {
+				select {
+				case entered <- struct{}{}:
+				default:
+				}
+				<-ctx.Done()
+				return 0, 0, ctx.Err()
 			}
-			<-ctx.Done()
-			return 0, 0, ctx.Err()
-		}
-		return 7, 60, nil
-	}, nil)
+			return 7, 60, nil
+		}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -164,8 +164,8 @@ func TestSortableTablesBrowser(t *testing.T) {
 				FROM generate_series(41,1,-1) n;
                 INSERT INTO brands(name) SELECT 'Jump brand '||lpad(n::text,4,'0') FROM generate_series(1,1001) n;
                 INSERT INTO products(category_id,sku,name,price_vnd,status)
-                SELECT (SELECT category_id FROM products ORDER BY id LIMIT 1),'PAGER-'||n,'Pager product '||n,n*10,'active' FROM generate_series(1,28) n;
-
+                SELECT (SELECT category_id FROM products ORDER BY id LIMIT 1),'PAGER-'||n,'Pager product '||n,n*10,'active' 
+						FROM generate_series(1,28) n;
 				INSERT INTO inventory_balances(warehouse_id,product_id,quantity)
 				SELECT w.id,p.id,p.id*10
 				FROM warehouses w
@@ -192,7 +192,15 @@ func TestSortableTablesBrowser(t *testing.T) {
 }
 
 func TestPaginationPagesAreBoundedAndKeepQueryState(t *testing.T) {
-	p := shared.Page{Total: 1000000, PageNumber: 500, PageSize: 10, Query: "Coffee", PaginationFilters: map[string]string{"sort": "name", "direction": "desc"}}
+	p := shared.Page{
+		Total:      1000000,
+		PageNumber: 500,
+		PageSize:   10,
+		Query:      "Coffee",
+		PaginationFilters: map[string]string{
+			"sort":      "name",
+			"direction": "desc"},
+	}
 	pages := p.PaginationPages()
 	if len(pages) > 7 {
 		t.Fatal("page control expands with dataset size")
@@ -225,7 +233,8 @@ func assertPaginationLinksKeepQueryState(t *testing.T, pages []shared.Pagination
 			t.Fatal(err)
 		}
 		query := link.Query()
-		if query.Get("sort") != "name" || query.Get("direction") != "desc" || query.Get("q") != "Coffee" || query.Get("page_size") != "10" {
+		if query.Get("sort") != "name" || query.Get("direction") != "desc" || query.Get("q") != "Coffee" ||
+			query.Get("page_size") != "10" {
 			t.Fatal("numbered page link lost query state")
 		}
 	}

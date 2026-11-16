@@ -80,7 +80,10 @@ func insertMigrationFixture(t *testing.T, db *sql.DB, versions []string) {
 func assertFailedMigrationPreservedData(t *testing.T, db *sql.DB, expectedHistory int) {
 	t.Helper()
 	var history, records int
-	if err := db.QueryRow(`SELECT (SELECT count(*) FROM schema_migrations), (SELECT count(*) FROM categories WHERE name='Keep this record')`).Scan(&history, &records); err != nil {
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM schema_migrations), 
+									(SELECT count(*) 
+										FROM categories 
+										WHERE name='Keep this record')`).Scan(&history, &records); err != nil {
 		t.Fatal(err)
 	}
 	if history != expectedHistory || records != 1 {
@@ -94,16 +97,21 @@ func TestResourceCatalogUpgradePreservesGrantsAndLabels(t *testing.T) {
 	if _, err := db.Exec("DELETE FROM resource_permissions"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("DELETE FROM permissions WHERE code LIKE 'catalog.%' OR code LIKE 'sales.%' OR code LIKE 'inventory.%' OR code LIKE 'workspace.%'"); err != nil {
+	if _, err := db.Exec(`DELETE 
+								FROM permissions 
+								WHERE code LIKE 'catalog.%' OR code LIKE 'sales.%' OR code LIKE 'inventory.%' 
+									OR code LIKE 'workspace.%'`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("DELETE FROM schema_migrations WHERE version='0002_resource_permissions.sql'"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO permissions(code,name,group_name) VALUES('catalog.products:read','Custom product access','Custom group')"); err != nil {
+	if _, err := db.Exec(`INSERT INTO permissions(code,name,group_name) 
+								VALUES('catalog.products:read','Custom product access','Custom group')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO role_permissions(role_code,permission_code) VALUES('viewer','catalog.products:read')"); err != nil {
+	if _, err := db.Exec(`INSERT INTO role_permissions(role_code,permission_code) 
+								VALUES('viewer','catalog.products:read')`); err != nil {
 		t.Fatal(err)
 	}
 	var before int
@@ -117,11 +125,10 @@ func TestResourceCatalogUpgradePreservesGrantsAndLabels(t *testing.T) {
 	}
 	var after, versions, permissions int
 	var name, group string
-	if err := db.QueryRow("SELECT (SELECT count(*) FROM role_permissions),(SELECT count(*) FROM schema_migrations),(SELECT count(*) FROM permissions)").Scan(
-		&after,
-		&versions,
-		&permissions,
-	); err != nil {
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM role_permissions),
+								(SELECT count(*) FROM schema_migrations),
+								(SELECT count(*) FROM permissions)`).
+		Scan(&after, &versions, &permissions); err != nil {
 		t.Fatal(err)
 	}
 	if after != before || versions != 8 || permissions != 78 {
@@ -152,7 +159,9 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 		"DROP FUNCTION sync_legacy_user_role()",
 		"DROP TABLE user_roles",
 		"DELETE FROM schema_migrations WHERE version='0003_user_roles.sql'",
-		"INSERT INTO users(full_name,email,password_hash,role) VALUES('Existing viewer','legacy-viewer@example.test','unused','viewer'),('Existing manager','legacy-manager@example.test','unused','manager')",
+		`INSERT INTO users(full_name,email,password_hash,role) 
+			VALUES('Existing viewer','legacy-viewer@example.test','unused','viewer'),
+				('Existing manager','legacy-manager@example.test','unused','manager')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -166,8 +175,14 @@ func TestUserRolesUpgradeBackfillsExistingUsers(t *testing.T) {
 	var users, assignments, missing, versions int
 	if err := db.QueryRow(
 		`SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM user_roles),
- (SELECT count(*) FROM users u WHERE NOT EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_code=u.role)),
- (SELECT count(*) FROM schema_migrations)`,
+ 				(SELECT count(*) 
+					FROM users u 
+					WHERE NOT EXISTS(
+									SELECT 1 
+									FROM user_roles ur 
+									WHERE ur.user_id=u.id AND ur.role_code=u.role)
+								),
+					(SELECT count(*) FROM schema_migrations)`,
 	).Scan(&users, &assignments, &missing, &versions); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +212,8 @@ func prepareGranularUpgradeFixture(t *testing.T, db *sql.DB) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec("ALTER TABLE users DROP COLUMN authorization_version, DROP COLUMN authorization_epoch; DELETE FROM schema_migrations WHERE version='0006_authorization_cache_versions.sql'"); err != nil {
+	if _, err := db.Exec(`ALTER TABLE users DROP COLUMN authorization_version, DROP COLUMN authorization_epoch;
+								DELETE FROM schema_migrations WHERE version='0006_authorization_cache_versions.sql'`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("DELETE FROM schema_migrations WHERE version='0007_permission_only_authorization.sql'"); err != nil {
@@ -209,7 +225,8 @@ func prepareGranularUpgradeFixture(t *testing.T, db *sql.DB) {
 		"DROP FUNCTION rbac_role_allows(TEXT,TEXT)",
 		"DROP TABLE resource_permissions,authorization_policy",
 		"DELETE FROM schema_migrations WHERE version='0005_granular_authorization.sql'",
-		"INSERT INTO users(full_name,email,password_hash,role) VALUES('Existing viewer','granular-upgrade@example.test','unused','viewer')",
+		`INSERT INTO users(full_name,email,password_hash,role) 
+			VALUES('Existing viewer','granular-upgrade@example.test','unused','viewer')`,
 	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
@@ -240,11 +257,9 @@ func assertGranularUpgradePreserved(t *testing.T, db *sql.DB, grants, users int)
 	}
 	var mode string
 	var gotGrants, gotUsers int
-	if err := db.QueryRow("SELECT mode,(SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users) FROM authorization_policy").Scan(
-		&mode,
-		&gotGrants,
-		&gotUsers,
-	); err != nil {
+	if err := db.QueryRow(`SELECT mode,(SELECT count(*) FROM role_permissions),(SELECT count(*) FROM users) 
+									FROM authorization_policy`).
+		Scan(&mode, &gotGrants, &gotUsers); err != nil {
 		t.Fatal(err)
 	}
 	if mode != "compatibility" || grants != gotGrants || users != gotUsers || len(bindings) != len(model.RegisteredActions()) {
@@ -260,7 +275,10 @@ func assertGranularUpgradePreserved(t *testing.T, db *sql.DB, grants, users int)
 func TestAuthorizationVersionsCoverDatabaseWritePaths(t *testing.T) {
 	db := testutil.Database(t)
 	var id int64
-	if err := db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Version test','versions@example.test','unused','viewer') RETURNING id").Scan(&id); err != nil {
+	if err := db.QueryRow(`INSERT INTO users(full_name,email,password_hash,role) 
+								VALUES('Version test','versions@example.test','unused','viewer') 
+								RETURNING id`).
+		Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	assertGlobalAuthorizationVersionsIncrement(t, db)
@@ -339,7 +357,8 @@ func assertAuthorizationVersionRollback(t *testing.T, db *sql.DB, id int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = tx.Exec("UPDATE roles SET name='Rolled back' WHERE code='viewer'; UPDATE users SET is_active=true"); err != nil {
+	if _, err = tx.Exec(`UPDATE roles SET name='Rolled back' WHERE code='viewer'; 
+								UPDATE users SET is_active=true`); err != nil {
 		t.Fatal(err)
 	}
 	if err = tx.Rollback(); err != nil {

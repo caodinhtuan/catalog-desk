@@ -20,10 +20,25 @@ func TestDBCacheConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.DBCache.Enabled || c.DBCache.OptionsTTL != 30*time.Second || c.DBCache.MaxLoads != 3 || c.DBCache.OutboxObservationInterval != 20*time.Second || c.DBCache.OutboxObservationTimeout != 500*time.Millisecond {
+	if !c.DBCache.Enabled || c.DBCache.OptionsTTL != 30*time.Second || c.DBCache.MaxLoads != 3 ||
+		c.DBCache.OutboxObservationInterval != 20*time.Second ||
+		c.DBCache.OutboxObservationTimeout != 500*time.Millisecond {
 		t.Fatal("overrides not applied")
 	}
-	for _, tt := range []struct{ key, value string }{{"DB_CACHE_OUTBOX_OBSERVATION_INTERVAL", "0s"}, {"DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT", "0s"}, {"DB_CACHE_ENABLED", "not-bool"}, {"DB_CACHE_KEY_PREFIX", ""}, {"DB_CACHE_KEY_PREFIX", "bad:*"}, {"DB_CACHE_KEY_PREFIX", c.Redis.Prefix}, {"REDIS_URL", ""}, {"DB_CACHE_MAX_LOADS", "0"}, {"DB_CACHE_MAX_BYTES", "1"}, {"DB_CACHE_OPTIONS_TTL", "0s"}, {"DB_CACHE_LOAD_TIMEOUT", "5m"}, {"DB_CACHE_INVALIDATION_INTERVAL", "1ns"}} {
+	for _, tt := range []struct{ key, value string }{
+		{"DB_CACHE_OUTBOX_OBSERVATION_INTERVAL", "0s"},
+		{"DB_CACHE_OUTBOX_OBSERVATION_TIMEOUT", "0s"},
+		{"DB_CACHE_ENABLED", "not-bool"},
+		{"DB_CACHE_KEY_PREFIX", ""},
+		{"DB_CACHE_KEY_PREFIX", "bad:*"},
+		{"DB_CACHE_KEY_PREFIX", c.Redis.Prefix},
+		{"REDIS_URL", ""},
+		{"DB_CACHE_MAX_LOADS", "0"},
+		{"DB_CACHE_MAX_BYTES", "1"},
+		{"DB_CACHE_OPTIONS_TTL", "0s"},
+		{"DB_CACHE_LOAD_TIMEOUT", "5m"},
+		{"DB_CACHE_INVALIDATION_INTERVAL", "1ns"},
+	} {
 		t.Run(tt.key+"/"+tt.value, func(t *testing.T) {
 			t.Setenv(tt.key, tt.value)
 			if _, err := config.Load(); err == nil {

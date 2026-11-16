@@ -106,13 +106,21 @@ func TestGranularCutoverRevocationAndBindings(t *testing.T) {
 	admin.request(
 		"POST",
 		"/permissions",
-		url.Values{"slug": {"catalog.products:*"}, "name": {"All product actions"}, "group_name": {"Products"}},
+		url.Values{
+			"slug":       {"catalog.products:*"},
+			"name":       {"All product actions"},
+			"group_name": {"Products"},
+		},
 		303,
 	)
 	admin.request(
 		"POST",
 		"/permissions",
-		url.Values{"slug": {"catalog.products_archive:*"}, "name": {"Unknown wildcard"}, "group_name": {"Products"}},
+		url.Values{
+			"slug":       {"catalog.products_archive:*"},
+			"name":       {"Unknown wildcard"},
+			"group_name": {"Products"},
+		},
 		422,
 	)
 	admin.request(
@@ -162,7 +170,8 @@ func TestWildcardAndMissingBindingFailClosed(t *testing.T) {
 	if !u.Allows("catalog.products:update") || u.Allows("catalog.categories:update") {
 		t.Fatal("wildcard namespace leak")
 	}
-	if _, err := db.Exec("DELETE FROM resource_permissions WHERE resource_key='catalog.products' AND action_key='read'"); err != nil {
+	if _, err := db.Exec(`DELETE FROM resource_permissions 
+								WHERE resource_key='catalog.products' AND action_key='read'`); err != nil {
 		t.Fatal(err)
 	}
 	a.request("GET", "/products", nil, 403)

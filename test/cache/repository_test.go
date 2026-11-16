@@ -120,7 +120,12 @@ func TestOptionsPermissionsAndEveryRepositoryMutation(t *testing.T) {
 	assertCustomerAddressCascadeInvalidation(t, ctx, db, f, opts, c)
 }
 
-func assertCatalogOptionsCacheAndActiveProducts(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, opts repository.CatalogOptions) {
+func assertCatalogOptionsCacheAndActiveProducts(t *testing.T,
+	db *sql.DB,
+	c *cache.Cache,
+	ctx context.Context,
+	f testutil.Fixture,
+	opts repository.CatalogOptions) {
 	t.Helper()
 	for _, name := range []string{
 		"categories",
@@ -146,7 +151,12 @@ func assertCatalogOptionsCacheAndActiveProducts(t *testing.T, db *sql.DB, c *cac
 	assertActiveProductOptionsInvalidate(t, db, c, ctx, f, opts)
 }
 
-func assertActiveProductOptionsInvalidate(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, opts repository.CatalogOptions) {
+func assertActiveProductOptionsInvalidate(t *testing.T,
+	db *sql.DB,
+	c *cache.Cache,
+	ctx context.Context,
+	f testutil.Fixture,
+	opts repository.CatalogOptions) {
 	t.Helper()
 	if _, err := opts.ActiveProducts(ctx); err != nil {
 		t.Fatal(err)
@@ -173,7 +183,11 @@ func assertActiveProductOptionsInvalidate(t *testing.T, db *sql.DB, c *cache.Cac
 	}
 }
 
-func repositoryMutationCases(db *sql.DB, c *cache.Cache, ctx context.Context, f testutil.Fixture, productRepo repository.ProductRepository) []repositoryMutationCase {
+func repositoryMutationCases(db *sql.DB,
+	c *cache.Cache,
+	ctx context.Context,
+	f testutil.Fixture,
+	productRepo repository.ProductRepository) []repositoryMutationCase {
 	return []repositoryMutationCase{
 		{
 			"brands", func() (int64, error) {
@@ -299,14 +313,20 @@ func repositoryMutationCases(db *sql.DB, c *cache.Cache, ctx context.Context, f 
 	}
 }
 
-func assertEveryRepositoryMutation(t *testing.T, ctx context.Context, opts repository.CatalogOptions, tests []repositoryMutationCase) {
+func assertEveryRepositoryMutation(t *testing.T,
+	ctx context.Context,
+	opts repository.CatalogOptions,
+	tests []repositoryMutationCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) { assertRepositoryMutationCase(t, ctx, opts, tt) })
 	}
 }
 
-func assertRepositoryMutationCase(t *testing.T, ctx context.Context, opts repository.CatalogOptions, tt repositoryMutationCase) {
+func assertRepositoryMutationCase(t *testing.T,
+	ctx context.Context,
+	opts repository.CatalogOptions,
+	tt repositoryMutationCase) {
 	t.Helper()
 	before, err := opts.List(ctx, tt.name)
 	if err != nil {
@@ -327,7 +347,11 @@ func assertRepositoryMutationCase(t *testing.T, ctx context.Context, opts reposi
 	assertMutationDeleted(t, ctx, opts, tt.name, len(before))
 }
 
-func assertMutationCreated(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, before []repository.Option) {
+func assertMutationCreated(t *testing.T,
+	ctx context.Context,
+	opts repository.CatalogOptions,
+	name string,
+	before []repository.Option) {
 	t.Helper()
 	after, err := opts.List(ctx, name)
 	if err != nil || len(after) != len(before)+1 {
@@ -335,7 +359,11 @@ func assertMutationCreated(t *testing.T, ctx context.Context, opts repository.Ca
 	}
 }
 
-func assertMutationUpdated(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, id int64) {
+func assertMutationUpdated(t *testing.T,
+	ctx context.Context,
+	opts repository.CatalogOptions,
+	name string,
+	id int64) {
 	t.Helper()
 	after, err := opts.List(ctx, name)
 	if err != nil {
@@ -353,7 +381,11 @@ func assertMutationUpdated(t *testing.T, ctx context.Context, opts repository.Ca
 	t.Fatal("updated entry missing")
 }
 
-func assertMutationDeleted(t *testing.T, ctx context.Context, opts repository.CatalogOptions, name string, beforeCount int) {
+func assertMutationDeleted(t *testing.T,
+	ctx context.Context,
+	opts repository.CatalogOptions,
+	name string,
+	beforeCount int) {
 	t.Helper()
 	after, err := opts.List(ctx, name)
 	if err != nil || len(after) != beforeCount {
@@ -361,7 +393,12 @@ func assertMutationDeleted(t *testing.T, ctx context.Context, opts repository.Ca
 	}
 }
 
-func assertCustomerAddressCascadeInvalidation(t *testing.T, ctx context.Context, db *sql.DB, f testutil.Fixture, opts repository.CatalogOptions, c *cache.Cache) {
+func assertCustomerAddressCascadeInvalidation(t *testing.T,
+	ctx context.Context,
+	db *sql.DB,
+	f testutil.Fixture,
+	opts repository.CatalogOptions,
+	c *cache.Cache) {
 	t.Helper()
 	if err := (repository.CustomerRepository{DB: db, Cache: c}).Delete(ctx, f.Customer); err != nil {
 		t.Fatal(err)
@@ -442,7 +479,11 @@ func TestWorkerStartupGateAndConcurrentAck(t *testing.T) {
 	assertConcurrentAckRetainsLockedEvent(t, db, c, ctx)
 }
 
-func assertOtherCacheWaitsForStartupDrain(t *testing.T, db *sql.DB, cfg config.DBCacheConfig, rc config.RedisConfig, ctx context.Context) {
+func assertOtherCacheWaitsForStartupDrain(t *testing.T,
+	db *sql.DB,
+	cfg config.DBCacheConfig,
+	rc config.RedisConfig,
+	ctx context.Context) {
 	t.Helper()
 	other, err := cache.New(cfg, rc, nil)
 	if err != nil {
@@ -478,7 +519,10 @@ func assertOtherCacheWaitsForStartupDrain(t *testing.T, db *sql.DB, cfg config.D
 	}
 }
 
-func assertConcurrentAckRetainsLockedEvent(t *testing.T, db *sql.DB, c *cache.Cache, ctx context.Context) {
+func assertConcurrentAckRetainsLockedEvent(t *testing.T,
+	db *sql.DB,
+	c *cache.Cache,
+	ctx context.Context) {
 	t.Helper()
 	if _, err := db.Exec("INSERT INTO tags(name) VALUES('first')"); err != nil {
 		t.Fatal(err)

@@ -28,7 +28,19 @@ func TestDraftNewAddressAtomicityAndPermission(t *testing.T) {
 		t.Fatal("address customer was not forced to selected customer")
 	}
 	// A failure after address INSERT must roll back the address and its outbox event.
-	_, err = db.Exec(`CREATE FUNCTION reject_test_order() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'order rejected by test'; END; $$; CREATE TRIGGER reject_test_order BEFORE INSERT ON orders FOR EACH ROW EXECUTE FUNCTION reject_test_order()`)
+	_, err = db.Exec(`CREATE OR REPLACE FUNCTION reject_test_order()
+							RETURNS TRIGGER
+							LANGUAGE plpgsql
+							AS $$
+							BEGIN
+								RAISE EXCEPTION 'order rejected by test';
+							END;
+							$$;
+							
+							CREATE TRIGGER reject_test_order
+							BEFORE INSERT ON orders
+							FOR EACH ROW
+							EXECUTE FUNCTION reject_test_order();`)
 	must(t, err)
 	var events int
 	must(t, db.QueryRow("SELECT count(*) FROM cache_invalidation_outbox").Scan(&events))
@@ -47,10 +59,13 @@ func TestDraftNewAddressAtomicityAndPermission(t *testing.T) {
 	_, err = db.Exec("DROP TRIGGER reject_test_order ON orders; DROP FUNCTION reject_test_order()")
 	must(t, err)
 	// Actor may create orders, but must separately be allowed to create customer addresses.
-	_, err = db.Exec(`INSERT INTO roles(code,name) VALUES('order_builder','Order builder'); INSERT INTO role_permissions(role_code,permission_code) VALUES('order_builder','sales.orders:create')`)
+	_, err = db.Exec(`INSERT INTO roles(code,name) VALUES('order_builder','Order builder');
+							INSERT INTO role_permissions(role_code,permission_code) VALUES('order_builder','sales.orders:create')`)
 	must(t, err)
 	var userID int64
-	must(t, db.QueryRow("INSERT INTO users(full_name,email,password_hash,role) VALUES('Builder','builder@example.test','unused','viewer') RETURNING id").Scan(&userID))
+	must(t, db.QueryRow(`INSERT INTO users(full_name,email,password_hash,role)
+							VALUES('Builder','builder@example.test','unused','viewer') 
+							RETURNING id`).Scan(&userID))
 	_, err = db.Exec("DELETE FROM user_roles WHERE user_id=$1", userID)
 	must(t, err)
 	_, err = db.Exec("INSERT INTO user_roles(user_id,role_code) VALUES($1,'order_builder')", userID)

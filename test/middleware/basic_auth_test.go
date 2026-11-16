@@ -15,11 +15,51 @@ func TestMetricsBasicAuth(t *testing.T) {
 		sendAuth                                                 bool
 		status                                                   int
 	}{
-		{"missing header", "prometheus", "test-secret", "", "", false, 401},
-		{"wrong password", "prometheus", "test-secret", "prometheus", "wrong", true, 401},
-		{"wrong username", "prometheus", "test-secret", "other", "test-secret", true, 401},
-		{"valid credentials", "prometheus", "test-secret", "prometheus", "test-secret", true, 200},
-		{"unconfigured", "", "", "", "", true, 503},
+		{
+			"missing header",
+			"prometheus",
+			"test-secret",
+			"",
+			"",
+			false,
+			401,
+		},
+		{
+			"wrong password",
+			"prometheus",
+			"test-secret",
+			"prometheus",
+			"wrong",
+			true,
+			401,
+		},
+		{
+			"wrong username",
+			"prometheus",
+			"test-secret",
+			"other",
+			"test-secret",
+			true,
+			401,
+		},
+		{
+			"valid credentials",
+			"prometheus",
+			"test-secret",
+			"prometheus",
+			"test-secret",
+			true,
+			200,
+		},
+		{
+			"unconfigured",
+			"",
+			"",
+			"",
+			"",
+			true,
+			503,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) { assertMetricsAuthCase(t, test) })
 	}
@@ -49,7 +89,8 @@ func assertMetricsAuthCase(t *testing.T, test struct {
 
 func assertMetricsAuthHeaders(t *testing.T, w *httptest.ResponseRecorder, status int) {
 	t.Helper()
-	if status == http.StatusUnauthorized && w.Header().Get("WWW-Authenticate") != `Basic realm="metrics", charset="UTF-8"` {
+	if status == http.StatusUnauthorized &&
+		w.Header().Get("WWW-Authenticate") != `Basic realm="metrics", charset="UTF-8"` {
 		t.Fatal("missing Basic Auth challenge")
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {

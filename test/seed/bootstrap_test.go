@@ -55,7 +55,11 @@ func assertBootstrapDatabaseIsMinimal(t *testing.T, db *sql.DB) {
 			t.Fatalf("unexpected %s fixtures: %d", table, n)
 		}
 	}
-	if n := scalar(t, db, "SELECT count(*) FROM permissions WHERE code LIKE 'projects:%' OR code LIKE 'tasks:%' OR code LIKE 'members:%'"); n != 0 {
+	if n := scalar(t,
+		db,
+		`SELECT count(*) 
+				FROM permissions 
+				WHERE code LIKE 'projects:%' OR code LIKE 'tasks:%' OR code LIKE 'members:%'`); n != 0 {
 		t.Fatalf("unrelated permissions=%d", n)
 	}
 	if n := scalar(t, db, "SELECT count(*) FROM role_permissions WHERE permission_code LIKE '%*%'"); n != 0 {
@@ -90,12 +94,79 @@ func assertBootstrapRoleMatrix(t *testing.T, db *sql.DB, ctx context.Context, pa
 		role        string
 		allow, deny []string
 	}{
-		{"manager", []string{"sales.orders:confirm", "inventory.stock:adjust", "catalog.products:update"}, []string{"catalog.products:delete", "identity.users:read", "identity.rbac:manage", "workspace.settings:update"}},
-		{"viewer", []string{"identity.profile:read", "identity.profile:update"}, []string{"catalog.products:read", "sales.orders:read", "workspace.dashboard:read", "identity.users:read"}},
-		{"catalog_editor", []string{"catalog.products:update", "catalog.categories:create", "catalog.tags:read"}, []string{"catalog.products:delete", "catalog.customers:read", "inventory.stock:adjust", "sales.orders:read"}},
-		{"sales_operator", []string{"sales.orders:create", "sales.orders:confirm", "catalog.customer_addresses:create", "catalog.products:read", "inventory.stock:read"}, []string{"catalog.products:update", "inventory.stock:adjust", "catalog.customers:delete", "identity.users:create"}},
-		{"inventory_operator", []string{"inventory.stock:adjust", "catalog.products:read", "catalog.warehouses:read"}, []string{"catalog.products:update", "sales.orders:create", "catalog.customers:read", "identity.roles:update"}},
-		{"auditor", []string{"catalog.products:read", "catalog.customers:read", "sales.orders:read", "inventory.stock:read"}, []string{"sales.orders:create", "inventory.stock:adjust", "identity.users:read"}},
+		{"manager", []string{
+			"sales.orders:confirm",
+			"inventory.stock:adjust",
+			"catalog.products:update",
+		},
+			[]string{
+				"catalog.products:delete",
+				"identity.users:read",
+				"identity.rbac:manage",
+				"workspace.settings:update",
+			},
+		},
+		{"viewer", []string{
+			"identity.profile:read",
+			"identity.profile:update",
+		},
+			[]string{
+				"catalog.products:read",
+				"sales.orders:read",
+				"workspace.dashboard:read",
+				"identity.users:read",
+			},
+		},
+		{"catalog_editor", []string{
+			"catalog.products:update",
+			"catalog.categories:create",
+			"catalog.tags:read",
+		},
+			[]string{
+				"catalog.products:delete",
+				"catalog.customers:read",
+				"inventory.stock:adjust",
+				"sales.orders:read",
+			},
+		},
+		{"sales_operator", []string{
+			"sales.orders:create",
+			"sales.orders:confirm",
+			"catalog.customer_addresses:create",
+			"catalog.products:read",
+			"inventory.stock:read",
+		},
+			[]string{
+				"catalog.products:update",
+				"inventory.stock:adjust",
+				"catalog.customers:delete",
+				"identity.users:create",
+			},
+		},
+		{"inventory_operator", []string{
+			"inventory.stock:adjust",
+			"catalog.products:read",
+			"catalog.warehouses:read",
+		},
+			[]string{
+				"catalog.products:update",
+				"sales.orders:create",
+				"catalog.customers:read",
+				"identity.roles:update",
+			},
+		},
+		{"auditor", []string{
+			"catalog.products:read",
+			"catalog.customers:read",
+			"sales.orders:read",
+			"inventory.stock:read",
+		},
+			[]string{
+				"sales.orders:create",
+				"inventory.stock:adjust",
+				"identity.users:read",
+			},
+		},
 	}
 	for _, row := range matrix {
 		t.Run(row.role, func(t *testing.T) { assertBootstrapRoleGrant(t, db, ctx, passwordHash, row) })
@@ -107,7 +178,8 @@ func assertBootstrapRoleGrant(t *testing.T, db *sql.DB, ctx context.Context, pas
 	allow, deny []string
 }) {
 	t.Helper()
-	id, err := (repository.UserRepository{DB: db}).CreateID(ctx, model.Account{Name: row.role, Email: row.role + "@example.test", PasswordHash: passwordHash, Role: row.role, Active: true})
+	id, err := (repository.UserRepository{DB: db}).
+		CreateID(ctx, model.Account{Name: row.role, Email: row.role + "@example.test", PasswordHash: passwordHash, Role: row.role, Active: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +207,12 @@ func assertPermissionSet(t *testing.T, user *model.User, permissions []string, e
 func assertBootstrapRegistrationAndAudit(t *testing.T, db *sql.DB, ctx context.Context, admin seed.BootstrapAdmin, account model.Account) {
 	t.Helper()
 	// Register receives the minimal Member role, not read access to all business data.
-	if err := (identity.Accounts{DB: db}).Register(ctx, model.UserInput{Name: "New member", Email: "new@example.test", Password: admin.Password}, "127.0.0.1"); err != nil {
+	if err := (identity.Accounts{DB: db}).
+		Register(ctx, model.UserInput{
+			Name:     "New member",
+			Email:    "new@example.test",
+			Password: admin.Password,
+		}, "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	member, err := (repository.UserRepository{DB: db}).AccountByEmail(ctx, "new@example.test")
@@ -150,7 +227,8 @@ func assertBootstrapRegistrationAndAudit(t *testing.T, db *sql.DB, ctx context.C
 		t.Fatal("registration leaked business access")
 	}
 	var audit string
-	if err = db.QueryRow("SELECT after_state::text FROM authorization_audit WHERE action='seed.bootstrap'").Scan(&audit); err != nil {
+	if err = db.QueryRow("SELECT after_state::text FROM authorization_audit WHERE action='seed.bootstrap'").
+		Scan(&audit); err != nil {
 		t.Fatal(err)
 	}
 	if !json.Valid([]byte(audit)) || strings.Contains(audit, admin.Password) || strings.Contains(audit, "argon2") {
@@ -173,9 +251,10 @@ func TestBootstrapRepeatPreservesPasswordsGrantsAndAudit(t *testing.T) {
 	if err := seed.Bootstrap(ctx, db, admin); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm';
- UPDATE roles SET name='Custom operations team' WHERE code='manager';
- UPDATE users SET is_active=false WHERE email='tuan.admin@example.test'`); err != nil {
+	if _, err := db.Exec(`DELETE FROM role_permissions 
+								WHERE role_code='manager' AND permission_code='sales.orders:confirm';
+								 UPDATE roles SET name='Custom operations team' WHERE code='manager';
+								 UPDATE users SET is_active=false WHERE email='tuan.admin@example.test'`); err != nil {
 		t.Fatal(err)
 	}
 	// Re-running bootstrap is not an account recovery, password reset or grant sync.
@@ -190,7 +269,9 @@ func TestBootstrapRepeatPreservesPasswordsGrantsAndAudit(t *testing.T) {
 	if a.Active || security.CheckPassword(a.PasswordHash, admin.Password) || !security.CheckPassword(a.PasswordHash, bootstrapAdmin().Password) {
 		t.Fatal("replay changed account")
 	}
-	if n := scalar(t, db, "SELECT count(*) FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm'"); n != 0 {
+	if n := scalar(t, db, `SELECT count(*) 
+								FROM role_permissions 
+								WHERE role_code='manager' AND permission_code='sales.orders:confirm'`); n != 0 {
 		t.Fatal("replay restored a revoked grant")
 	}
 	if n := scalar(t, db, "SELECT count(*) FROM authorization_audit WHERE action='seed.bootstrap'"); n != 1 {
@@ -286,7 +367,9 @@ func TestDemoRequiresSecretAndRefusesProduction(t *testing.T) {
 
 func TestBootstrapRollbackAfterAccountInsertFailure(t *testing.T) {
 	db := testutil.Database(t)
-	if _, err := db.Exec(`ALTER TABLE users ADD CONSTRAINT reject_bootstrap_fixture CHECK(full_name <> 'Tuan Administrator')`); err != nil {
+	if _, err := db.Exec(`ALTER TABLE users 
+								ADD CONSTRAINT reject_bootstrap_fixture 
+									CHECK(full_name <> 'Tuan Administrator')`); err != nil {
 		t.Fatal(err)
 	}
 	before := scalar(t, db, "SELECT count(*) FROM role_permissions")
@@ -323,7 +406,8 @@ func TestBootstrapRequiresCurrentSchemaAndValidCredentials(t *testing.T) {
 	if _, err := db.Exec("DELETE FROM schema_migrations WHERE version='0008_business_cache_outbox.sql'"); err != nil {
 		t.Fatal(err)
 	}
-	if err := seed.Bootstrap(context.Background(), db, bootstrapAdmin()); err == nil || !strings.Contains(err.Error(), "make migrate") {
+	if err := seed.Bootstrap(context.Background(), db, bootstrapAdmin()); err == nil ||
+		!strings.Contains(err.Error(), "make migrate") {
 		t.Fatalf("expected migration preflight: %v", err)
 	}
 	if n := scalar(t, db, "SELECT count(*) FROM users"); n != 0 {
@@ -339,8 +423,11 @@ func TestDemoReplayPreservesDisabledAccountsAndRevokedGrants(t *testing.T) {
 	if err := seed.Run(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`UPDATE users SET is_active=false,full_name='Edited demo identity',password_hash='preserved_hash' WHERE email='manager@catalogdesk.demo';
- DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm'`); err != nil {
+	if _, err := db.Exec(`UPDATE users 
+								SET is_active=false,full_name='Edited demo identity',password_hash='preserved_hash' 
+								WHERE email='manager@catalogdesk.demo';
+							 	DELETE FROM role_permissions 
+								WHERE role_code='manager' AND permission_code='sales.orders:confirm'`); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("DEMO_PASSWORD", "AChangedFixturePassword2026!")
@@ -354,7 +441,9 @@ func TestDemoReplayPreservesDisabledAccountsAndRevokedGrants(t *testing.T) {
 	if a.Active || a.Name != "Edited demo identity" || a.PasswordHash != "preserved_hash" {
 		t.Fatal("demo replay restored account defaults")
 	}
-	if n := scalar(t, db, "SELECT count(*) FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm'"); n != 0 {
+	if n := scalar(t, db, `SELECT count(*) 
+								FROM role_permissions 
+								WHERE role_code='manager' AND permission_code='sales.orders:confirm'`); n != 0 {
 		t.Fatal("demo restored revoked access")
 	}
 	if n := scalar(t, db, "SELECT count(*) FROM users"); n != 7 {
@@ -371,9 +460,10 @@ func TestExplicitResetRefreshesBootstrappedProductionDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO roles(code,name) VALUES('custom_role','Custom role');
- INSERT INTO categories(name) VALUES('Before reset');
- DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm';
- INSERT INTO user_sessions(token_hash,user_id,expires_at) SELECT 'old_session',id,now()+interval '1 hour' FROM users`); err != nil {
+								 INSERT INTO categories(name) VALUES('Before reset');
+								 DELETE FROM role_permissions WHERE role_code='manager' AND permission_code='sales.orders:confirm';
+								 INSERT INTO user_sessions(token_hash,user_id,expires_at) 
+									SELECT 'old_session',id,now()+interval '1 hour' FROM users`); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {

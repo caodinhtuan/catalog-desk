@@ -97,7 +97,9 @@ func TestTwoWorkersKeepEventsCreatedAfterTheirSnapshot(t *testing.T) {
 	if err := db.QueryRow("SELECT count(*) FROM cache_invalidation_outbox").Scan(&pending); err != nil || pending != 1 {
 		t.Fatalf("second worker ack: %d %v", pending, err)
 	}
-	if _, err := db.Exec("INSERT INTO customers(email,full_name,status) VALUES('during-drain@example.test','During drain','active')"); err != nil {
+	if _, err := db.Exec(
+		`INSERT INTO customers(email,full_name,status) 
+				VALUES('during-drain@example.test','During drain','active')`); err != nil {
 		t.Fatal(err)
 	}
 	var newest int64
@@ -109,7 +111,9 @@ func TestTwoWorkersKeepEventsCreatedAfterTheirSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	var survives bool
-	if err := db.QueryRow("SELECT EXISTS(SELECT 1 FROM cache_invalidation_outbox WHERE id=$1)", newest).Scan(&survives); err != nil || !survives {
+	if err := db.QueryRow(
+		"SELECT EXISTS(SELECT 1 FROM cache_invalidation_outbox WHERE id=$1)", newest).
+		Scan(&survives); err != nil || !survives {
 		t.Fatal("worker acknowledged event newer than its snapshot")
 	}
 	empty, _, _, err = second.Drain(ctx)

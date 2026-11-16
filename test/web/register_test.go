@@ -99,7 +99,12 @@ func TestRegisterInvalidFieldsAndThrottle(t *testing.T) {
 	b.request("GET", "/register", nil, 200)
 	for _, values := range []url.Values{
 		{},
-		{"full_name": {"Someone"}, "email": {"bad-email"}, "new_password": {"short"}, "confirm_password": {"short"}},
+		{
+			"full_name":        {"Someone"},
+			"email":            {"bad-email"},
+			"new_password":     {"short"},
+			"confirm_password": {"short"},
+		},
 		{
 			"full_name":        {strings.Repeat("a", 121)},
 			"email":            {"valid@example.test"},

@@ -79,7 +79,10 @@ func TestPlan09QueryReport(t *testing.T) {
 	cfg.RuntimeParams["search_path"] = schema
 	traced := stdlib.OpenDB(*cfg)
 	defer traced.Close()
-	report := planReport{At: time.Now().UTC().Format(time.RFC3339), Go: runtime.Version(), Scope: "single worker, no race/HTTP/Redis; pgx captures actual repository SQL; EXPLAIN ANALYZE BUFFERS, alternating 3 runs; disposable schema; existing migration indexes only"}
+	report := planReport{
+		At:    time.Now().UTC().Format(time.RFC3339),
+		Go:    runtime.Version(),
+		Scope: "single worker, no race/HTTP/Redis; pgx captures actual repository SQL; EXPLAIN ANALYZE BUFFERS, alternating 3 runs; disposable schema; existing migration indexes only"}
 	previous := 0
 	for _, n := range []int{1000, 10000} {
 		insertPlanDataset(t, db, f, previous+1, n)
@@ -100,10 +103,20 @@ func TestPlan09QueryReport(t *testing.T) {
 
 func insertPlanDataset(t *testing.T, db *sql.DB, fixture testutil.Fixture, from, to int) {
 	t.Helper()
-	if _, err := db.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status) SELECT $1,'SCALE-'||lpad(n::text,5,'0'),'Product '||n,100+n,CASE WHEN n%10=0 THEN 'inactive' ELSE 'active' END FROM generate_series($2::int,$3::int) n`, fixture.Category, from, to); err != nil {
+	if _, err := db.Exec(`INSERT INTO products(category_id,sku,name,price_vnd,status) 
+								SELECT $1,'SCALE-'||lpad(n::text,5,'0'),'Product '||n,100+n,
+										CASE WHEN n%10=0 THEN 'inactive' ELSE 'active' END 
+								FROM generate_series($2::int,$3::int) n`, fixture.Category, from, to); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO orders(customer_id,warehouse_id,status,total_vnd,recipient_name,phone,address_line,city) SELECT $1,$2,CASE WHEN n%10=0 THEN 'confirmed' ELSE 'draft' END,0,'Recipient','123','Street','HCM' FROM generate_series($3::int,$4::int) n`, fixture.Customer, fixture.Warehouse, from, to); err != nil {
+	if _, err := db.Exec(`INSERT INTO orders(customer_id,warehouse_id,status,total_vnd,recipient_name,phone,address_line,city) 
+									SELECT $1,$2,
+									CASE WHEN n%10=0 THEN 'confirmed' ELSE 'draft' END,0,'Recipient','123','Street','HCM'
+									FROM generate_series($3::int,$4::int) n`,
+		fixture.Customer,
+		fixture.Warehouse,
+		from,
+		to); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,12 +130,24 @@ func analyzePlanTables(t *testing.T, db *sql.DB) {
 	}
 }
 
-func collectProductPlanSamples(t *testing.T, db *sql.DB, traced *sql.DB, probe *planProbe, ctx context.Context, dataset int) []planSample {
+func collectProductPlanSamples(t *testing.T,
+	db *sql.DB,
+	traced *sql.DB,
+	probe *planProbe,
+	ctx context.Context,
+	dataset int) []planSample {
 	t.Helper()
 	cases := []struct {
 		name, query string
 		page        int
-	}{{"empty-first", "", 1}, {"empty-deep", "", dataset/20 - 1}, {"common", "Product", 1}, {"rare", "SCALE-00001", 1}, {"status-substring", "inactive", 1}, {"numeric-category", "1", 1}}
+	}{
+		{"empty-first", "", 1},
+		{"empty-deep", "", dataset/20 - 1},
+		{"common", "Product", 1},
+		{"rare", "SCALE-00001", 1},
+		{"status-substring", "inactive", 1},
+		{"numeric-category", "1", 1},
+	}
 	var samples []planSample
 	repo := repository.ProductRepository{DB: traced}
 	for _, testCase := range cases {
@@ -140,7 +165,13 @@ func collectProductPlanSamples(t *testing.T, db *sql.DB, traced *sql.DB, probe *
 	return samples
 }
 
-func productQueryPlans(t *testing.T, db *sql.DB, ctx context.Context, dataset int, name string, queryIndex int, query capturedQuery) []planSample {
+func productQueryPlans(t *testing.T,
+	db *sql.DB,
+	ctx context.Context,
+	dataset int,
+	name string,
+	queryIndex int,
+	query capturedQuery) []planSample {
 	t.Helper()
 	kind := "list"
 	if queryIndex == 1 {
@@ -151,22 +182,42 @@ func productQueryPlans(t *testing.T, db *sql.DB, ctx context.Context, dataset in
 		for _, variant := range []string{"before", "after"} {
 			sql := query.SQL
 			if variant == "before" {
-				sql = strings.Replace(sql, "$1::text=''", "strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,name::text,price_vnd::text,status::text)),lower($1))>0", 1)
+				sql = strings.Replace(sql,
+					"$1::text=''",
+					"strpos(lower(concat_ws(' ',category_id::text,brand_id::text,sku::text,name::text,price_vnd::text,status::text)),lower($1))>0", 1)
 			}
 			plan, elapsed := explainPlan(t, db, ctx, sql, query.Args)
-			samples = append(samples, planSample{dataset + 2, name + "-" + kind, variant, run, sql, query.Args, elapsed, plan})
+			samples = append(samples, planSample{
+				dataset + 2,
+				name + "-" + kind,
+				variant,
+				run,
+				sql,
+				query.Args,
+				elapsed,
+				plan})
 		}
 	}
 	return samples
 }
 
-func collectOrderPlanSamples(t *testing.T, db, traced *sql.DB, probe *planProbe, ctx context.Context, fixture testutil.Fixture, dataset int) []planSample {
+func collectOrderPlanSamples(t *testing.T,
+	db,
+	traced *sql.DB,
+	probe *planProbe,
+	ctx context.Context,
+	fixture testutil.Fixture,
+	dataset int) []planSample {
 	t.Helper()
 	cases := []struct {
 		name   string
 		page   int
 		filter orders.Filters
-	}{{"orders-first", 1, orders.Filters{}}, {"orders-deep", dataset/20 - 1, orders.Filters{}}, {"orders-filter", 1, orders.Filters{Status: "draft", CustomerID: fixture.Customer}}}
+	}{
+		{"orders-first", 1, orders.Filters{}},
+		{"orders-deep", dataset/20 - 1, orders.Filters{}},
+		{"orders-filter", 1, orders.Filters{Status: "draft", CustomerID: fixture.Customer}},
+	}
 	var samples []planSample
 	repo := orders.Repository{DB: traced}
 	for _, testCase := range cases {
@@ -177,7 +228,16 @@ func collectOrderPlanSamples(t *testing.T, db, traced *sql.DB, probe *planProbe,
 		for _, query := range probe.take() {
 			for run := 1; run <= 3; run++ {
 				plan, elapsed := explainPlan(t, db, ctx, query.SQL, query.Args)
-				samples = append(samples, planSample{dataset, testCase.name, "unchanged", run, query.SQL, query.Args, elapsed, plan})
+				samples = append(samples,
+					planSample{
+						dataset,
+						testCase.name,
+						"unchanged",
+						run,
+						query.SQL,
+						query.Args,
+						elapsed,
+						plan})
 			}
 		}
 	}

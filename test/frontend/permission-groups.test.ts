@@ -4,9 +4,14 @@ import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
 import vm from 'node:vm';
 
-const source = (await transform(await readFile(new URL('../../frontend/src/components/permission-groups.ts', import.meta.url), 'utf8'), {
-    loader: 'ts', format: 'iife', globalName: 'Permissions'
-})).code;
+const source = (await transform(
+    await readFile(new URL('../../frontend/src/components/permission-groups.ts', import.meta.url), 'utf8'),
+    {
+        loader: 'ts',
+        format: 'iife',
+        globalName: 'Permissions'
+    }
+)).code;
 
 class Checkbox extends EventTarget {
     checked = false;
@@ -62,7 +67,9 @@ test('group with only required grants cannot uncheck them', () => {
         input.checked = true;
         input.disabled = true;
     }
-    const context = vm.createContext({document: {querySelectorAll: () => [required]}});
+    const context = vm.createContext({
+        document: {querySelectorAll: () => [required]}
+    });
     vm.runInContext(source, context);
     context.Permissions.initializePermissionGroups(new AbortController().signal);
     assert.equal(required.toggle.checked, true);

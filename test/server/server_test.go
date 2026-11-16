@@ -200,7 +200,9 @@ func TestListenerFailureStillDrainsRequests(t *testing.T) {
 }
 
 func TestReadyCallbackUsesActualBoundPort(t *testing.T) {
-	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ready") }), time.Second)
+	srv := newServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "ready")
+	}), time.Second)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ready := make(chan net.Addr, 1)

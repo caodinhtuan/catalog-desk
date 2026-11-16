@@ -99,10 +99,12 @@ func TestOrderActionsSeparateCapabilities(t *testing.T) {
 
 func TestAuthenticatedLandingHandlesMissingDashboardAndNoGrants(t *testing.T) {
 	db := testutil.Database(t)
-	if _, err := db.Exec("INSERT INTO roles(code,name) VALUES('no_access','No access'),('inventory_reader','Inventory reader')"); err != nil {
+	if _, err := db.Exec(`INSERT INTO roles(code,name) 
+								VALUES('no_access','No access'),('inventory_reader','Inventory reader')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO role_permissions(role_code,permission_code) VALUES('inventory_reader','inventory.stock:read')"); err != nil {
+	if _, err := db.Exec(`INSERT INTO role_permissions(role_code,permission_code) 
+								VALUES('inventory_reader','inventory.stock:read')`); err != nil {
 		t.Fatal(err)
 	}
 	reader, _ := permissionBrowser(t, db, "inventory-landing@example.test", "inventory_reader")

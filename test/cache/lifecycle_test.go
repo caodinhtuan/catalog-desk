@@ -58,7 +58,7 @@ func TestReadinessRequiresSuccessfulEmptyDrainAndRecovery(t *testing.T) {
 	}
 	wait()
 	fallback()
-	steps <- result{err: errors.New("Redis unavailable")}
+	steps <- result{err: errors.New("redis unavailable")}
 	wait()
 	fallback()
 	steps <- result{done: false}
@@ -68,7 +68,7 @@ func TestReadinessRequiresSuccessfulEmptyDrainAndRecovery(t *testing.T) {
 	awaitHit(t, c, func() { read(t, c, load) })
 	// A later drain failure must disable previously warm hits too.
 	wait()
-	steps <- result{err: errors.New("Redis unavailable again")}
+	steps <- result{err: errors.New("redis unavailable again")}
 	wait()
 	fallback()
 	steps <- result{done: true}

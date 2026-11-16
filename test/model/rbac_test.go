@@ -146,7 +146,8 @@ func TestPublicPermissionGateResolvesBindingWildcardAndCustomCodes(t *testing.T)
 		}, Roles: []model.Role{{Permissions: []string{"catalog.products:*", "custom:export"}}},
 	}
 	u.RebuildAuthorization()
-	if !u.HasPermission("catalog.products:delete") || !u.HasPermission("custom:export") || u.HasPermission("catalog.categories:delete") {
+	if !u.HasPermission("catalog.products:delete") || !u.HasPermission("custom:export") ||
+		u.HasPermission("catalog.categories:delete") {
 		t.Fatal("public gate mismatch")
 	}
 	delete(u.Bindings, "catalog.products:delete")

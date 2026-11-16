@@ -32,8 +32,14 @@ func TestLoginProfileSessionAndLogout(t *testing.T) {
 	b := &browser{t: t, h: newHandler(db)}
 	b.request("GET", "/", nil, 303)
 	b.request("GET", "/login", nil, 200)
-	b.request("POST", "/login", url.Values{"email": {"admin@example.test"}, "password": {"wrong-password"}}, 422)
-	b.request("POST", "/login", url.Values{"email": {"ADMIN@example.test"}, "password": {testPassword}}, 303)
+	b.request("POST", "/login", url.Values{
+		"email":    {"admin@example.test"},
+		"password": {"wrong-password"},
+	}, 422)
+	b.request("POST", "/login", url.Values{
+		"email":    {"ADMIN@example.test"},
+		"password": {testPassword},
+	}, 303)
 	if b.session == nil || !b.session.HttpOnly {
 		t.Fatal("no protected session cookie")
 	}
@@ -69,7 +75,10 @@ func TestLoginProfileSessionAndLogout(t *testing.T) {
 	if err = db.QueryRow("SELECT role FROM users WHERE id=$1", id).Scan(&role); err != nil || role != "admin" {
 		t.Fatal("profile allowed role change")
 	}
-	b.request("POST", "/profile", url.Values{"full_name": {"Updated Admin"}, "email": {"new@example.test"}}, 422)
+	b.request("POST", "/profile", url.Values{
+		"full_name": {"Updated Admin"},
+		"email":     {"new@example.test"},
+	}, 422)
 	raw := b.session.Value
 	b.request(
 		"POST",
@@ -88,7 +97,10 @@ func TestLoginProfileSessionAndLogout(t *testing.T) {
 	}
 	b.request("GET", "/profile", nil, 303)
 	b.request("GET", "/login", nil, 200)
-	b.request("POST", "/login", url.Values{"email": {"new@example.test"}, "password": {"New@Password2026!"}}, 303)
+	b.request("POST", "/login", url.Values{
+		"email":    {"new@example.test"},
+		"password": {"New@Password2026!"},
+	}, 303)
 	raw = b.session.Value
 	b.request("POST", "/logout", nil, 303)
 	if _, err = (identity.Identity{DB: db}).Session(testutil.SystemContext(), raw); err == nil {
@@ -204,7 +216,8 @@ func assertAdminRBACOperations(t *testing.T, db *sql.DB) {
 		303,
 	)
 	var id int64
-	if err := db.QueryRow("SELECT id FROM users WHERE email='new@example.test'").Scan(&id); err != nil {
+	if err := db.QueryRow("SELECT id FROM users WHERE email='new@example.test'").
+		Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := (identity.Identity{DB: db}).NewSession(testutil.SystemContext(), id)
@@ -232,7 +245,12 @@ func assertAdminRBACOperations(t *testing.T, db *sql.DB) {
 	admin.request(
 		"POST",
 		"/users/"+strconv.FormatInt(adminID, 10),
-		url.Values{"full_name": {"Admin"}, "email": {"admin@example.test"}, "role": {"viewer"}, "status": {"active"}},
+		url.Values{
+			"full_name": {"Admin"},
+			"email":     {"admin@example.test"},
+			"role":      {"viewer"},
+			"status":    {"active"},
+		},
 		422,
 	)
 }
@@ -246,7 +264,13 @@ func TestExpiredSessionsAndLoginThrottle(t *testing.T) {
 	b.request("GET", "/", nil, 303)
 	b.request("GET", "/login", nil, 200)
 	for range 8 {
-		b.request("POST", "/login", url.Values{"email": {"unknown@example.test"}, "password": {"bad-password"}}, 422)
+		b.request("POST", "/login", url.Values{
+			"email":    {"unknown@example.test"},
+			"password": {"bad-password"},
+		}, 422)
 	}
-	b.request("POST", "/login", url.Values{"email": {"unknown@example.test"}, "password": {"bad-password"}}, 429)
+	b.request("POST", "/login", url.Values{
+		"email":    {"unknown@example.test"},
+		"password": {"bad-password"},
+	}, 429)
 }

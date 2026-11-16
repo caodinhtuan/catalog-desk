@@ -26,7 +26,9 @@ func createConcurrentAdminFixtures(t *testing.T, db *sql.DB) []int64 {
 	t.Helper()
 	ids := make([]int64, 2)
 	for i, email := range []string{"admin-a@example.test", "admin-b@example.test"} {
-		if err := db.QueryRow(`INSERT INTO users(full_name,email,password_hash,role) VALUES('Admin',$1,'unused','admin') RETURNING id`, email).Scan(&ids[i]); err != nil {
+		if err := db.QueryRow(`INSERT INTO users(full_name,email,password_hash,role) 
+									VALUES('Admin',$1,'unused','admin') 
+									RETURNING id`, email).Scan(&ids[i]); err != nil {
 			t.Fatal(err)
 		}
 	}

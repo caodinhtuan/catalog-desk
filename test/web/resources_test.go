@@ -16,12 +16,31 @@ func TestTypedResourcesThroughSharedForms(t *testing.T) {
 		table  string
 		values url.Values
 	}{
-		{"categories", url.Values{"name": {"Mapping category"}}},
-		{"brands", url.Values{"name": {"Mapping brand"}}},
-		{"tags", url.Values{"name": {"Mapping tag"}}},
+		{
+			"categories",
+			url.Values{
+				"name": {"Mapping category"},
+			},
+		},
+		{
+			"brands",
+			url.Values{
+				"name": {"Mapping brand"},
+			},
+		},
+		{
+			"tags",
+			url.Values{
+				"name": {"Mapping tag"},
+			},
+		},
 		{
 			"customers",
-			url.Values{"email": {"mapping@example.test"}, "full_name": {"Mapping customer"}, "status": {"active"}},
+			url.Values{
+				"email":     {"mapping@example.test"},
+				"full_name": {"Mapping customer"},
+				"status":    {"active"},
+			},
 		},
 		{
 			"customer_addresses",
@@ -33,7 +52,13 @@ func TestTypedResourcesThroughSharedForms(t *testing.T) {
 				"city":           {"HCM"},
 			},
 		},
-		{"warehouses", url.Values{"code": {"map-001"}, "name": {"Mapping warehouse"}, "status": {"active"}}},
+		{"warehouses",
+			url.Values{
+				"code":   {"map-001"},
+				"name":   {"Mapping warehouse"},
+				"status": {"active"},
+			},
+		},
 		{
 			"products",
 			url.Values{
