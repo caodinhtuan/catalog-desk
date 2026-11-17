@@ -2,7 +2,7 @@
 TEST_ARGS ?= ./...
 SONAR_SCANNER ?= sonar-scanner
 
-.PHONY: run migrate seed seed-demo seed-reset test test-frontend check format-check pre-push prepush build assets css css-watch prometheus-run
+.PHONY: run migrate seed seed-demo seed-reset test test-bdd test-bdd-browser test-frontend check format-check pre-push prepush build assets css css-watch prometheus-run
 run: assets
 	go run ./cmd/web
 migrate:
@@ -15,6 +15,10 @@ seed-reset:
 	go run ./cmd/seed -reset
 test:
 	go test $(TEST_ARGS)
+test-bdd:
+	go test -v ./test/bdd
+test-bdd-browser:
+	BDD_BROWSER=1 go test -count=1 -v ./test/bdd
 test-frontend:
 	npm run test:frontend
 check: test-frontend

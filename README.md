@@ -160,26 +160,28 @@ go run ./cmd/web
 
 ## Useful commands
 
-| Command                                          | Purpose                                                       |
-|--------------------------------------------------|---------------------------------------------------------------|
-| `go mod download`                                | Download Go dependencies.                                     |
-| `npm ci`                                         | Install the locked Tailwind CSS build dependencies.           |
-| `make assets`                                    | Build CSS and JavaScript assets.                              |
-| `make css`                                       | Build and minify Tailwind CSS.                                |
-| `make css-watch`                                 | Rebuild CSS when templates or source styles change.           |
-| `make migrate`                                   | Apply pending migrations to `DATABASE_URL`.                   |
-| `make seed`                                      | Bootstrap RBAC and one administrator on a fresh database.    |
-| `make seed-demo`                                 | Add explicit local demo users and business fixtures.         |
-| `make run`                                       | Start the web server.                                         |
-| `./bin/air -c .air.toml`                          | Build frontend + Go and restart automatically when source changes (local Air binary required). |
-| `make test`                                      | Run unit and database integration tests.                      |
-| `make check`                                     | Run `go vet` and the full test suite with Go's race detector. |
-| `make format-check`                              | Check Go formatting and whitespace in staged and unstaged changes. |
-| `make pre-push`                                   | Run format checks, frontend checks, and SonarQube before pushing. |
-| `make sonar-report`                              | Generate fresh Go race-test and coverage reports for SonarQube. |
-| `make sonar`                                     | Generate reports, scan Go code and wait for the Quality Gate. |
-| `make build`                                     | Build the executable at `bin/web`.                            |
-| `gofmt -w cmd internal migrations/migrations.go` | Format Go source code.                                        |
+| Command                                          | Purpose                                                                                        |
+|--------------------------------------------------|------------------------------------------------------------------------------------------------|
+| `go mod download`                                | Download Go dependencies.                                                                      |
+| `npm ci`                                         | Install the locked Tailwind CSS build dependencies.                                            |
+| `make assets`                                    | Build CSS and JavaScript assets.                                                               |
+| `make css`                                       | Build and minify Tailwind CSS.                                                                 |
+| `make css-watch`                                 | Rebuild CSS when templates or source styles change.                                            |
+| `make migrate`                                   | Apply pending migrations to `DATABASE_URL`.                                                    |
+| `make seed`                                      | Bootstrap RBAC and one administrator on a fresh database.                                      |
+| `make seed-demo`                                 | Add explicit local demo users and business fixtures.                                           |
+| `make run`                                       | Start the web server.                                                                          |
+| `./bin/air -c .air.toml`                         | Build frontend + Go and restart automatically when source changes (local Air binary required). |
+| `make test`                                      | Run unit and database integration tests.                                                       |
+| `make test-bdd`                                  | Run the Godog/Gherkin HTTP behavior scenarios.                                                 |
+| `make test-bdd-browser`                          | Run BDD and visibly walk Chrome through the business screens.                                  |
+| `make check`                                     | Run `go vet` and the full test suite with Go's race detector.                                  |
+| `make format-check`                              | Check Go formatting and whitespace in staged and unstaged changes.                             |
+| `make pre-push`                                  | Run format checks, frontend checks, and SonarQube before pushing.                              |
+| `make sonar-report`                              | Generate fresh Go race-test and coverage reports for SonarQube.                                |
+| `make sonar`                                     | Generate reports, scan Go code and wait for the Quality Gate.                                  |
+| `make build`                                     | Build the executable at `bin/web`.                                                             |
+| `gofmt -w cmd internal migrations/migrations.go` | Format Go source code.                                                                         |
 
 Enable the repository pre-push hook once per checkout with `git config core.hooksPath .githooks`.
 Then `git push` runs `make pre-push` and stops if any check fails. The hook preserves the existing

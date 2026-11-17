@@ -27,7 +27,26 @@ Chạy từ project root:
 make check
 make test TEST_ARGS=./test/web/...
 make test TEST_ARGS='./test/repository/... -run TestProductTypedMappingAndTagsRollback'
+make test-bdd
+make test-bdd-browser
 ```
+
+`test/bdd/features/` chứa các kịch bản Gherkin chạy bằng Godog trong `go test`. `login.feature` kiểm tra validation
+đăng nhập không cần PostgreSQL; `accounts.feature` kiểm tra đăng ký viewer, thông báo thành công và đăng nhập vào
+dashboard.
+`pages.feature` kiểm tra overview có liên kết đơn mới; list/create/edit/detail/delete cho categories, brands, tags,
+products, customers, addresses và warehouses; product lưu liên kết category/brand/tag; order lọc, tạo với địa chỉ đã có
+hoặc địa chỉ mới, sửa số lượng item, xem invoice, confirm/cancel và hoàn kho. Có thêm kịch bản inventory hiện hữu.
+Không bao gồm trang settings/admin. Các scenario cần DB dùng `TEST_DATABASE_URL`; testutil tạo schema riêng và tự skip
+nếu
+thiếu biến. Chạy `make test-bdd`.
+`make test-bdd-browser` tự đặt `BDD_BROWSER=1`, chạy toàn bộ BDD và mở Chrome hiển thị để kiểm tra validation đăng nhập,
+sau đó lần lượt qua overview, products, categories, brands, tags, customers, addresses, warehouses và orders (cả list,
+form tạo và product detail). Cần `TEST_DATABASE_URL`, `google-chrome`, Node và desktop. Chrome được gọi trực tiếp cho
+test;
+`--no-first-run`, `--no-default-browser-check` và `--disable-search-engine-choice-screen` bỏ qua các màn hình chào
+mừng/chọn mặc định, không đổi default browser của máy. BDD browser dùng schema PostgreSQL cô lập cùng manager session;
+settings/admin không được mở.
 
 Go tự đọc `.env` qua `config.LoadEnv` trong testutil; Make không parse file nữa. Test chạy từ thư mục package vẫn tìm
 được `.env` ở project root. `TEST_DATABASE_URL` phải trỏ vào PostgreSQL test dùng riêng. Mỗi integration test tạo schema
