@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"catalog-desk/internal/config"
 )
@@ -24,20 +25,20 @@ func run(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("usage: sonar report | scan [scanner-path]")
+		return fmt.Errorf("usage: sonar report | scan [absolute-scanner-path]")
 	}
 	var command *exec.Cmd
 	switch args[0] {
 	case "report":
-		command = exec.Command("bash", "scripts/sonar-report.sh")
+		command = exec.Command("/bin/bash", "scripts/sonar-report.sh")
 	case "scan":
 		if err := validateScan(); err != nil {
 			return err
 		}
-		scanner := "sonar-scanner"
-		if len(args) > 1 {
-			scanner = args[1]
+		if len(args) != 2 || !filepath.IsAbs(args[1]) {
+			return fmt.Errorf("provide an absolute SonarScanner executable path")
 		}
+		scanner := args[1]
 		// Credentials are inherited through the environment, never CLI arguments.
 		command = exec.Command(scanner)
 	default:

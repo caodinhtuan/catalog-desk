@@ -72,7 +72,7 @@ func (c *Controller) Login(w http.ResponseWriter, r *http.Request) {
 			Value:    raw,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   r.TLS != nil,
+			Secure:   shared.SecureCookie(r),
 			SameSite: http.SameSiteStrictMode,
 			MaxAge:   8 * 60 * 60,
 		},

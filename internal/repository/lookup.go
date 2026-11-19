@@ -65,10 +65,27 @@ func lookupScope(name string, r LookupRequest) string {
 	return fmt.Sprintf("%x", sum[:16])
 }
 
+const lookupSearchSQL = `
+	WITH choices (id, label, status, parent) AS (
+		SELECT id, name, '', '' FROM categories WHERE $1 = 'categories'
+		UNION ALL SELECT id, name, '', '' FROM brands WHERE $1 = 'brands'
+		UNION ALL SELECT id, name, '', '' FROM tags WHERE $1 = 'tags'
+		UNION ALL SELECT id, sku || ' · ' || name, status, '' FROM products
+			WHERE $1 = 'products' AND (NOT $5::boolean OR status = 'active')
+		UNION ALL SELECT id, full_name || ' (' || email || ')', '', '' FROM customers WHERE $1 = 'customers'
+		UNION ALL SELECT id, code || ' · ' || name, '', '' FROM warehouses WHERE $1 = 'warehouses'
+		UNION ALL SELECT id, recipient_name || ' · ' || address_line || ', ' || city, '', customer_id::text
+			FROM customer_addresses WHERE $1 = 'customer_addresses' AND customer_id = $4
+	)
+	SELECT id::text, label, status, parent FROM choices
+	WHERE id > $2 AND ($3 = '' OR strpos(lower(label), lower($3)) > 0)
+		AND (COALESCE(cardinality($6::bigint[]), 0) = 0 OR id = ANY($6))
+	ORDER BY id LIMIT $7`
+
 // Search uses only code-owned SQL identifiers; all input values are parameters.
 func (r LookupRepository) Search(ctx context.Context, name string, request LookupRequest) (LookupPage, error) {
 	out := LookupPage{Items: []LookupItem{}}
-	p, ok := lookupProjectionFor(name)
+	_, ok := lookupProjectionFor(name)
 	if !ok {
 		return out, fmt.Errorf("unknown lookup resource")
 	}
@@ -89,27 +106,12 @@ func (r LookupRepository) Search(ctx context.Context, name string, request Looku
 		_ = json.Unmarshal(data, &cursor)
 		after = cursor.ID
 	}
-	where := "id > $1 AND ($2='' OR strpos(lower(" + p.label + "),lower($2))>0)"
-	args := []any{after, request.Query}
-	if name == "customer_addresses" {
-		args = append(args, request.CustomerID)
-		where += " AND customer_id=$" + strconv.Itoa(len(args))
-	}
-	if request.ActiveOnly {
-		where += " AND status='active'"
-	}
 	limit := request.Limit
 	if len(request.IDs) > 0 {
-		args = append(args, request.IDs)
-		where += " AND id=ANY($" + strconv.Itoa(len(args)) + ")"
 		limit = 50
 	}
-	args = append(args, limit+1)
-	rows, err := r.DB.QueryContext(
-		ctx,
-		"SELECT id::text,"+p.label+","+p.status+","+p.parent+" FROM "+p.table+" WHERE "+where+" ORDER BY "+p.table+".id LIMIT $"+
-			strconv.Itoa(len(args)),
-		args...,
+	rows, err := r.DB.QueryContext(ctx, lookupSearchSQL,
+		name, after, request.Query, request.CustomerID, request.ActiveOnly, request.IDs, limit+1,
 	)
 	if err != nil {
 		return out, err

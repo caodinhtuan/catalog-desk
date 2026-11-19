@@ -2,7 +2,9 @@ package identity
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
+	"unicode"
 
 	"catalog-desk/internal/i18n"
 	"catalog-desk/internal/repository"
@@ -33,7 +35,7 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cookies {
 		c.Path = "/"
 		c.HttpOnly = true
-		c.Secure = r.TLS != nil
+		c.Secure = shared.SecureCookie(r)
 		c.SameSite = http.SameSiteStrictMode
 		c.MaxAge = 365 * 86400
 		http.SetCookie(w, c)
@@ -41,16 +43,16 @@ func (c *Controller) PreferencesSave(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, preferenceReturnPath(r.PostForm.Get("return_to")), 303)
 }
 
-func preferenceReturnPath(path string) string {
-	// Only allow known local destinations. Ignore absolute and protocol-relative URLs.
-	if len(path) == 0 || path[0] != '/' || (len(path) > 1 && path[1] == '/') {
-		path = "/"
+func preferenceReturnPath(target string) string {
+	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") ||
+		strings.ContainsRune(target, '\\') || strings.ContainsFunc(target, unicode.IsControl) {
+		return "/"
 	}
-	for _, c := range path {
-		if c == '\\' || c == '\r' || c == '\n' {
-			path = "/"
-			break
-		}
+	destination, err := url.ParseRequestURI(target)
+	if err != nil || destination.IsAbs() || destination.Host != "" ||
+		strings.HasPrefix(destination.Path, "//") || strings.ContainsRune(destination.Path, '\\') ||
+		strings.ContainsFunc(destination.Path, unicode.IsControl) {
+		return "/"
 	}
-	return path
+	return destination.RequestURI()
 }

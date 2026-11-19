@@ -82,8 +82,7 @@ func (r orderTx) SetOrderTotal(ctx context.Context, id, total int64) error {
 	_, err := r.Tx.ExecContext(
 		ctx,
 		`UPDATE orders 
-					SET total_vnd=$2,updated_at=`+repository.TimestampSQL+
-			` WHERE id=$1`,
+					SET total_vnd=$2,updated_at=to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') WHERE id=$1`,
 		id,
 		total,
 	)
@@ -92,7 +91,7 @@ func (r orderTx) SetOrderTotal(ctx context.Context, id, total int64) error {
 func (r orderTx) SetOrderStatus(ctx context.Context, id int64, status string) error {
 	_, err := r.Tx.ExecContext(
 		ctx,
-		"UPDATE orders SET status=$2,updated_at="+repository.TimestampSQL+" WHERE id=$1",
+		`UPDATE orders SET status=$2,updated_at=to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') WHERE id=$1`,
 		id,
 		status,
 	)

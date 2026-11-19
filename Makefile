@@ -1,6 +1,6 @@
 # Go loads .env. Environment and Make command-line overrides are forwarded automatically.
 TEST_ARGS ?= ./...
-SONAR_SCANNER ?= sonar-scanner
+SONAR_SCANNER ?= $(HOME)/sonar-scanner/bin/sonar-scanner
 
 .PHONY: run migrate seed seed-demo seed-reset test test-bdd test-bdd-browser test-frontend check format-check pre-push prepush build assets css css-watch prometheus-run
 run: assets

@@ -94,6 +94,9 @@ Phạm vi hiện tại là Go trong `cmd/`, `internal/` và tests trong `test/`;
 
 ### Chạy local
 
+Mặc định Make dùng SonarScanner tại `~/sonar-scanner/bin/sonar-scanner`. Nếu cài ở vị trí khác,
+chạy `make sonar SONAR_SCANNER=/đường/dẫn/tuyệt/đối/sonar-scanner`.
+
 Trong `.env` (không commit), điền:
 
 ```dotenv

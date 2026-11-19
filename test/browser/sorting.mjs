@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const profile = process.env.SORT_CHROME_PROFILE;
 
 const chrome = spawn(
-    "google-chrome",
+    "/usr/bin/google-chrome",
     [
         "--headless=new",
         "--no-sandbox",
