@@ -16,7 +16,7 @@ const chrome = spawn(
         `--user-data-dir=${profile}`,
         "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: "ignore", env: { ...process.env, PATH: "/usr/bin:/bin" } },
 );
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

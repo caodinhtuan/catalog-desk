@@ -96,6 +96,8 @@ Phạm vi hiện tại là Go trong `cmd/`, `internal/` và tests trong `test/`;
 
 Mặc định Make dùng SonarScanner tại `~/sonar-scanner/bin/sonar-scanner`. Nếu cài ở vị trí khác,
 chạy `make sonar SONAR_SCANNER=/đường/dẫn/tuyệt/đối/sonar-scanner`.
+Tiến trình tạo báo cáo dùng đúng Go toolchain đã chạy `go run ./cmd/sonar`.
+SonarScanner tìm công cụ phụ trong `/usr/bin` và `/bin`.
 
 Trong `.env` (không commit), điền:
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	"catalog-desk/internal/config"
 )
@@ -28,8 +29,12 @@ func run(args []string) error {
 		return fmt.Errorf("usage: sonar report | scan [absolute-scanner-path]")
 	}
 	var command *exec.Cmd
+	const systemPath = "/usr/bin:/bin"
+	toolPath := systemPath
 	switch args[0] {
 	case "report":
+		// Coverage invokes go again from a temporary directory outside the module.
+		toolPath = filepath.Join(runtime.GOROOT(), "bin") + string(os.PathListSeparator) + systemPath
 		command = exec.Command("/bin/bash", "scripts/sonar-report.sh")
 	case "scan":
 		if err := validateScan(); err != nil {
@@ -44,6 +49,8 @@ func run(args []string) error {
 	default:
 		return fmt.Errorf("unknown sonar operation: use report or scan")
 	}
+	// The report and scanner scripts resolve helper programs through PATH.
+	command.Env = append(os.Environ(), "PATH="+toolPath)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("sonar %s failed: %w", args[0], err)

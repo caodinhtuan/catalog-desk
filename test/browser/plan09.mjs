@@ -3,7 +3,10 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const profile = process.env.PLAN09_CHROME_PROFILE;
-const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {stdio: 'ignore'});
+const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {
+    stdio: 'ignore',
+    env: {...process.env, PATH: '/usr/bin:/bin'},
+});
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 async function until(fn) {

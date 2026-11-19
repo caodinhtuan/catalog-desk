@@ -80,7 +80,7 @@ const lookupSearchSQL = `
 	SELECT id::text, label, status, parent FROM choices
 	WHERE id > $2 AND ($3 = '' OR strpos(lower(label), lower($3)) > 0)
 		AND (COALESCE(cardinality($6::bigint[]), 0) = 0 OR id = ANY($6))
-	ORDER BY id LIMIT $7`
+	ORDER BY choices.id LIMIT $7`
 
 // Search uses only code-owned SQL identifiers; all input values are parameters.
 func (r LookupRepository) Search(ctx context.Context, name string, request LookupRequest) (LookupPage, error) {
