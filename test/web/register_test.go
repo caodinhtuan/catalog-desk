@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -13,27 +14,7 @@ import (
 func TestRegisterValidationAndViewerLogin(t *testing.T) {
 	db := testutil.Database(t)
 	b := browser{t: t, h: newHandler(db)}
-	w := b.request("GET", "/register", nil, 200)
-	for _, text := range []string{
-		`action="/register"`,
-		`name="full_name"`,
-		`name="new_password"`,
-		`name="confirm_password"`,
-		"Viewer access",
-		`href="/login"`,
-	} {
-		if !strings.Contains(w.Body.String(), text) {
-			t.Fatalf("register missing %s", text)
-		}
-	}
-	// Public registration still requires CSRF.
-	r := httptest.NewRequest("POST", "/register", strings.NewReader("email=bad"))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-	b.h.ServeHTTP(rec, r)
-	if rec.Code != 403 {
-		t.Fatalf("register without csrf=%d", rec.Code)
-	}
+	assertPublicRegistrationForm(t, &b)
 	values := url.Values{
 		"full_name":        {"  New Viewer  "},
 		"email":            {"  NEW@example.test  "},
@@ -42,7 +23,7 @@ func TestRegisterValidationAndViewerLogin(t *testing.T) {
 		"role":             {"admin"},
 		"status":           {"inactive"},
 	}
-	w = b.request("POST", "/register", values, 422)
+	w := b.request("POST", "/register", values, 422)
 	if !strings.Contains(w.Body.String(), "Passwords do not match.") || strings.Contains(
 		w.Body.String(),
 		"safe-password-123",
@@ -91,6 +72,60 @@ func TestRegisterValidationAndViewerLogin(t *testing.T) {
 	b.request("GET", "/users", nil, 403)
 	b.request("GET", "/register", nil, 303)
 	b.request("POST", "/register", values, 303)
+}
+
+func assertPublicRegistrationForm(t *testing.T, b *browser) {
+	t.Helper()
+	w := b.request("GET", "/register", nil, 200)
+	for _, text := range []string{
+		`action="/register"`,
+		`name="full_name"`,
+		`name="new_password"`,
+		`name="confirm_password"`,
+		"Viewer access",
+		`href="/login"`,
+	} {
+		if !strings.Contains(w.Body.String(), text) {
+			t.Fatalf("register missing %s", text)
+		}
+	}
+	// Public registration still requires CSRF.
+	r := httptest.NewRequest("POST", "/register", strings.NewReader("email=bad"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	b.h.ServeHTTP(rec, r)
+	if rec.Code != 403 {
+		t.Fatalf("register without csrf=%d", rec.Code)
+	}
+}
+
+func TestAuthCookiesAreSecureOnLoopback(t *testing.T) {
+	handler := newHandler(testutil.Database(t))
+	b := browser{t: t, h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Host = "127.0.0.1:8080"
+		r.RemoteAddr = "127.0.0.1:12345"
+		handler.ServeHTTP(w, r)
+	})}
+	b.request("GET", "/register", nil, 200)
+	if b.cookie == nil || !b.cookie.Secure {
+		t.Fatal("expected a Secure CSRF cookie on loopback")
+	}
+	const email = "cookie-test@example.test"
+	b.request("POST", "/register", url.Values{
+		"full_name": {"Cookie Test"}, "email": {email},
+		"new_password": {testPassword}, "confirm_password": {testPassword},
+	}, 303)
+	b.request("POST", "/login", url.Values{"email": {email}, "password": {testPassword}}, 303)
+	if b.session == nil || !b.session.Secure || !b.cookie.Secure {
+		t.Fatal("expected Secure session and CSRF cookies after login")
+	}
+	w := b.request("POST", "/logout", nil, 303)
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Name == "catalog_session" && cookie.Secure && cookie.MaxAge < 0 {
+			return
+		}
+	}
+	t.Fatal("expected a Secure session deletion cookie after logout")
 }
 
 func TestRegisterInvalidFieldsAndThrottle(t *testing.T) {

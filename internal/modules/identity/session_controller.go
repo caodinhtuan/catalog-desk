@@ -72,12 +72,12 @@ func (c *Controller) Login(w http.ResponseWriter, r *http.Request) {
 			Value:    raw,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   shared.SecureCookie(r),
+			Secure:   true,
 			SameSite: http.SameSiteStrictMode,
 			MaxAge:   8 * 60 * 60,
 		},
 	)
-	c.CSRFCookie(w, r, security.Digest("csrf:"+raw))
+	c.CSRFCookie(w, security.Digest("csrf:"+raw))
 	http.Redirect(w, r, "/access", 303)
 }
 func (c *Controller) Logout(w http.ResponseWriter, r *http.Request) {
@@ -87,8 +87,8 @@ func (c *Controller) Logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	c.ClearSession(w, r)
-	c.CSRFCookie(w, r, shared.Token())
+	c.ClearSession(w)
+	c.CSRFCookie(w, shared.Token())
 	shared.Redirect(w, r, "/login", "signed-out")
 }
 

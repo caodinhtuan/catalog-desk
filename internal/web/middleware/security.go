@@ -55,7 +55,7 @@ func (a *Controller) csrfToken(w http.ResponseWriter, r *http.Request) string {
 		csrf = shared.Token()
 	}
 	if cookie == nil || cookie.Value != csrf {
-		a.CSRFCookie(w, r, csrf)
+		a.CSRFCookie(w, csrf)
 	}
 	return csrf
 }

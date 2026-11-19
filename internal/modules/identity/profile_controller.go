@@ -74,8 +74,8 @@ func (c *Controller) ProfileSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sensitive {
-		c.ClearSession(w, r)
-		c.CSRFCookie(w, r, shared.Token())
+		c.ClearSession(w)
+		c.CSRFCookie(w, shared.Token())
 		shared.Redirect(w, r, "/login", "credentials-updated")
 		return
 	}

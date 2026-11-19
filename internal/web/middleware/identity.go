@@ -35,7 +35,7 @@ func (a *Controller) Identify(next http.Handler) http.Handler {
 					)
 
 				case errors.Is(err, sql.ErrNoRows):
-					a.ClearSession(w, r)
+					a.ClearSession(w)
 
 				case errors.Is(err, authorization.ErrBusy):
 					shared.RenderError(w, r, http.StatusServiceUnavailable)

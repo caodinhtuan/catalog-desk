@@ -22,7 +22,7 @@ func SecureCookie(r *http.Request) bool {
 	return !strings.EqualFold(host, "localhost") && !net.ParseIP(strings.Trim(host, "[]")).IsLoopback()
 }
 
-func (a *Base) CSRFCookie(w http.ResponseWriter, r *http.Request, value string) {
+func (a *Base) CSRFCookie(w http.ResponseWriter, value string) {
 	http.SetCookie(
 		w,
 		&http.Cookie{
@@ -30,13 +30,13 @@ func (a *Base) CSRFCookie(w http.ResponseWriter, r *http.Request, value string) 
 			Value:    value,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   SecureCookie(r),
+			Secure:   true,
 			SameSite: http.SameSiteStrictMode,
 			MaxAge:   86400,
 		},
 	)
 }
-func (a *Base) ClearSession(w http.ResponseWriter, r *http.Request) {
+func (a *Base) ClearSession(w http.ResponseWriter) {
 	http.SetCookie(
 		w,
 		&http.Cookie{
@@ -44,7 +44,7 @@ func (a *Base) ClearSession(w http.ResponseWriter, r *http.Request) {
 			Value:    "",
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   SecureCookie(r),
+			Secure:   true,
 			SameSite: http.SameSiteStrictMode,
 			MaxAge:   -1,
 		},
