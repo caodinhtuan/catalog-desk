@@ -30,8 +30,8 @@ format-check:
 	unformatted="$$(gofmt -l $$files)" || exit $$?; \
 	if [ -n "$$unformatted" ]; then echo 'Run gofmt on these files:'; echo "$$unformatted"; exit 1; fi; \
 	echo 'Go formatting OK'
-	git diff --check
-	git diff --cached --check
+	git --no-pager diff --check
+	git --no-pager diff --cached --check
 pre-push:
 	$(MAKE) format-check
 	$(MAKE) sonar
