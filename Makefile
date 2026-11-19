@@ -34,7 +34,6 @@ format-check:
 	git diff --cached --check
 pre-push:
 	$(MAKE) format-check
-	$(MAKE) test-frontend
 	$(MAKE) sonar
 prepush: pre-push
 css:
@@ -47,7 +46,7 @@ build: assets
 	go build -trimpath -o bin/web ./cmd/web
 
 .PHONY: sonar-report sonar-scan sonar
-sonar-report: assets
+sonar-report: assets test-frontend
 	go run ./cmd/sonar report
 sonar-scan:
 	go run ./cmd/sonar scan "$(SONAR_SCANNER)"

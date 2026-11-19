@@ -20,20 +20,25 @@ for (const data of reportData) {
         if (!script.url.startsWith('file://')) continue;
         const filename = fileURLToPath(script.url);
         if (!filename.startsWith(path.join(root, 'frontend', 'src') + path.sep) || !filename.endsWith('.ts')) continue;
-        scripts.set(filename, script);
+        const executions = scripts.get(filename) ?? [];
+        executions.push(script);
+        scripts.set(filename, executions);
     }
 }
 
-const files = await Promise.all([...scripts].map(async ([filename, script]) => {
+const files = await Promise.all([...scripts].map(async ([filename, executions]) => {
     const source = await readFile(filename, 'utf8');
     const starts = [0];
     for (let index = 0; index < source.length; index++) if (source[index] === '\n') starts.push(index + 1);
-    const ranges = (script.functions ?? []).flatMap(fn => fn.ranges ?? []);
-    ranges.sort((a, b) => (a.endOffset - a.startOffset) - (b.endOffset - b.startOffset));
-    const counts = starts.map(offset => {
-        const innermost = ranges.find(range => offset >= range.startOffset && offset < range.endOffset);
-        return innermost?.count ?? 0;
-    });
+    const counts = starts.map(() => 0);
+    for (const script of executions) {
+        const ranges = (script.functions ?? []).flatMap(fn => fn.ranges ?? []);
+        ranges.sort((a, b) => (a.endOffset - a.startOffset) - (b.endOffset - b.startOffset));
+        starts.forEach((offset, index) => {
+            const innermost = ranges.find(range => offset >= range.startOffset && offset < range.endOffset);
+            counts[index] += innermost?.count ?? 0;
+        });
+    }
     return [filename, counts];
 }));
 
