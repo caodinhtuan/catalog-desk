@@ -1,4 +1,45 @@
 // Customer ownership is rechecked in the order transaction; this guides selection.
+function updateLookupAddress(
+    customer: HTMLSelectElement,
+    address: HTMLSelectElement,
+    preserve: boolean,
+    updateAddress: () => void,
+): void {
+    if (!preserve) {
+        for (let index = address.options.length - 1; index >= 0; index--) {
+            const option = address.options[index];
+            if (option.value && option.value !== 'new') option.remove();
+        }
+        address.value = '';
+    }
+    address.disabled = !customer.value;
+    address.dispatchEvent(new Event('lookup:reset'));
+    address.dispatchEvent(new Event('change', {bubbles: true}));
+    updateAddress();
+}
+
+function updateLocalAddress(
+    customer: HTMLSelectElement,
+    address: HTMLSelectElement,
+    preserve: boolean,
+    updateAddress: () => void,
+): void {
+    const selected = preserve ? address.value : '';
+    for (const option of address.options) {
+        const available = !option.value || option.value === 'new' || option.dataset.parentValue === customer.value;
+        option.hidden = !available;
+        option.disabled = !available;
+    }
+    const available = [...address.options].filter(option => option.value && !option.disabled);
+    address.disabled = !customer.value;
+    if (!customer.value) address.value = '';
+    else if (available.some(option => option.value === selected)) address.value = selected;
+    else address.value = available[0]?.value || '';
+    if (address._autocompleteInput) address._autocompleteInput.disabled = address.disabled;
+    address.dispatchEvent(new Event('change', {bubbles: true}));
+    updateAddress();
+}
+
 export function initializeOrderAddress(signal: AbortSignal): void {
     const form = document.querySelector<HTMLFormElement>('[data-order-address]');
     if (!form) return;
@@ -17,29 +58,8 @@ export function initializeOrderAddress(signal: AbortSignal): void {
     }
 
     function updateCustomer(preserve = false): void {
-        if (address.dataset?.lookupUrl) {
-            if (!preserve) {
-                for (const option of [...address.options]) if (option.value && option.value !== 'new') option.remove();
-                address.value = '';
-            }
-            address.disabled = !customer.value;
-            address.dispatchEvent(new Event('lookup:reset'));
-            address.dispatchEvent(new Event('change', {bubbles:true}));
-            updateAddress();
-            return;
-        }
-        const selected = preserve ? address.value : '';
-        for (const option of address.options) {
-            const available = !option.value || option.value === 'new' || option.dataset.parentValue === customer.value;
-            option.hidden = !available;
-            option.disabled = !available;
-        }
-        const available = [...address.options].filter(option => option.value && !option.disabled);
-        address.disabled = !customer.value;
-        address.value = customer.value ? (available.some(option => option.value === selected) ? selected : available[0]?.value || '') : '';
-        if (address._autocompleteInput) address._autocompleteInput.disabled = address.disabled;
-        address.dispatchEvent(new Event('change', {bubbles: true}));
-        updateAddress();
+        if (address.dataset?.lookupUrl) return updateLookupAddress(customer, address, preserve, updateAddress);
+        updateLocalAddress(customer, address, preserve, updateAddress);
     }
 
     customer.addEventListener('change', () => updateCustomer(), {signal});

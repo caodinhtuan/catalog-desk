@@ -1,6 +1,113 @@
 import {type LookupItem, LookupSearch} from './remote-lookup.ts';
 import {setActionButton} from '../shared/button.ts';
 
+interface RemoteAutocompleteState {
+    items: LookupItem[];
+    active: number;
+    cursor: string;
+    query: string;
+}
+
+interface RemoteAutocompleteActions {
+    state: RemoteAutocompleteState;
+    input: HTMLInputElement;
+    list: HTMLElement;
+    selectedLabel: () => string;
+    search: LookupSearch;
+    timer: {current?: ReturnType<typeof setTimeout>};
+    load: (next?: string) => Promise<void>;
+    choose: (item: LookupItem) => void;
+    close: () => void;
+}
+
+function prepareRemoteAutocompleteOpen(
+    input: HTMLInputElement,
+    list: HTMLElement,
+    selectedLabel: () => string,
+    search: LookupSearch,
+    timer: {current?: ReturnType<typeof setTimeout>},
+): string {
+    search.cancel();
+    clearTimeout(timer.current);
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    const bounds = input.getBoundingClientRect();
+    list.dataset.placement = window.innerHeight - bounds.bottom < 250 && bounds.top > 250 ? 'top' : 'bottom';
+    return input.value === selectedLabel() ? '' : input.value;
+}
+
+function highlightRemoteOption(index: number, list: HTMLElement, input: HTMLInputElement): void {
+    list.querySelectorAll<HTMLButtonElement>('[role="option"]').forEach((button, buttonIndex) => {
+        button.dataset.active = String(buttonIndex === index);
+        if (buttonIndex === index) {
+            input.setAttribute('aria-activedescendant', button.id);
+            button.scrollIntoView({block: 'nearest'});
+        }
+    });
+}
+
+function openRemoteAutocomplete(actions: RemoteAutocompleteActions): void {
+    actions.state.items = [];
+    actions.state.active = -1;
+    actions.state.query = prepareRemoteAutocompleteOpen(
+        actions.input, actions.list, actions.selectedLabel, actions.search, actions.timer,
+    );
+    void actions.load();
+}
+
+function moveRemoteAutocompleteActive(event: KeyboardEvent, actions: RemoteAutocompleteActions): void {
+    const {state, input, list} = actions;
+    event.preventDefault();
+    if (list.hidden) {
+        openRemoteAutocomplete(actions);
+        return;
+    }
+    if (!state.items.length) return;
+    let next: number;
+    if (state.active < 0) next = event.key === 'ArrowDown' ? 0 : state.items.length - 1;
+    else {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        next = (state.active + step + state.items.length) % state.items.length;
+    }
+    state.active = next;
+    highlightRemoteOption(state.active, list, input);
+}
+
+function selectRemoteAutocompleteItem(actions: RemoteAutocompleteActions): void {
+    const {state, list, load, choose} = actions;
+    if (list.hidden) return;
+    if (state.active >= 0 && state.items[state.active]) choose(state.items[state.active]);
+    else if (state.items.length === 1) choose(state.items[0]);
+    else if (!state.items.length) void load();
+}
+
+function handleRemoteAutocompleteKeydown(event: KeyboardEvent, actions: RemoteAutocompleteActions): void {
+    switch (event.key) {
+        case 'ArrowDown':
+        case 'ArrowUp':
+            moveRemoteAutocompleteActive(event, actions);
+            break;
+        case 'PageDown':
+            if (!actions.list.hidden && actions.state.cursor) {
+                event.preventDefault();
+                void actions.load(actions.state.cursor);
+            }
+            break;
+        case 'Enter':
+            event.preventDefault();
+            selectRemoteAutocompleteItem(actions);
+            break;
+        case 'Escape':
+            event.preventDefault();
+            actions.input.value = actions.selectedLabel();
+            actions.close();
+            break;
+        case 'Tab':
+            actions.close();
+            break;
+    }
+}
+
 export function initializeRemoteAutocomplete(signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || '{}');
     const t = (key: string) => messages[key] || key;
@@ -9,8 +116,8 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
         const wrapper = select.closest('.control-wrap');
         if (!wrapper) continue;
         const search = new LookupSearch(signal);
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let items: LookupItem[] = [], active = -1, cursor = '', query = '';
+        const timer: {current?: ReturnType<typeof setTimeout>} = {};
+        const state: RemoteAutocompleteState = {items: [], active: -1, cursor: '', query: ''};
         const input = document.createElement('input');
         input.type = 'search';
         input.id = `${select.id}-search`;
@@ -47,12 +154,12 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
             list.append(p);
         };
         const close = () => {
-            clearTimeout(timer);
+            clearTimeout(timer.current);
             search.cancel();
             list.hidden = true;
             input.setAttribute('aria-expanded', 'false');
             input.removeAttribute('aria-activedescendant');
-            active = -1;
+            state.active = -1;
         };
         const choose = (item: LookupItem) => {
             let option = [...select.options].find(o => o.value === item.id);
@@ -70,14 +177,14 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
         };
 
         function render(page: LookupItem[], next = '') {
-            items = [...fixed().filter(o => o.value || !select.required).map(o => ({
+            state.items = [...fixed().filter(o => o.value || !select.required).map(o => ({
                 id: o.value,
                 label: o.textContent?.trim() || ''
             })), ...page];
-            cursor = next;
-            active = -1;
+            state.cursor = next;
+            state.active = -1;
             list.replaceChildren();
-            items.forEach((item, index) => {
+            state.items.forEach((item, index) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.tabIndex = -1;
@@ -91,24 +198,24 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
                 list.append(button);
             });
             if (!page.length) status('No results found.');
-            if (cursor) {
+            if (state.cursor) {
                 const more = document.createElement('button');
                 more.type = 'button';
                 more.className = 'autocomplete-option';
                 setActionButton(more, t('Load more'), 'chevron-down');
                 more.addEventListener('pointerdown', e => e.preventDefault(), {signal});
-                more.addEventListener('click', () => void load(cursor), {signal});
+                more.addEventListener('click', () => void load(state.cursor), {signal});
                 list.append(more);
             }
             list.removeAttribute('aria-busy');
         }
 
         async function load(next = '') {
-            items = [];
-            active = -1;
+            state.items = [];
+            state.active = -1;
             input.removeAttribute('aria-activedescendant');
             const url = new URL(select.dataset.lookupUrl!, location.href);
-            url.searchParams.set('q', query);
+            url.searchParams.set('q', state.query);
             if (next) url.searchParams.set('cursor', next);
             if (select.name === 'address_id') {
                 const customer = select.form?.querySelector<HTMLSelectElement>('[name="customer_id"]')?.value;
@@ -127,7 +234,10 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
                 // Native select retains only placeholders/current selection. Search
                 // pages live in the listbox, so repeated paging cannot grow DOM.
                 const keep = new Set([...fixed(), ...select.selectedOptions]);
-                for (const o of [...select.options]) if (!keep.has(o)) o.remove();
+                for (let index = select.options.length - 1; index >= 0; index--) {
+                    const option = select.options[index];
+                    if (!keep.has(option)) option.remove();
+                }
                 render(page.items, page.next_cursor);
             } catch {
                 list.replaceChildren();
@@ -143,78 +253,39 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
             }
         }
 
-        function open(debounce = false) {
-            items = [];
-            active = -1;
-            search.cancel();
-            clearTimeout(timer);
-            list.hidden = false;
-            input.setAttribute('aria-expanded', 'true');
-            const bounds = input.getBoundingClientRect();
-            list.dataset.placement = window.innerHeight - bounds.bottom < 250 && bounds.top > 250 ? 'top' : 'bottom';
-            query = input.value === labelSelected() ? '' : input.value;
-            if (debounce) {
-                list.replaceChildren();
-                status('Loading…');
-                timer = setTimeout(() => void load(), 250);
-            } else void load();
-        }
-
-        const highlight = (index: number) => {
-            active = index;
-            [...list.querySelectorAll<HTMLButtonElement>('[role="option"]')].forEach((b, i) => {
-                b.dataset.active = String(i === index);
-                if (i === index) {
-                    input.setAttribute('aria-activedescendant', b.id);
-                    b.scrollIntoView({block: 'nearest'});
-                }
-            });
+        const actions: RemoteAutocompleteActions = {
+            state, input, list, selectedLabel: labelSelected, search, timer, load, choose, close,
         };
-        input.addEventListener('focus', () => open(), {signal});
+
+        input.addEventListener('focus', () => openRemoteAutocomplete(actions), {signal});
         input.addEventListener('click', () => {
-            if (list.hidden) open();
+            if (list.hidden) openRemoteAutocomplete(actions);
         }, {signal});
         input.addEventListener('input', () => {
             if (input.value !== labelSelected()) {
                 select.value = '';
                 select.dispatchEvent(new Event('input', {bubbles: true}));
             }
-            open(true);
+            state.items = [];
+            state.active = -1;
+            state.query = prepareRemoteAutocompleteOpen(input, list, labelSelected, search, timer);
+            list.replaceChildren();
+            status('Loading…');
+            timer.current = setTimeout(() => void load(), 250);
         }, {signal});
         input.addEventListener('blur', () => {
             close();
             input.value = labelSelected();
             select.dispatchEvent(new Event('blur'));
         }, {signal});
-        input.addEventListener('keydown', e => {
-            if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-                e.preventDefault();
-                if (list.hidden) {
-                    open();
-                    return;
-                }
-                if (items.length) highlight(active < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) :
-                    (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
-            } else if (e.key === 'PageDown' && !list.hidden && cursor) {
-                e.preventDefault();
-                void load(cursor);
-            } else if (e.key === 'Enter' && !list.hidden) {
-                e.preventDefault();
-                if (active >= 0 && items[active]) choose(items[active]); else if (items.length === 1) choose(items[0]);
-                else if (!items.length) void load();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                input.value = labelSelected();
-                close();
-            } else if (e.key === 'Tab') close();
-        }, {signal});
+        input.addEventListener('keydown', event => handleRemoteAutocompleteKeydown(event, actions), {signal});
         select.addEventListener('change', () => {
             input.value = labelSelected();
             input.disabled = select.disabled;
         }, {signal});
         select.addEventListener('lookup:reset', () => {
             close();
-            items = [];
+            state.items = [];
             input.value = labelSelected();
             input.disabled = select.disabled;
         }, {signal});
@@ -223,7 +294,7 @@ export function initializeRemoteAutocomplete(signal: AbortSignal): void {
             input.value = labelSelected();
         }), {signal});
         signal.addEventListener('abort', () => {
-            clearTimeout(timer);
+            clearTimeout(timer.current);
             search.cancel();
         }, {once: true});
     }

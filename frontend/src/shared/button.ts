@@ -31,8 +31,9 @@ export function setButtonLabel(button: HTMLButtonElement, text: string): void {
     if (!label) {
         label = document.createElement('span');
         label.dataset.buttonLabel = '';
-        for (const child of [...button.childNodes]) {
-            if (!(child instanceof SVGElement)) label.append(child);
+        for (let index = button.childNodes.length - 1; index >= 0; index--) {
+            const child = button.childNodes[index];
+            if (!(child instanceof SVGElement)) label.prepend(child);
         }
         button.append(label);
     }

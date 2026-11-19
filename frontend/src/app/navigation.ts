@@ -4,6 +4,27 @@ import {formField, formParameters} from "../shared/dom.ts";
 import {setButtonLabel} from "../shared/button.ts";
 import type {NavigationOptions, ScrollPosition, ScrollState, Theme} from "../shared/types.ts";
 
+function eligibleNavigationURL(url: URL): boolean {
+    return url.origin === location.origin && !url.pathname.startsWith('/static/') && !['/favicon.ico', '/healthz'].includes(url.pathname);
+}
+
+function isInactiveOrderProduct(form: HTMLFormElement): HTMLSelectElement | null {
+    const url = new URL(form.action || location.href, location.href);
+    if (form.method.toUpperCase() !== 'POST' || !/\/orders\/\d+\/items$/.test(url.pathname)) return null;
+    const product = formField<HTMLSelectElement>(form, 'product_id');
+    const quantity = Number(numbers.raw(formField(form, 'quantity')?.value));
+    return quantity > 0 && product?.selectedOptions[0]?.dataset.status === 'inactive' ? product : null;
+}
+
+function disableNavigationButtons(form: HTMLFormElement): void {
+    for (const button of form.querySelectorAll<HTMLButtonElement>('button[type="submit"], button:not([type])')) {
+        if (button.disabled) continue;
+        button.disabled = true;
+        button.dataset.navigationDisabled = '';
+        button.setAttribute('aria-busy', 'true');
+    }
+}
+
 export function startNavigation(): void {
     if (!window.fetch || !window.history.pushState) {
         app.refresh();
@@ -106,6 +127,75 @@ export function startNavigation(): void {
         }
     }
 
+    function applyDocument(next: Document): void {
+        document.title = next.title;
+        for (const attribute of ['lang', 'dir', 'data-theme']) {
+            const value = next.documentElement.getAttribute(attribute);
+            if (value !== null) document.documentElement.setAttribute(attribute, value);
+        }
+        for (let index = document.body.attributes.length - 1; index >= 0; index--) {
+            document.body.removeAttribute(document.body.attributes[index].name);
+        }
+        for (const attribute of next.body.attributes) document.body.setAttribute(attribute.name, attribute.value);
+        document.body.replaceChildren(...next.body.childNodes);
+    }
+
+    function updateNavigationHistory(target: URL, method: string, response: Response, pop: boolean): void {
+        if (pop && target.href !== location.href) history.replaceState({catalogScroll: null}, '', target.href);
+        if (pop || (method !== 'GET' && !response.ok)) return;
+        if (target.href !== location.href) history.pushState({catalogScroll: null}, '', target.href);
+        else history.replaceState({catalogScroll: null}, '', target.href);
+    }
+
+    function focusNavigationResult(status: number): void {
+        const invalid = status === 422 ? document.querySelector<HTMLElement>('.field [aria-invalid="true"]:not([hidden])') : null;
+        const focus = invalid || document.querySelector<HTMLElement>('main h1, form[action="/login"] input:not([type="hidden"])');
+        if (!focus) return;
+        if (!focus.matches('input, select, textarea, button, a')) focus.tabIndex = -1;
+        focus.focus({preventScroll: true});
+        if (invalid) focus.scrollIntoView({block: 'nearest'});
+    }
+
+    async function applyNavigationResponse(response: Response, url: string, method: string, id: number, pop: boolean, state?: NavigationOptions['state']): Promise<void> {
+        if (!response.headers.get('content-type')?.includes('text/html')) {
+            if (method === 'GET') location.assign(response.url || url);
+            else throw new Error('Expected an HTML response');
+            return;
+        }
+        const html = await response.text();
+        if (id !== revision) return;
+        const next = new DOMParser().parseFromString(html, 'text/html');
+        if (!next.body || !next.querySelector('main, form[action="/login"]')) throw new Error('Invalid page response');
+        const target = new URL(response.url || url, location.href);
+        if (target.origin !== location.origin) throw new Error('Unexpected redirect');
+        if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+        scrollFrame = null;
+        applyDocument(next);
+        updateNavigationHistory(target, method, response, pop);
+        app.refresh();
+        if (pop) restoreScroll(state?.catalogScroll);
+        else focusNavigationResult(response.status);
+        document.dispatchEvent(new CustomEvent('catalog:navigated', {
+            detail: {url: location.href, status: response.status}
+        }));
+    }
+
+    function showNavigationError(form?: HTMLFormElement): void {
+        resetBusy(form);
+        const notice = document.createElement('p');
+        notice.className = 'notice notice-error';
+        notice.setAttribute('role', 'alert');
+        const messages = JSON.parse(document.body.dataset.validationMessages || '{}');
+        notice.textContent = messages['Unable to connect. Please try again.'] || 'Unable to connect. Please try again.';
+        (form || document.querySelector('main') || document.body).prepend(notice);
+    }
+
+    function handleNavigationError(error: unknown, id: number, method: string, url: string, form?: HTMLFormElement): void {
+        if ((error instanceof DOMException && error.name === 'AbortError') || id !== revision) return;
+        if (method === 'GET') location.assign(url);
+        else showNavigationError(form);
+    }
+
     async function navigate(url: string, {
         method = 'GET',
         body,
@@ -128,61 +218,9 @@ export function startNavigation(): void {
                 credentials: 'same-origin',
                 headers: {'Accept': 'text/html'}
             });
-            if (!response.headers.get('content-type')?.includes('text/html')) {
-                if (method === 'GET') location.assign(response.url || url);
-                else throw new Error('Expected an HTML response');
-                return;
-            }
-            const html = await response.text();
-            if (id !== revision) return;
-            const next = new DOMParser().parseFromString(html, 'text/html');
-            if (!next.body || !next.querySelector('main, form[action="/login"]')) throw new Error('Invalid page response');
-            const target = new URL(response.url || url, location.href);
-            if (target.origin !== location.origin) throw new Error('Unexpected redirect');
-            if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
-            scrollFrame = null;
-            document.title = next.title;
-            for (const attribute of ['lang', 'dir', 'data-theme']) {
-                const value = next.documentElement.getAttribute(attribute);
-                if (value !== null) document.documentElement.setAttribute(attribute, value);
-            }
-            for (const attribute of [...document.body.attributes]) document.body.removeAttribute(attribute.name);
-            for (const attribute of next.body.attributes) document.body.setAttribute(attribute.name, attribute.value);
-            document.body.replaceChildren(...next.body.childNodes);
-            if (pop && target.href !== location.href) history.replaceState({catalogScroll: null}, '', target.href);
-            if (!pop && (method === 'GET' || response.ok)) {
-                if (target.href !== location.href) history.pushState({catalogScroll: null}, '', target.href);
-                else history.replaceState({catalogScroll: null}, '', target.href);
-            }
-            app.refresh();
-            if (pop) restoreScroll(state?.catalogScroll);
-            else {
-                const invalid = response.status === 422 ? document.querySelector<HTMLElement>('.field [aria-invalid="true"]:not([hidden])') : null;
-                const focus = invalid || document.querySelector<HTMLElement>('main h1, form[action="/login"] input:not([type="hidden"])');
-                if (focus) {
-                    if (!focus.matches('input, select, textarea, button, a')) focus.tabIndex = -1;
-                    focus.focus({preventScroll: true});
-                    if (invalid) focus.scrollIntoView({block: 'nearest'});
-                }
-            }
-            document.dispatchEvent(new CustomEvent('catalog:navigated', {
-                detail: {
-                    url: location.href,
-                    status: response.status
-                }
-            }));
+            await applyNavigationResponse(response, url, method, id, pop, state);
         } catch (error) {
-            if ((error instanceof DOMException && error.name === 'AbortError') || id !== revision) return;
-            if (method === 'GET') location.assign(url);
-            else {
-                resetBusy(form);
-                const notice = document.createElement('p');
-                notice.className = 'notice notice-error';
-                notice.setAttribute('role', 'alert');
-                const messages = JSON.parse(document.body.dataset.validationMessages || '{}');
-                notice.textContent = messages['Unable to connect. Please try again.'] || 'Unable to connect. Please try again.';
-                (form || document.querySelector('main') || document.body).prepend(notice);
-            }
+            handleNavigationError(error, id, method, url, form);
         } finally {
             if (form) submitting.delete(form);
             if (id === revision) {
@@ -193,64 +231,50 @@ export function startNavigation(): void {
         }
     }
 
-    function eligible(url: URL): boolean {
-        return url.origin === location.origin && !url.pathname.startsWith('/static/') && !['/favicon.ico', '/healthz'].includes(url.pathname);
-    }
-
     // Page initializers install local validation/focus handlers before navigation delegation.
     app.refresh();
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (!(event.target instanceof Element)) return;
         const link = event.target.closest<HTMLAnchorElement>('a[href]');
-        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self') || link.hasAttribute('data-native-navigation')) return;
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self') || link.dataset.nativeNavigation !== undefined) return;
         const url = new URL(link.href, location.href);
-        if (!eligible(url) || (url.hash && url.pathname === location.pathname && url.search === location.search)) return;
+        if (!eligibleNavigationURL(url) || (url.hash && url.pathname === location.pathname && url.search === location.search)) return;
         event.preventDefault();
-        navigate(url.href);
+        void navigate(url.href);
     });
     document.addEventListener('submit', event => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.hasAttribute('data-native-navigation') || (form.target && form.target !== '_self')) return;
-        const formURL = new URL(form.action || location.href, location.href);
-        if (form.method.toUpperCase() === 'POST' && /\/orders\/\d+\/items$/.test(formURL.pathname)) {
-            const product = formField<HTMLSelectElement>(form, 'product_id');
-            const quantity = Number(numbers.raw(formField(form, 'quantity')?.value));
-            if (quantity > 0 && product && product.selectedOptions[0]?.dataset.status === 'inactive') {
-                const messages = JSON.parse(document.body.dataset.validationMessages || '{}');
-                window.alert(messages['Only active products can be added to orders.'] || 'Only active products can be added to orders.');
-                (product._autocompleteInput || product).focus();
-                event.preventDefault();
-                return;
-            }
-        }
-        if (form.hasAttribute('data-theme-toggle')) {
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.dataset.nativeNavigation !== undefined || (form.target && form.target !== '_self')) return;
+        const inactiveProduct = isInactiveOrderProduct(form);
+        if (inactiveProduct) {
+            const messages = JSON.parse(document.body.dataset.validationMessages || '{}');
+            window.alert(messages['Only active products can be added to orders.'] || 'Only active products can be added to orders.');
+            (inactiveProduct._autocompleteInput || inactiveProduct).focus();
             event.preventDefault();
-            saveTheme(form, event.submitter);
+            return;
+        }
+        if (form.dataset.themeToggle !== undefined) {
+            event.preventDefault();
+            void saveTheme(form, event.submitter);
             return;
         }
         const url = new URL(form.action || location.href, location.href);
         const method = (form.method || 'GET').toUpperCase();
-        if (!eligible(url) || (method !== 'GET' && method !== 'POST')) return;
+        if (!eligibleNavigationURL(url) || (method !== 'GET' && method !== 'POST')) return;
         event.preventDefault();
         if (submitting.has(form)) return;
         const data = formParameters(form, event.submitter);
         if (method === 'GET') {
             url.search = data.toString();
-            navigate(url.href);
+            void navigate(url.href);
         } else {
             submitting.add(form);
-            for (const button of form.querySelectorAll<HTMLButtonElement>('button[type="submit"], button:not([type])')) {
-                if (!button.disabled) {
-                    button.disabled = true;
-                    button.dataset.navigationDisabled = '';
-                    button.setAttribute('aria-busy', 'true');
-                }
-            }
-            navigate(url.href, {method, body: data, form});
+            disableNavigationButtons(form);
+            void navigate(url.href, {method, body: data, form});
         }
     });
-    window.addEventListener('popstate', event => navigate(location.href, {pop: true, state: event.state}));
+    window.addEventListener('popstate', event => void navigate(location.href, {pop: true, state: event.state}));
     document.addEventListener('scroll', event => {
         if (currentRequest || !(event.target instanceof Element) || !event.target.matches('main, .table-container') || scrollFrame) return;
         scrollFrame = requestAnimationFrame(() => {

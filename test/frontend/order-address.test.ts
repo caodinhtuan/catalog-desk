@@ -1,12 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import vm from 'node:vm';
-import {transform} from 'esbuild';
-
-const source = (await transform(await readFile(new URL('../../frontend/src/components/order-address.ts', import.meta.url), 'utf8'), {
-    loader: 'ts', format: 'iife', globalName: 'OrderAddressModule'
-})).code;
+import {initializeOrderAddress} from '../../frontend/src/components/order-address.ts';
 
 function fixture(customerValue = '', addressValue = '', canCreate = true) {
     const customer = Object.assign(new EventTarget(), {value: customerValue});
@@ -31,14 +25,10 @@ function fixture(customerValue = '', addressValue = '', canCreate = true) {
             return hint;
         }
     });
-    const context = vm.createContext({
-        document: {querySelector: () => form},
-        Event, requestAnimationFrame: (callback: () => void) => callback()
-    });
-    vm.runInContext(source, context);
+    Object.defineProperty(globalThis, 'document', {configurable: true, value: {querySelector: () => form}});
+    Object.defineProperty(globalThis, 'requestAnimationFrame', {configurable: true, value: (callback: () => void) => callback()});
     const signal = new AbortController();
-    context.signal = signal.signal;
-    vm.runInContext('OrderAddressModule.initializeOrderAddress(signal)', context);
+    initializeOrderAddress(signal.signal);
     return {customer, address, fields, hint, signal, choose(value: string) {customer.value = value; customer.dispatchEvent(new Event('change'));}};
 }
 

@@ -7,7 +7,7 @@ const base = process.env.INVOICE_BASE;
 const ids = JSON.parse(process.env.INVOICE_IDS);
 const artifacts = process.env.INVOICE_ARTIFACT_DIR;
 const profile = process.env.INVOICE_PROFILE;
-const chrome = spawn('google-chrome',
+const chrome = spawn('/usr/bin/google-chrome',
     ['--headless=new',
         '--no-sandbox',
         '--disable-gpu',
@@ -18,14 +18,17 @@ const chrome = spawn('google-chrome',
     ], {stdio: 'ignore'});
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function until(fn) {
-    const deadline = Date.now() + 15000;
-    while (Date.now() < deadline) {
-        const result = await fn().catch(() => false);
-        if (result) return result;
-        await pause(30);
-    }
-    throw Error('Browser condition timed out');
+// All scenarios share one browser tab and must finish before the next navigation.
+function runInOrder(items, run) {
+    return items.reduce((previous, item) => previous.then(() => run(item)), Promise.resolve());
+}
+
+async function until(fn, deadline = Date.now() + 15000) {
+    if (Date.now() >= deadline) throw new Error('Browser condition timed out');
+    const result = await fn().catch(() => false);
+    if (result) return result;
+    await pause(30);
+    return until(fn, deadline);
 }
 
 let ws;
@@ -65,9 +68,9 @@ try {
     await call('Page.bringToFront');
     await call('Emulation.setFocusEmulationEnabled', {enabled: true});
     await call('Runtime.enable');
-    for (const [name, value] of [['catalog_session', process.env.INVOICE_SESSION], ['catalog_csrf', process.env.INVOICE_CSRF]]) {
+    await runInOrder([['catalog_session', process.env.INVOICE_SESSION], ['catalog_csrf', process.env.INVOICE_CSRF]], async ([name, value]) => {
         await call('Network.setCookie', {name, value, url: base});
-    }
+    });
 
     async function navigate(path, ready) {
         await call('Page.navigate', {url: base + path});
@@ -80,14 +83,14 @@ try {
     }
 
     // List: both themes and viewports; scroll the body under an opaque sticky header.
-    for (const width of [1440, 390]) {
+    await runInOrder([1440, 390], async (width) => {
         await call('Emulation.setDeviceMetricsOverride', {
             width,
             height: 960,
             deviceScaleFactor: 1,
             mobile: width < 500
         });
-        for (const theme of ['light', 'dark']) {
+        await runInOrder(['light', 'dark'], async (theme) => {
             await navigate('/orders?page_size=50', `document.querySelectorAll('.orders-table tbody tr[data-order-status]').length===22`);
             await js(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
             const colors = await js(`['draft','confirmed','cancelled'].map(status => getComputedStyle(document.querySelector('[data-order-status="'+status+'"]')).backgroundColor)`);
@@ -108,8 +111,8 @@ try {
             assert.equal(header.collapse, 'separate', 'no collapsed-border paint bleed');
             await screenshot(`orders-${width}-${theme}-scrolled`);
             console.log(JSON.stringify({list: true, width, theme, stickyHeader: header}));
-        }
-    }
+        });
+    });
     // Native document transition from a filtered/sorted second page and browser Back.
     await call('Emulation.setDeviceMetricsOverride', {width: 1440, height: 960, deviceScaleFactor: 1, mobile: false});
     const listPath = '/orders?status=draft&page=2&page_size=10&sort=id&direction=desc';
@@ -137,7 +140,7 @@ try {
     await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
     assert.equal(await js('window.printCalls'), 1, 'keyboard print handler fires once');
     // Real Chromium print pipeline, background graphics disabled like a paper printer.
-    for (const kind of ['draft', 'confirmed', 'cancelled', 'empty', 'many', 'large']) {
+    await runInOrder(['draft', 'confirmed', 'cancelled', 'empty', 'many', 'large'], async (kind) => {
         await navigate(`/orders/${ids[kind]}/invoice`, `!!document.querySelector('[data-print-invoice]:not([hidden])')`);
         const count = await js(`document.querySelector('.invoice-table tbody').rows.length`);
         if (kind === 'many') assert.equal(count, 61);
@@ -151,12 +154,12 @@ try {
         });
         const file = join(artifacts, `invoice-${kind}.pdf`);
         await writeFile(file, Buffer.from(pdf.data, 'base64'));
-        const info = execFileSync('pdfinfo', [file], {encoding: 'utf8'});
+        const info = execFileSync('/usr/bin/pdfinfo', [file], {encoding: 'utf8'});
         const pages = Number(info.match(/Pages:\s+(\d+)/)[1]);
         assert.match(info, /Page size:.*\(A4\)/);
         const dimensions = info.match(/Page size:\s+([\d.]+) x ([\d.]+)/).slice(1).map(Number);
         assert.ok(Math.abs(dimensions[0] - 595.28) < 1 && Math.abs(dimensions[1] - 841.89) < 1, 'A4 dimensions');
-        const text = execFileSync('pdftotext', ['-layout', file, '-'], {encoding: 'utf8'});
+        const text = execFileSync('/usr/bin/pdftotext', ['-layout', file, '-'], {encoding: 'utf8'});
         assert.ok(text.includes(`ORD-${ids[kind]}`), 'PDF order reference');
         assert.ok(!text.includes('Back to order') && !text.includes('Print / Save PDF'), 'toolbar absent from PDF');
         if (kind === 'draft') assert.ok(text.includes('DRAFT'));
@@ -171,8 +174,8 @@ try {
         if (kind === 'large') assert.ok(text.includes('9,223,372,036,854,775,807'), 'large PDF amount retained');
         await writeFile(join(artifacts, `invoice-${kind}.txt`), text);
         console.log(JSON.stringify({pdf: kind, pages, a4: true, items: count}));
-    }
-    await js(`fetch('/preferences',{method:'POST',body:new URLSearchParams({csrf:${JSON.stringify(process.env.INVOICE_CSRF)},locale:'vi',theme:'dark',return_to:'/orders'})}).then(response=>{if(!response.ok)throw Error('Preferences failed')})`);
+    });
+    await js(`fetch('/preferences',{method:'POST',body:new URLSearchParams({csrf:${JSON.stringify(process.env.INVOICE_CSRF)},locale:'vi',theme:'dark',return_to:'/orders'})}).then(response=>{if(!response.ok)throw new Error('Preferences failed')})`);
     await navigate(`/orders/${ids.draft}/invoice`, `!!document.querySelector('[data-print-invoice]:not([hidden])')`);
     assert.equal(await js(`document.documentElement.lang`), 'vi');
     assert.equal(await js(`document.documentElement.dataset.theme`), 'light');
@@ -183,7 +186,7 @@ try {
         displayHeaderFooter: false
     });
     await writeFile(join(artifacts, 'invoice-vi.pdf'), Buffer.from(viPDF.data, 'base64'));
-    assert.ok(execFileSync('pdftotext', [join(artifacts, 'invoice-vi.pdf'), '-'], {encoding: 'utf8'}).includes('BẢN NHÁP'));
+    assert.ok(execFileSync('/usr/bin/pdftotext', [join(artifacts, 'invoice-vi.pdf'), '-'], {encoding: 'utf8'}).includes('BẢN NHÁP'));
     // Mobile invoice remains readable when the account prefers dark mode; document stays light.
     await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
     await navigate(`/orders/${ids.many}/invoice`, `!!document.querySelector('[data-print-invoice]:not([hidden])')`);
@@ -191,11 +194,11 @@ try {
     await screenshot('invoice-mobile');
     // Audit rendered buttons, including shared controls and JS-generated password toggles.
     await call('Emulation.setDeviceMetricsOverride', {width: 1440, height: 960, deviceScaleFactor: 1, mobile: false});
-    for (const path of ['/orders', `/orders/${ids.draft}`, '/orders/new', '/products', '/products/new', '/customers/new', '/inventory', '/users', '/users/new', '/roles/new', '/permissions', '/permissions/new', '/settings', '/authorization', '/profile']) {
+    await runInOrder(['/orders', `/orders/${ids.draft}`, '/orders/new', '/products', '/products/new', '/customers/new', '/inventory', '/users', '/users/new', '/roles/new', '/permissions', '/permissions/new', '/settings', '/authorization', '/profile'], async (path) => {
         await navigate(path, `!!document.querySelector('main h1')`);
         const missing = await js(`[...document.querySelectorAll('button, a.btn, summary.btn')].filter(button=>!button.querySelector('svg')).map(button=>button.textContent.trim())`);
         assert.deepEqual(missing, [], `all action buttons have semantic icons: ${path}`);
-    }
+    });
     await js(`document.querySelector('input[type="password"]')?.dispatchEvent(new Event('input',{bubbles:true}))`);
     // Simulate a failed request: busy and restored submit buttons retain their SVG.
     const originalLabel = await js(`document.querySelector('form[action="/profile"] button[type="submit"], form[action="/profile"] button:not([type])').textContent.trim()`);
@@ -207,10 +210,10 @@ try {
     assert.equal(await js(`document.querySelector('form[action="/profile"] button[type="submit"], form[action="/profile"] button:not([type])').textContent.trim()`), originalLabel);
     assert.ok(await js(`!!document.querySelector('form[action="/profile"] button[type="submit"] svg, form[action="/profile"] button:not([type]) svg')`));
     await call('Network.deleteCookies', {name: 'catalog_session', url: base});
-    for (const path of ['/login', '/register']) {
+    await runInOrder(['/login', '/register'], async (path) => {
         await navigate(path, `!!document.querySelector('form')`);
         assert.deepEqual(await js(`[...document.querySelectorAll('button, a.btn, summary.btn')].filter(button=>!button.querySelector('svg')).map(button=>button.textContent.trim())`), [], `auth button icons: ${path}`);
-    }
+    });
     assert.deepEqual(exceptions, [], 'no uncaught browser errors');
     console.log(JSON.stringify({
         nativeNavigationAndBack: true,

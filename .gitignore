@@ -6,6 +6,7 @@
 /bin/*
 /node_modules/
 /coverage.out
+/coverage/
 /.scannerwork/
 *.log
 /tmp/*

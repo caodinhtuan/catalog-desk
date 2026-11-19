@@ -1,5 +1,27 @@
 import {setActionButton} from '../shared/button.ts';
 
+function closeList(list: HTMLElement, input: HTMLInputElement): void {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+}
+
+function highlightOption(index: number, list: HTMLElement, input: HTMLInputElement): void {
+    list.querySelectorAll<HTMLButtonElement>('[role="option"]').forEach((button, buttonIndex) => {
+        button.dataset.active = String(buttonIndex === index);
+        if (buttonIndex === index) {
+            input.setAttribute('aria-activedescendant', button.id);
+            button.scrollIntoView({block: 'nearest'});
+        }
+    });
+}
+
+function nextOptionIndex(active: number, key: string, length: number): number {
+    if (active < 0) return key === 'ArrowDown' ? 0 : length - 1;
+    const step = key === 'ArrowDown' ? 1 : -1;
+    return (active + step + length) % length;
+}
+
 export function initializeAutocomplete(_signal: AbortSignal): void {
     const messages: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || "{}");
     const t = (key: string) => messages[key] || key;
@@ -41,30 +63,13 @@ export function initializeAutocomplete(_signal: AbortSignal): void {
         const selectedLabel = () => options().find(option => option.value === select.value && option.value)?.label || '';
         input.value = selectedLabel();
 
-        function close() {
-            list.hidden = true;
-            input.setAttribute('aria-expanded', 'false');
-            input.removeAttribute('aria-activedescendant');
-            active = -1;
-        }
-
         function choose(option: { value: string; label: string }) {
             select.value = option.value;
             input.value = selectedLabel();
             select.dispatchEvent(new Event('input', {bubbles: true}));
             select.dispatchEvent(new Event('change', {bubbles: true}));
-            close();
-        }
-
-        function highlight(index: number) {
-            active = index;
-            [...list.querySelectorAll<HTMLButtonElement>('[role="option"]')].forEach((button, i) => {
-                button.dataset.active = String(i === active);
-                if (i === active) {
-                    input.setAttribute('aria-activedescendant', button.id);
-                    button.scrollIntoView({block: 'nearest'});
-                }
-            });
+            closeList(list, input);
+            active = -1;
         }
 
         function open(filter = '') {
@@ -112,30 +117,46 @@ export function initializeAutocomplete(_signal: AbortSignal): void {
             open(input.value);
         });
         input.addEventListener('blur', () => {
-            close();
+            closeList(list, input);
+            active = -1;
             select.dispatchEvent(new Event('blur'));
         });
         input.addEventListener('keydown', event => {
-            if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-                event.preventDefault();
-                if (list.hidden) open(input.value === selectedLabel() ? '' : input.value);
-                if (visible.length) highlight(active < 0 ? (event.key === 'ArrowDown' ? 0 : visible.length - 1) : (active + (event.key === 'ArrowDown' ? 1 : -1) + visible.length) % visible.length);
-            } else if (event.key === 'Enter' && !list.hidden) {
-                event.preventDefault();
-                if (active >= 0) choose(visible[active]);
-                else if (visible.length === 1) choose(visible[0]);
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                input.value = selectedLabel();
-                close();
-            } else if (event.key === 'Tab') close();
+            switch (event.key) {
+                case 'ArrowDown':
+                case 'ArrowUp': {
+                    event.preventDefault();
+                    if (list.hidden) open(input.value === selectedLabel() ? '' : input.value);
+                    if (!visible.length) break;
+                    active = nextOptionIndex(active, event.key, visible.length);
+                    highlightOption(active, list, input);
+                    break;
+                }
+                case 'Enter':
+                    if (list.hidden) break;
+                    event.preventDefault();
+                    if (active >= 0) choose(visible[active]);
+                    else if (visible.length === 1) choose(visible[0]);
+                    break;
+                case 'Escape':
+                    event.preventDefault();
+                    input.value = selectedLabel();
+                    closeList(list, input);
+                    active = -1;
+                    break;
+                case 'Tab':
+                    closeList(list, input);
+                    active = -1;
+                    break;
+            }
         });
         select.addEventListener('change', () => {
             input.value = selectedLabel();
         });
         select.form?.addEventListener('reset', () => requestAnimationFrame(() => {
             input.value = selectedLabel();
-            close();
+            closeList(list, input);
+            active = -1;
         }));
     }
 }

@@ -1,17 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {transform} from 'esbuild';
-import vm from 'node:vm';
-
-const source = (await transform(
-    await readFile(new URL('../../frontend/src/components/permission-groups.ts', import.meta.url), 'utf8'),
-    {
-        loader: 'ts',
-        format: 'iife',
-        globalName: 'Permissions'
-    }
-)).code;
+import {initializePermissionGroups} from '../../frontend/src/components/permission-groups.ts';
 
 class Checkbox extends EventTarget {
     checked = false;
@@ -36,10 +25,9 @@ function group(locked = false) {
 
 test('permission groups check all, partial selection, locked grants and SPA cleanup', () => {
     const products = group(true), orders = group();
-    const context = vm.createContext({document: {querySelectorAll: () => [products, orders]}});
-    vm.runInContext(source, context);
+    Object.defineProperty(globalThis, 'document', {configurable: true, value: {querySelectorAll: () => [products, orders]}});
     const controller = new AbortController();
-    context.Permissions.initializePermissionGroups(controller.signal);
+    initializePermissionGroups(controller.signal);
     assert.equal(products.toggle.indeterminate, true);
     assert.equal(products.count.textContent, '1 / 3');
     products.toggle.checked = true;
@@ -67,11 +55,8 @@ test('group with only required grants cannot uncheck them', () => {
         input.checked = true;
         input.disabled = true;
     }
-    const context = vm.createContext({
-        document: {querySelectorAll: () => [required]}
-    });
-    vm.runInContext(source, context);
-    context.Permissions.initializePermissionGroups(new AbortController().signal);
+    Object.defineProperty(globalThis, 'document', {configurable: true, value: {querySelectorAll: () => [required]}});
+    initializePermissionGroups(new AbortController().signal);
     assert.equal(required.toggle.checked, true);
     assert.equal(required.toggle.disabled, true);
     assert.equal(required.count.textContent, '3 / 3');

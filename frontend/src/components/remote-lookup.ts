@@ -17,7 +17,7 @@ export class LookupSearch {
     private controller: AbortController | null = null;
     private generation = 0;
 
-    constructor(private signal: AbortSignal) {
+    constructor(private readonly signal: AbortSignal) {
         signal.addEventListener('abort', () => this.cancel(), {once: true});
     }
 

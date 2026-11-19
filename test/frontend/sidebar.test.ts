@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import vm from 'node:vm';
-import {transform} from 'esbuild';
-
-const source = (await transform(await readFile(new URL('../../frontend/src/components/sidebar.ts', import.meta.url), 'utf8'), {
-    loader: 'ts',
-    format: 'iife',
-    globalName: 'SidebarModule'
-})).code;
+import {initializeSidebar} from '../../frontend/src/components/sidebar.ts';
 type FakeToggle = EventTarget & {
     dataset: { expandLabel: string; collapseLabel: string };
     title?: string;
@@ -46,11 +38,9 @@ function fixture(saved: string | null, storageAvailable = true) {
         }
     };
     let persisted = saved;
-    const context = vm.createContext({
-        window: {CatalogDesk: {initializers: []}}, document: {
-            querySelector: () => sidebar
-        }
-        , localStorage: {
+    Object.defineProperties(globalThis, {
+        document: {configurable: true, value: {querySelector: () => sidebar}},
+        localStorage: {configurable: true, value: {
             getItem() {
                 if (!storageAvailable) throw Error('blocked');
                 return persisted;
@@ -59,10 +49,9 @@ function fixture(saved: string | null, storageAvailable = true) {
                 if (!storageAvailable) throw Error('blocked');
                 persisted = value;
             },
-        }
+        }}
     });
-    vm.runInContext(source, context);
-    const initialize = context.SidebarModule.initializeSidebar as (signal: AbortSignal) => void;
+    const initialize = initializeSidebar;
     return {sidebar, toggle, brand, item, attributes, initialize, saved: () => persisted};
 }
 

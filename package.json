@@ -7,7 +7,7 @@
     "watch:css": "tailwindcss -i ./frontend/styles/app.css -o ./internal/web/view/static/app.css --watch",
     "typecheck": "tsc --noEmit",
     "build:scripts": "node frontend/build.ts",
-    "test:frontend": "npm run typecheck && node --test test/frontend/*.test.ts"
+    "test:frontend": "npm run typecheck && node scripts/frontend-coverage.mjs --clean && NODE_V8_COVERAGE=coverage/v8 node --test test/frontend/*.test.ts && node scripts/frontend-coverage.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",

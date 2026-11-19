@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {transform} from 'esbuild';
-import vm from 'node:vm';
-
-const source = (await transform(
-    await readFile(
-        new URL('../../frontend/src/components/inventory-filters.ts', import.meta.url), 'utf8'), {
-        loader: 'ts', format: 'iife', globalName: 'Inventory'
-    })).code;
+import {initializeInventoryFilters} from '../../frontend/src/components/inventory-filters.ts';
 
 class Select {
     value = '';
@@ -46,46 +38,40 @@ function fixture() {
     const loading = {hidden: true};
     const requests: Array<{ url: URL; signal: AbortSignal; finish: (value: unknown) => void }> = [];
     let location = '';
-    const context = vm.createContext({
-        require: (name: string) => {
-            assert.equal(name, './autocomplete.ts');
-            return {initializeAutocomplete: (signal: AbortSignal) => {
-                assert.equal(signal.aborted, false);
-            }};
-        },
-        URL, AbortController, HTMLSelectElement: Select,
-        location: {
-            href: 'http://localhost/inventory?page=5&page_size=50', assign() {
-            }
-        },
-        history: {
-            state: {}, replaceState(_state: unknown, _unused: string, url: string) {
-                location = url;
-            }
-        },
-        document: {
+    Object.defineProperties(globalThis, {
+        document: {configurable: true, value: {
+            body: {dataset: {validationMessages: '{}'}},
             querySelector(selector: string) {
                 if (selector.includes('filter-loading')) return loading;
                 if (selector.includes('inventory-adjust')) return adjust;
                 if (selector.includes('inventory-results')) return results;
                 return filters;
+            },
+            querySelectorAll: () => []
+        }},
+        location: {configurable: true, value: {
+            href: 'http://localhost/inventory?page=5&page_size=50', assign() {
             }
-        },
-        DOMParser: class {
+        }},
+        history: {configurable: true, value: {
+            state: {}, replaceState(_state: unknown, _unused: string, url: string) {
+                location = url;
+            }
+        }},
+        DOMParser: {configurable: true, value: class {
             parseFromString(html: string) {
                 return {querySelector: () => ({innerHTML: html})};
             }
-        },
-        fetch: (url: URL, options: { signal: AbortSignal }) =>
+        }},
+        fetch: {configurable: true, value: (url: URL, options: { signal: AbortSignal }) =>
             new Promise(resolve => requests.push({
                 url,
                 signal: options.signal,
                 finish: resolve
-            }))
+            }))}
     });
-    vm.runInContext(source, context);
     const controller = new AbortController();
-    context.Inventory.initializeInventoryFilters(controller.signal);
+    initializeInventoryFilters(controller.signal);
     const submit = () => filters.dispatchEvent(new Event('submit', {cancelable: true}));
     const complete = async (index: number, html: string, ok = true) => {
         requests[index].finish({ok, redirected: false, text: async () => html});

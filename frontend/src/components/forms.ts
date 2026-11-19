@@ -3,6 +3,12 @@ import {formField} from "../shared/dom.ts";
 import type {FormControl} from "../shared/types.ts";
 import {setButtonLabel} from "../shared/button.ts";
 
+function hasOversizedPassword(control: FormControl): boolean {
+    return control instanceof HTMLInputElement &&
+        (control.type === 'password' || control.dataset.passwordField !== undefined) &&
+        new TextEncoder().encode(control.value).length > 1024;
+}
+
 export function initializeForms(signal: AbortSignal): void {
 
     const dictionary: Record<string, string> = JSON.parse(document.body.dataset.validationMessages || "{}");
@@ -10,32 +16,60 @@ export function initializeForms(signal: AbortSignal): void {
         (message, [name, value]) => message.replaceAll(`{${name}}`, String(value)), dictionary[key] || key
     );
     const controlsFor = (form: HTMLFormElement, includeDisabled = false): FormControl[] => [...form.querySelectorAll<FormControl>(".field input:not([type=hidden]), .field select, .field textarea")]
-        .filter(control => (includeDisabled || !control.matches(':disabled')) && control.type !== "checkbox" && !control.hasAttribute("data-autocomplete-input"));
-    const fieldLabel = (control: FormControl) => (control._autocompleteInput || control).labels?.[0]?.textContent.replace(/\s*\*\s*$/, "").trim() || control.name;
+        .filter(control => (includeDisabled || !control.matches(':disabled')) && control.type !== "checkbox" && control.dataset.autocompleteInput === undefined);
+    const fieldLabel = (control: FormControl) => {
+        const label = (control._autocompleteInput || control).labels?.[0]?.textContent?.trim();
+        return label?.endsWith('*') ? label.slice(0, -1).trim() : label || control.name;
+    };
 
-    function messageFor(control: FormControl, form: HTMLFormElement): string {
-        const numeric = control.type === "number" || control.hasAttribute("data-number-field");
-        const value = numeric ? numbers.raw(control.value).trim() : control.value.trim();
+    function requiredMessage(control: FormControl, value: string): string {
         if (control.tagName === "SELECT" && !value && control._autocompleteInput?.value.trim()) return t("Select an option.");
         if (control.required && !value) return t(control.tagName === "SELECT" ? "Select an option." : "This field is required.");
+        return "";
+    }
+
+    function passwordMessage(control: FormControl, form: HTMLFormElement): string {
         if (control.name === "confirm_password" && control.value !== formField(form, "new_password")?.value) return t("Passwords do not match.");
         if (control.name === "current_password" && !control.value) {
             const email = formField(form, "email");
             const changedEmail = email && email.value !== (form.dataset.currentEmail || email.defaultValue);
             if (changedEmail || formField(form, "new_password")?.value) return t("Enter your current password to change your email or password.");
         }
-        if (!value) return "";
-        if (control instanceof HTMLInputElement && (control.type === 'password' || control.hasAttribute('data-password-field')) && new TextEncoder().encode(control.value).length > 1024) return t("Use at least 12 characters and at most 1,024 bytes.");
-        if (control.type === "email" && control.validity.typeMismatch) return t("Enter a valid email address.");
+        return "";
+    }
+
+    function lengthMessage(control: FormControl): string {
         if ("minLength" in control && control.minLength > 0 && [...control.value].length < control.minLength) return t("Use at least {min} characters.", {min: control.minLength});
         if ("maxLength" in control && control.maxLength > 0 && [...control.value].length > control.maxLength) return t("Use at most {max} characters.", {max: control.maxLength});
+        return "";
+    }
+
+    function numericMessage(control: FormControl, value: string): string {
+        if (!(control instanceof HTMLInputElement)) return "";
+        if (!/^-?\d+$/.test(value) || control.validity.badInput || control.validity.stepMismatch) return t("Enter a whole number.");
+        const number = BigInt(value);
+        if (control.name === "delta" && number === 0n) return t("Enter a nonzero quantity.");
+        if (control.min !== "" && number < BigInt(control.min)) return t("Enter a number of at least {min}.", {min: control.min});
+        if (control.max !== "" && number > BigInt(control.max)) return t("Enter a number no greater than {max}.", {max: control.max});
+        return "";
+    }
+
+    function messageFor(control: FormControl, form: HTMLFormElement): string {
+        const numeric = control.type === "number" || control.dataset.numberField !== undefined;
+        const value = numeric ? numbers.raw(control.value).trim() : control.value.trim();
+        const required = requiredMessage(control, value);
+        if (required) return required;
+        const password = passwordMessage(control, form);
+        if (password) return password;
+        if (!value) return "";
+        if (hasOversizedPassword(control)) return t("Use at least 12 characters and at most 1,024 bytes.");
+        if (control.type === "email" && control.validity.typeMismatch) return t("Enter a valid email address.");
+        const length = lengthMessage(control);
+        if (length) return length;
         if (["sku", "code"].includes(control.name) && !/^[A-Za-z0-9-]{3,32}$/.test(value)) return t("Use 3–32 uppercase letters, digits, or hyphens.");
-        if (numeric && control instanceof HTMLInputElement) {
-            if (!/^-?\d+$/.test(value) || control.validity.badInput || control.validity.stepMismatch) return t("Enter a whole number.");
-            const number = BigInt(value);
-            if (control.name === "delta" && number === 0n) return t("Enter a nonzero quantity.");
-            if (control.min !== "" && number < BigInt(control.min)) return t("Enter a number of at least {min}.", {min: control.min});
-            if (control.max !== "" && number > BigInt(control.max)) return t("Enter a number no greater than {max}.", {max: control.max});
+        if (numeric) {
+            const number = numericMessage(control, value);
+            if (number) return number;
         }
         if (control.validity.patternMismatch) return t("Check the fields below before continuing.");
         return "";
